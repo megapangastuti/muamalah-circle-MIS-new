@@ -1,0 +1,286 @@
+# Dashboard Muamalah Circle (MIS V2): dokumen serah terima
+
+Dokumen ini untuk developer yang melanjutkan proyek: gambaran aplikasi, cara kerjanya sekarang dari development sampai production, jebakan yang sudah diketahui, dan saran langkah perapian.
+
+- **Live:** https://dashboard.muamalahcircle.my.id
+- **Halaman admin (ber-PIN):** `/admin`
+- **Versi kode terbaru:** `notion-setup/worker-v2-MCFITUR-30.js` (±16.600 baris, ±1,3 MB, per 5 Des 2026)
+- **Status:** semua fitur MCFITUR-15 s.d. 30 berstatus *Siap Dites* di Notion. Perubahan **[MC-K01] Keuangan** sengaja ditunda atas permintaan pemilik.
+
+> Sampai sekarang pemilik bukan programmer dan hanya memakai **Notion, dashboard Cloudflare, dan Google Workspace**. Kode dibuat dengan bantuan Claude lalu ditempel manual ke editor Cloudflare. Tidak ada repo git, tidak ada `wrangler.toml`, tidak ada CI. Baca bagian [Jebakan](#8-jebakan-yang-sudah-diketahui) sebelum mengubah apa pun.
+
+---
+
+## Daftar isi
+1. [Arsitektur](#1-arsitektur)
+2. [Konfigurasi Cloudflare (secrets, binding, cron)](#2-konfigurasi-cloudflare)
+3. [Peta route & modul](#3-peta-route--modul)
+4. [Data: Notion & KV](#4-data-notion--kv)
+5. [Peran & hak akses](#5-peran--hak-akses)
+6. [Riwayat fitur (MCFITUR-4 s.d. 30)](#6-riwayat-fitur)
+7. [Alur kerja: development → production](#7-alur-kerja-development--production)
+8. [Jebakan yang sudah diketahui](#8-jebakan-yang-sudah-diketahui)
+9. [Saran langkah berikutnya](#9-saran-langkah-berikutnya)
+10. [Isi folder proyek](#10-isi-folder-proyek)
+
+---
+
+## 1. Arsitektur
+
+```
+Browser (SPA, hash router #/...)            Publik: landing, /daftar, /acara, /berkas, /sertifikat
+        │                                            │
+        ▼                                            ▼
+┌─────────────────────── Cloudflare Worker (1 file JS) ───────────────────────┐
+│  fetch():  serve HTML/CSS/JS (terkompres di dalam file) + REST API /api/*   │
+│            + halaman /admin (PIN) + OAuth Google                            │
+│  scheduled(): cron harian & per jam (pengingat, deadline, sinkron Zoom,     │
+│               ringkasan email, apresiasi, cadangan)                         │
+│  KV binding MC_KV  (sesi, cache, konfigurasi, data proyek dashboard)        │
+└───────┬──────────────────┬───────────────────────┬──────────────────────────┘
+        ▼                  ▼                       ▼
+   Notion API         Google Workspace          Zoom API (S2S OAuth)
+ (data utama:         (Login, Drive, Gmail,     (buat/hapus meeting,
+  tugas, laporan,      Calendar, Forms)          deteksi paket)
+  pengajuan, dsb.)
+```
+
+**Poin penting:**
+- **Satu file Worker** (format ES module: `export { Hc as default, dr as runReminders }`) berisi server dan klien. Kodenya hasil *build* yang sudah di-minify sebagian (nama fungsi pendek seperti `Fo`, `Zo`, `ke`, `M`), lalu ditambal berulang kali. Fungsi tambahan dari tiap MCFITUR biasanya bernama jelas: `mc19*`, `mc20*`, `mc23*` … `mc30*`, `mcAdmin`, `mcK*` (Pusat Kendali), `mcPj*` (proyek).
+- **Klien tersimpan terkompres** sebagai string gzip+base64 di dalam worker:
+  - `Jn` = `index.html`, `zn` = `app.css`, `Fn` = `app.js` (masing-masing array string `[...].join("")`, diawali `H4sI`).
+  - Fungsi `Na()` mendekompresi saat request `/`, `/app.css`, `/app.js`.
+  - Untuk mengubah UI, string ini harus dibongkar (gunzip), diubah, lalu dikemas ulang. Helper `unz` / `rez` ada di `alat-uji/tools.py` dan `alat-uji/patch30.py`.
+- **Notion = sumber data utama.** Worker mengakses Notion REST API (`Notion-Version: 2025-09-03`, memakai *data source*). ID database tertulis sebagai konstanta di awal file dan bisa ditimpa lewat Pusat Kendali (KV `kendali_db`, dipasang oleh `mcKApply()` setiap ±30 detik).
+- **KV `MC_KV`** dipakai untuk sesi, cache, konfigurasi admin, dan **seluruh data "Proyek" dashboard** (proyek baru sejak MCFITUR-13 tersimpan di KV, bukan Notion). Binding KV dibungkus `Ui()` dengan cache memori 30 detik dan *skip-write* bila nilainya sama.
+- **Google:** login pengguna lewat OAuth Google. Satu akun Google organisasi dihubungkan lewat `/auth/google-connect`; refresh token-nya disimpan di KV (`google_refresh_token`, `google_account`) dan dipakai untuk Drive, Gmail (kirim email), Calendar, dan Forms.
+- **Zona waktu** dihitung manual sebagai WIB (UTC+7, `Date.now() + 7*36e5`) di banyak tempat.
+- Ada sisa kode **PostgreSQL** (`a.__pg`, `DATABASE_URL`) dan **Repliz** yang tidak aktif di production. Repliz sudah dihapus dari UI di MCFITUR-23. Jangan dihidupkan tanpa diskusi dengan pemilik.
+
+## 2. Konfigurasi Cloudflare
+
+Diatur di dashboard Cloudflare → Workers → (worker dashboard) → Settings. **Nilai tidak dicantumkan di sini; minta ke pemilik atau lihat langsung di Cloudflare.**
+
+### Secrets / environment variables
+| Nama | Wajib | Fungsi |
+|---|---|---|
+| `NOTION_TOKEN` | ✅ | Token integrasi Notion (integrasi harus di-*connect* ke halaman induk "MUAMALAH CIRCLE WEBSITE V.2") |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | ✅ | OAuth Google (login + akun organisasi untuk Drive/Gmail/Calendar) |
+| `SESSION_SECRET` | ✅ | Penandatangan cookie sesi |
+| `PUBLIC_URL` | ✅ | URL publik (untuk redirect OAuth, link di email) |
+| `DRIVE_ROOT_FOLDER_ID` | opsional | Folder induk Google Drive (ada nilai bawaan di kode) |
+| `GOOGLE_CALENDAR_ID` | opsional | Kalender untuk agenda/rapat |
+| `ZOOM_ACCOUNT_ID`, `ZOOM_CLIENT_ID`, `ZOOM_CLIENT_SECRET`, `ZOOM_USER` | opsional | Zoom Server-to-Server OAuth app. Deteksi paket butuh scope `user:read:user:admin` |
+| `ADMIN_PIN` | opsional | PIN awal `/admin` (bisa diganti di `/admin`, tersimpan di KV `admin_pin`) |
+| `SUPER_ADMINS`, `ADMIN_EMAILS`, `OPERATOR_EMAILS`, `EMAIL_KOORDINATOR` | opsional | Daftar email (dipisah koma) untuk super admin, operator Pusat Kendali, dan penerima notifikasi Koordinator |
+| `HIRA_ON` | opsional | `"1"` menyalakan fitur HIRA |
+| `DATABASE_URL`, `REPLIZ_*` | tidak dipakai | Sisa fitur lama, biarkan kosong |
+
+### Binding
+- **KV namespace:** binding bernama `MC_KV` (wajib; tanpa ini notifikasi, Google, check-in, proyek tidak jalan).
+
+### Cron Triggers
+| Cron (UTC) | Isi |
+|---|---|
+| `0 * * * *` | Per jam: `mc19Hourly` (peringatan Zoom, survei, email otomatis), `mc20Hourly` (sinkron hapus Web↔Zoom↔Calendar + pengingat 1 hari/3 jam/1 jam), `mcDeadline(hour)` |
+| `0 0 * * *` | Harian (07.00 WIB): pengingat harian, deadline, proyek harian, apresiasi, "puncak", ringkasan email; tiap bagian bisa dimatikan di `/admin` (KV `admin_remind`) |
+| cron lain apa pun | Jatuh ke cabang `else` → cadangan bulanan (`Oi`) ke Google Drive folder "Cadangan Bulanan". Cek di Cloudflare cron mana yang terpasang |
+
+Selain itu `scheduled()` selalu menjalankan cek kesehatan (`xi`) dan menyimpan hasilnya di KV `health`.
+
+## 3. Peta route & modul
+
+Router utama ada di fungsi `Fo(request, env, ctx)`; API ber-login diteruskan ke `Zo(...)`.
+
+### Publik (tanpa login)
+| Route | Fungsi |
+|---|---|
+| `GET /`, `/index.html`, `/app.css`, `/app.js` | SPA (landing + dashboard). Landing punya mode `/?lp=1`, `/?tim=1` |
+| `/sw.js`, `/manifest.webmanifest`, `/logo.png`, `/favicon.*` | PWA + push notification |
+| `/auth/login`, `/auth/callback`, `/auth/logout`, `/auth/google-connect` | OAuth Google |
+| `GET /api/public/landing` | Data landing (di-cache KV, kunci `landing_cache_v3`) |
+| `GET /api/public/daftar-opsi`, `POST /api/public/daftar` | Formulir pendaftaran pengurus/relawan (hanya proyek berjenis Relawan yang tampil) |
+| `/gabung/<kode>` | Gabung proyek lewat link undangan |
+| `/acara/<id>`, `POST /api/public/acara/<id>` | Halaman acara publik + presensi |
+| `/sertifikat/<KODE>` | Verifikasi sertifikat |
+| `/status-daftar/<token>` | Status pendaftaran |
+| `/berkas/<token>[/f|img/<id>]` | Folder dokumen proyek yang dibagikan (MCFITUR-28) |
+| `/s/<kode>` | Link berbagi |
+| `/media/foto/<id>` | Proxy foto |
+| `/privasi`, `/ketentuan` | Halaman kebijakan (dipakai verifikasi OAuth Google) |
+
+### Admin
+| Route | Fungsi |
+|---|---|
+| `/admin`, `/api/admin/*` | Halaman admin terpisah, login dengan PIN (`mcAdmin`). Mengatur menu, Hak Akses Menu, operator, email & pengingat, sambutan, database, cadangan |
+
+### API ber-login (`/api/<resource>/...`)
+Resource utama (lihat `Zo` dan cabang `y === ...` di `Fo`):
+`me`, `dashboard`, `page`, `tasks`, `upload`, `divisi`, `divisions`, `cross`, `projects`, `proyek36` (proyek lama di Notion), `kegiatan`, `meetings`, `calendar`, `pengajuan`, `decide`, `aksesreq`, `keuangan`, `fin`, `sop`, `smc`, `struktur`, `members`, `photos`, `vol`/`volunteer`, `drive`, `notion`, `db`, `rows`, `search`, `settings`, `notif-email`, `push`, `landing-admin`, `leaderboard`, `kudos`, `ringkasan`, `updates`, `kendala`, `kendali`, `share`, `breakout`, `usage`, `access-cfg`, `sambutan`, `peserta`, `hira`, serta modul per MCFITUR: `mc19`, `mc20`, `mc23`, `mc25`, `mc27`.
+
+`GET /api/me` adalah endpoint penting: mengembalikan user, peran, `viewAs`, `realK`, `isSuper`, `isOperator`, menu yang aktif, daftar divisi, ID database, dan flag fitur. Hampir semua keputusan tampilan di klien bergantung pada respons ini.
+
+### Rute klien (SPA, hash)
+Contoh: `#/kerja` (Lembar Kerja, [MC-U02]), `#/kendali` (Pusat Kendali, hanya operator), `#/monitoring-tim`, halaman proyek, pengajuan, dsb. Daftar lengkap menu → tempat data ada di halaman Notion **Peta Fitur** (lihat bagian 4).
+
+### Kode fitur `[MC-xxx]`
+Setiap halaman/blok/tombol punya kode seperti `[MC-U02]`, `[MC-K03.forum]`, `[MC-A06]`. Pemilik memakai kode ini saat meminta perubahan. Sejak MCFITUR-24 ada **🔍 Mode detail** yang menampilkan kode + deep link (`?mcel=`) + lokasi data per elemen. **Aturan pemilik: chip kode hanya terlihat oleh Koordinator** (juga saat Koordinator memakai *Lihat sebagai*), tidak pernah oleh PIC/Staff/Volunteer/Pembina. Pertahankan kode-kode ini saat refactor.
+
+## 4. Data: Notion & KV
+
+### Notion
+- Halaman induk: **MUAMALAH CIRCLE WEBSITE V.2**. Integrasi Notion harus terhubung ke halaman ini.
+- **Daftar semua ID database/halaman:** `notion-setup/peta.md` (tabel "Daftar ID") dan `notion-setup/id-map.tsv` (id lama → id baru, ±100 baris; skrip `ganti-id.py` dipakai saat migrasi V1→V2).
+- Kelompok database: Akses Website (daftar pengguna + level + divisi), To Do / Jobdesk / Report per divisi (Admin Komunitas, Finance & BD, Program, Media, Komunitas, Multimedia) + To Do Koordinator, Pengajuan (Proposal, Pembiayaan, LPJ, Bukti), Keuangan & Jurnal, Kegiatan & Kajian, Laporan (Berita Acara, Weekly, Daily Check-in, Notulensi), SOP, Member/Pemateri/MC, Volunteer (Projects, Task Board, Team, Timeline, dsb.), Riwayat Aktivitas, Feedback.
+- **Aturan skema dari pemilik:** website membaca kolom berdasarkan **nama persis**. Jangan ganti nama/hapus kolom atau nama opsi select yang sudah dipakai. Menambah kolom aman. Kolom Status To Do bertipe *status*; opsi grup **Complete** dianggap selesai.
+- **Halaman dokumentasi untuk pemilik (wajib diperbarui tiap rilis):**
+  - **Peta Fitur → Database (Lengkap)** (ID `42a66c0568f881b5aa57f7c38fbfcb10`): tabel **🆕 Riwayat Perubahan** (baris baru di paling atas) dan **📋 Daftar menu website dan tempat datanya**.
+  - Database **Permintaan Fitur** (`collection://42a66c05-68f8-81a5-bc84-000b85203f23`): satu baris per MCFITUR (Status awal *Siap Dites*, jadi *Live* setelah pemilik konfirmasi deploy).
+
+### KV `MC_KV` (kunci & prefiks yang dipakai)
+Diakses lewat helper `M(env, key, default)` (baca JSON) dan `MC_KV.put`.
+
+| Kelompok | Kunci / prefiks |
+|---|---|
+| Sesi & admin | `admin_sess:`, `admin_pin`, `admin_log`, `admin_div`, `admin_remind` |
+| Google | `google_account`, `google_refresh_token`, `div_calendars` |
+| Konfigurasi akses & menu | `access_cfg`, `kendali_menu`, `kendali_bid`, `kendali_cols`, `kendali_db` (override ID database), `kendali_ops`, `kendali_snaps`, `acc_ops`, `lp_ops` |
+| Proyek dashboard | `projidx`, `proj:`, `projtrash`, `proj_roles`, `proj_tpl`, `pjtpl`, `projinv:`, `pjreg:`, `pjulas:`, `pjdoc:`, `pjfiles:`, `lp_proj` |
+| Acara, sertifikat, rapat | `acara:`, `cert:`, `award:`, `meet:`, `brk:`, `brkidx` |
+| Pendaftaran & permintaan akses | `daftar:`, `daftaridx`, `accreq:`, `accreqidx`, `aksesreq:`, `aksesreqidx` |
+| Notifikasi & email | `notif:`, `notifcfg` (saklar email global, `mode: "mati"`), `nmail:<email>` (pilihan pribadi), `pushpref:`, `digest:`, `digestidx`, `remind:` |
+| Modul MCFITUR | `mc19_tpl`, `mc19_zoom`, `mc19_survey`, `mc19_sr:`, `mc19_srsent:`, `mc19_online`, `mc19_cfset`, `mc20_rmd`, `mc20_sync`, `mc20_synclock`, `mc20_synclog`, `mc23_divs` |
+| Landing & konten | `landing_cfg`, `landing_cache_v3`, `sambutan_cfg`, `photos`, `vol_cfg` |
+| Lain-lain | `health`, `errors`, `seen:`, `use:`, `cfstat:`, `ci:`, `cirec:`, `ba:mine:`, `vrep:`, `vrepidx`, `share:`, `backup:`, `fin_rek` |
+
+Catatan: data proyek di KV **tidak ada di Notion**. Cadangannya hanya lewat fitur cadangan (Pusat Kendali / cron bulanan ke Drive). Perlakukan KV sebagai database produksi.
+
+## 5. Peran & hak akses
+
+Peran diambil dari database Notion **Akses Website** (kolom Level, Divisi, Status = Aktif).
+
+| Peran | Ringkas |
+|---|---|
+| **Koordinator** | Akses penuh. Satu-satunya yang melihat chip kode/Mode detail. Bisa **Lihat sebagai** (impersonasi tampilan peran/orang lain; perubahan dicatat "diubah oleh …") |
+| **Pembina** | Melihat semua divisi, memberi keputusan Pengajuan (keputusan "Disetujui" final sejak MCFITUR-29), Monitoring Tim |
+| **PIC** | Pimpinan divisi: kelola tugas/jobdesk divisinya, Monitoring Tim divisinya |
+| **Staff** | Anggota divisi; aksi tertentu butuh izin lewat Pengajuan Akses (mis. `aksi:hapus-agenda`) |
+| **Volunteer** | Ruang Relawan, tugas proyek yang di-assign, formulir publik |
+
+Lapisan tambahan:
+- **Super admin**: Koordinator atau email di `SUPER_ADMINS` (fungsi `ba()`).
+- **Operator Pusat Kendali** (`#/kendali`): email di KV `kendali_ops` + `OPERATOR_EMAILS`/`SUPER_ADMINS`. Tidak semua Koordinator otomatis operator.
+- **Hak Akses Menu** dan **Menu yang ditahan** (gate per menu/per orang) hanya diatur di `/admin` (MCFITUR-23).
+- **Bendahara / Finance / Pembina** punya flag khusus di `/api/me` (`isBendahara`, `isFinance`, `isPembina`).
+- **Akses per proyek** (MCFITUR-16): anggota tim proyek + jabatan proyek (ketua, PIC, dsb.).
+- Penghapusan data Notion **dinonaktifkan** di wrapper API Notion (`DELETE` dilempar error); "hapus" di UI = arsip/status.
+
+## 6. Riwayat fitur
+
+Detail lengkap ada di Notion (Peta Fitur → 🆕 Riwayat Perubahan) dan di `CLAUDE.md`. Setiap versi tersimpan sebagai `notion-setup/worker-v2-MCFITUR-<n>.js`, cadangan sebelum perubahan sebagai `worker-rapi-sebelum-MCFITUR-<n>.js`.
+
+| MCFITUR | Isi singkat |
+|---|---|
+| 4 / 4b | Smart Muamalah Class dipindah ke database Projects; database jadwal kajian dan menu Monitoring Kajian/Piket dihapus |
+| 5 / 5b | Tugas proyek: ＋ Tambah tugas, 📋 Ambil dari SOP, filter per tahap; database SOP Tugas Proyek |
+| 6 / 6b | 🛠️ Pusat Kendali (kondisi sistem, menu, database, cadangan) + halaman `/admin` ber-PIN |
+| 7 | Kode ID `[MC-xxx]` per halaman + tombol salin link |
+| 8 | Pop-up Sambutan, Visi & Misi (dari Notion atau `/admin`) |
+| 9 / 9b | Kartu Leaderboard di Beranda dirapikan |
+| 10 / 10b | Rapot & Apresiasi khusus Koordinator & Pembina; tata letak Agenda terdekat |
+| 11 / 11b / 11c | To Do Koordinator; perbaikan Kalender Konten Media; kartu dobel Lembar Kerja |
+| 12 / 12b | Kode ID per board + saklar tampil di `/admin` |
+| 13 / 13b | Dashboard proyek (tugas papan/daftar/tabel, tim, jabatan proyek) |
+| 14 – 14d | Tab 🔴 Live streaming per proyek; 🔗 Bagikan & undang di kartu proyek |
+| 15 | Agenda proyek |
+| 16 | Hak akses per proyek; forum tag/balas |
+| 17 / 17b | Agenda rapat per proyek |
+| 18 | 4 tab proyek (Persiapan, Peserta, Hari H, Penutupan) + sertifikat |
+| 19 | Konfirmasi Email/WA pendaftaran, forum lengkap, peringatan Zoom 40 menit, survei pekanan, badge notifikasi, siapa online |
+| 20 | [MC-A03] Hapus agenda + sinkron Web↔Zoom↔Google Calendar (cron per jam), pengingat Email/WA |
+| 21 / 21b | Lampiran tugas: banyak file + banyak link bernama |
+| 22 | [MC-F03] Google Drive: menu ⋮ per file (ganti nama, bagikan, pindah, salin, unduh, hapus), Sampah |
+| 23 | Divisi per proyek & divisi MC (`mc23_divs`), formulir daftar tersinkron, Hak Akses Menu di `/admin`, Menu yang ditahan, dll. |
+| 24 – 24c | 🔍 Mode detail khusus Koordinator; formulir publik hanya proyek Relawan |
+| 25 – 25c | Lembar Kerja: 📁 Tugas dari proyek (`/api/mc25/mine`) |
+| 26 – 26d | Redesign landing (hero, Tim, Program dari Proyek, video) |
+| 27 / 27b | 👥 Monitoring Tim per orang (`/api/mc27/tim`); cari nama di pemilih anggota |
+| 28 / 28b | Lampiran tugas otomatis ke Dokumen & link proyek, folder, bagikan `/berkas/<kode>`; perbaikan label agenda |
+| 29 | [MC-A02] Pengajuan: keputusan Pembina "Disetujui" final, anti klik ganda |
+| 30 | Saklar email notifikasi **Mati** menghentikan semua jalur email (gerbang di pengirim Gmail tunggal + Calendar `sendUpdates=none`) |
+
+## 7. Alur kerja: development → production
+
+### Cara kerja saat ini (apa adanya)
+1. **Permintaan** datang dari pemilik dengan kode `[MC-xxx]` + screenshot. Satu permintaan = satu nomor MCFITUR.
+2. **Cadangan:** salin versi terbaru menjadi `notion-setup/worker-rapi-sebelum-MCFITUR-<n>.js`.
+3. **Patch:** skrip Python `alat-uji/patch<n>.py` membaca worker versi sebelumnya, lalu:
+   - mengganti potongan teks pada titik tertentu di sisi server (helper `rep()` memastikan jumlah kecocokan tepat), dan
+   - untuk klien: `unz()` membongkar `Fn`/`zn`/`Jn`, menyisipkan kode dari `k<n>_client.js`, lalu `rez()` mengemas ulang.
+   - Kode server tambahan disisipkan dari `k<n>_server.js`.
+   - Hasil: `notion-setup/worker-v2-MCFITUR-<n>.js`.
+4. **Tes** (lihat `alat-uji/README.md`):
+   - Tes node per fitur (`t<n>.mjs`, `mc30_t30.mjs`): mengimpor salinan worker yang diberi baris ekspor tambahan di akhir (mis. `export {Vn as __Vn, Xe as __Xe};`) lalu memanggil handler dengan request tiruan.
+   - Server UI tiruan: `node alat-uji/ui23srv.mjs <worker.mjs>` (varian `ui26srv`, `ui27srv`, `ui28srv`) menjalankan worker asli di `localhost:8787` dengan Notion & KV palsu. Login cepat `/?as=koor|mega|rina|budi`, `/admin` PIN uji `uji123456`.
+   - Screenshot/aksi dengan Playwright/Puppeteer (`ui2x.mjs`, `shot.mjs`).
+5. **Serah ke pemilik:** file diunggah ke Google Drive pemilik sebagai `text/plain` (lampiran chat terpotong untuk file sebesar ini).
+6. **Deploy (manual, oleh pemilik):** Cloudflare → Workers → worker dashboard → **Edit code** → hapus semua → tempel isi file → **Deploy** → buka website → `Cmd/Ctrl+Shift+R`.
+7. **Dokumentasi:** tambah baris di Notion Peta Fitur (Riwayat Perubahan + Daftar menu) dan Permintaan Fitur. Status *Siap Dites* → *Live* setelah pemilik konfirmasi.
+
+### Production
+- Satu environment saja (production). Tidak ada staging. Rollback = tempel ulang file versi sebelumnya (`worker-v2-MCFITUR-<n-1>.js`) atau pakai *Deployments → Rollback* di Cloudflare.
+- Pantau: Cloudflare → Worker → Logs; KV `errors` dan `health`; panel Kondisi Sistem di Pusat Kendali / `/admin`.
+- Setelah deploy, cek minimal: login Google, Beranda, Lembar Kerja, satu halaman proyek, landing publik, `/admin`.
+
+## 8. Jebakan yang sudah diketahui
+
+- **File sangat besar** (±1,3 MB). Editor Cloudflare dan pratinjau chat bisa memotong isi. Selalu cek nomor baris terakhir setelah menempel. Error deploy `SyntaxError` biasanya berarti file terpotong.
+- **Kode klien terkompres** (`Fn`, `zn`, `Jn`): mengedit teks UI langsung di worker tidak mungkin tanpa membongkarnya. Mencari string UI dengan grep di worker tidak akan ketemu.
+- **Nama fungsi pendek bisa bentrok.** Contoh nyata MCFITUR-14d: fungsi baru menimpa fungsi tombol Bagikan tugas. Gunakan prefiks unik (`mc<n>…`) untuk kode baru.
+- **`alat-uji/` adalah snapshot yang dipulihkan** dan sedikit lebih tua. Jangan menjalankan ulang `patch30.py` (patch MCFITUR-19 lama) untuk menghasilkan file deploy. Selalu patch di atas `worker-v2-MCFITUR-<n>.js` terbaru. Mock UI lengkap lama hilang; harness baru adalah `ui2xsrv.mjs`. Path di beberapa skrip masih menunjuk ke folder sementara (`/root/w/`, `/home/claude/w/`), sesuaikan dulu. Catatan: `t30.mjs` di folder itu adalah tes MCFITUR-19 yang tertimpa; tes MCFITUR-30 adalah `mc30_t30.mjs`.
+- **Nama kolom Notion dibaca persis.** Mengganti nama kolom/opsi di Notion langsung merusak menu.
+- **Notion rate limit** (429): wrapper sudah retry dan menampilkan "Notion sedang sibuk". Banyak endpoint memakai cache (`o.cached(key, detik, fn)`), jadi perubahan data bisa telat muncul 45–300 detik.
+- **Cache KV memori 30 detik** di dalam isolate (`Ui()`), plus cache landing di KV (`landing_cache_v3`). Kalau mengubah bentuk data landing, ganti versi kunci cache.
+- **Cron:** cabang per jam berhenti lebih awal (`return` setelah `mcDeadline`). Cron yang bukan `0 * * * *` atau `0 0 * * *` menjalankan cadangan bulanan. Mengganti string cron di Cloudflare mengubah perilaku.
+- **Email:** semua email harus lewat pengirim Gmail tunggal agar saklar `notifcfg` "mati" (MCFITUR-30) tetap dipatuhi. WhatsApp hanya link `wa.me` (pemilik tidak mau WA API).
+- **Hapus data Notion dinonaktifkan** sengaja. Jangan membuat fitur yang benar-benar menghapus data tanpa persetujuan pemilik.
+- **Aturan produk dari pemilik** yang harus dijaga: jangan menghapus atau mengubah fitur yang sudah ada tanpa izin (hanya menambah/memperbaiki); chip kode hanya untuk Koordinator; formulir publik hanya proyek Relawan; [MC-K01] Keuangan dan [MC-K05] Kegiatan sedang ditahan.
+- **Waktu WIB** dihitung manual (+7 jam). Hati-hati saat mengganti logika tanggal.
+- **Data proyek di KV**, bukan di Notion. Migrasi/refactor harus menjaga bentuk JSON `proj:*` atau menyediakan migrasi.
+
+## 9. Saran langkah berikutnya
+
+Urutan yang disarankan agar perapian aman dan bisa dibalik:
+
+1. **Repo git (privat) + `wrangler`.**
+   - Commit `worker-v2-MCFITUR-30.js` apa adanya sebagai baseline (= yang ter-deploy).
+   - Buat `wrangler.toml`: nama worker, `main`, binding KV `MC_KV` (ID namespace dari Cloudflare), `[triggers] crons = ["0 * * * *", "0 0 * * *"]` (sesuaikan dengan yang terpasang), `compatibility_date`.
+   - Secrets lewat `wrangler secret put` (atau tetap dari dashboard). Simpan `.dev.vars` untuk lokal, jangan di-commit.
+   - Deploy dengan `wrangler deploy`; aktifkan GitHub Actions bila perlu.
+   - **Penting:** pemilik hanya memakai dashboard Cloudflare. Sepakati dengan pemilik sebelum beralih, dan jelaskan bahwa deploy tidak lagi lewat tempel manual.
+2. **Environment staging:** worker kedua + KV namespace terpisah + (idealnya) salinan workspace Notion uji, supaya fitur bisa dites sebelum production.
+3. **Bongkar klien dari string terkompres:** ekstrak `Jn`/`zn`/`Fn` menjadi file sumber (`src/client/...`), lalu build (esbuild/Vite) dan sajikan lewat Workers Static Assets atau tetap di-*inline* saat build. Ini langkah dengan manfaat terbesar.
+4. **Pecah server jadi modul** mengikuti domain: `auth`, `notion` (wrapper + cache), `google` (drive/gmail/calendar), `zoom`, `kv` (helper + skema kunci), `routes/*` (tasks, projects, pengajuan, admin, public), `cron/*`. Ganti nama fungsi pendek secara bertahap; prefiks `mc<n>` boleh tetap sebagai jejak fitur.
+5. **Tes otomatis:** satukan tes `alat-uji/t*.mjs` dan harness `ui2xsrv.mjs` menjadi suite (Vitest + Miniflare/`wrangler dev`, Playwright) dengan mock Notion/Google/Zoom.
+6. **Skema KV terdokumentasi + migrasi data proyek** (bila ingin pindah ke D1/Notion). Rapikan juga sisa kode PostgreSQL/Repliz setelah dikonfirmasi pemilik tidak dipakai.
+7. **Pertahankan kontrak yang dilihat pemilik:** kode `[MC-xxx]`, URL publik (`/berkas`, `/acara`, `/gabung`, `/sertifikat`, `/status-daftar`), nama kolom Notion, dan alur dokumentasi di Notion (Peta Fitur + Permintaan Fitur).
+
+## 10. Isi folder proyek
+
+| Path | Isi |
+|---|---|
+| `CLAUDE.md` | Aturan pemilik + status MCFITUR (dibaca Claude setiap sesi) |
+| `README.md` | Dokumen ini |
+| `notion-setup/worker-v2-MCFITUR-<n>.js` | Semua versi worker (terbaru: **30**) |
+| `notion-setup/worker-rapi-sebelum-MCFITUR-<n>.js` | Cadangan sebelum tiap perubahan |
+| `notion-setup/worker-asli.js`, `worker.js`, `worker-rapi.js` | Versi awal / lama (referensi) |
+| `notion-setup/peta.md`, `id-map.tsv`, `ganti-id.py` | Peta ID Notion dan skrip migrasi ID |
+| `notion-setup/PANDUAN-PASANG-*.md` | Panduan pasang untuk pemilik (MCFITUR-6b, 7, 8) |
+| `notion-setup/prototipe-*.html`, `simulasi-sertifikat-*.html` | Prototipe UI |
+| `alat-uji/` | Skrip patch & tes (lihat `alat-uji/README.md`), `arsip/` = skrip MCFITUR lama |
+| `pratinjau-26 … 28/` | Screenshot pratinjau fitur |
+| `video-launching/`, `Video-Launching-Muamalah-Circle.mp4` | Video launching (terpisah dari kode) |
+
+---
+
+*Disusun 5 Des 2026 dari `CLAUDE.md`, `notion-setup/peta.md`, `alat-uji/README.md`, catatan proyek, halaman Notion Peta Fitur, dan analisis `worker-v2-MCFITUR-30.js`. Tidak ada nilai secret di dokumen ini.*
