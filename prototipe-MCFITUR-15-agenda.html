@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototipe MCFITUR-15 · Agenda dari Proyek</title>
+<style>
+:root{--g:#0D5C48;--g2:#0a4a3a;--gold:#C9A227;--bg:#F4F7F5;--line:#E3EAE6;--t:#16302A;--m:#5d6f69;--red:#d64545}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--t);font-size:15px}
+.top{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);padding:10px 20px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.top b{color:var(--g);margin-right:8px}
+.tab{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;cursor:pointer;font:inherit}
+.tab.on{background:var(--g);color:#fff;border-color:var(--g)}
+.note{background:#FFF8E1;border:1px dashed var(--gold);padding:8px 12px;border-radius:10px;font-size:13px;color:#6b5512;margin-left:auto}
+.wrap{max-width:1100px;margin:0 auto;padding:24px 20px 60px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+h2{margin:0 0 4px}h3{margin:0 0 10px}
+.muted{color:var(--m)}.small{font-size:13px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 12px;cursor:pointer;font:inherit;font-size:14px}
+.btn-p{background:var(--g);color:#fff;border-color:var(--g)}
+.btn-gold{background:var(--gold);color:#1d1a0c;border-color:var(--gold);font-weight:600}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;background:#eef3f1;color:var(--g)}
+.b-red{background:#fde8e8;color:var(--red)}.b-gold{background:#fbf3d9;color:#7a5f0c}.b-gray{background:#eee;color:#555}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.pcard{border:1px solid var(--line);border-radius:14px;padding:14px;background:#fff}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sw{position:relative;width:42px;height:24px;flex:none}
+.sw input{opacity:0;width:0;height:0}
+.sw span{position:absolute;inset:0;background:#cfd8d4;border-radius:999px;transition:.2s;cursor:pointer}
+.sw span:before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+.sw input:checked+span{background:var(--g)}
+.sw input:checked+span:before{transform:translateX(18px)}
+.pub{background:#eef7f3;border:1px solid #cde6dc;border-radius:10px;padding:10px;margin-top:10px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+input.inp,select.inp{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;font-size:13px;width:100%}
+.hl{outline:3px solid var(--gold);outline-offset:2px;border-radius:8px}
+/* landing */
+.land{background:#fff;border-radius:16px;overflow:hidden;border:1px solid var(--line)}
+.lnav{display:flex;align-items:center;gap:22px;padding:16px 28px;border-bottom:1px solid var(--line)}
+.lnav .logo{font-weight:700;color:var(--g);font-size:18px;margin-right:auto}
+.lnav a{color:#3c4d48;text-decoration:none;font-size:14px}
+.lnav a.on{border:2px solid var(--g);border-radius:999px;padding:5px 12px;color:var(--g)}
+.lsec{background:linear-gradient(#eef7f3,#fff);padding:46px 40px}
+.eyebrow{color:#B8901A;letter-spacing:.14em;font-weight:700;font-size:13px}
+.lsec h1{font-size:40px;margin:8px 0}
+.lgrid{display:grid;grid-template-columns:1.15fr 1fr;gap:18px;margin-top:26px}
+.hero{background:linear-gradient(135deg,#0a4a3a,#1a8a5f);color:#fff;border-radius:18px;padding:26px;position:relative;min-height:200px}
+.hero .eb{color:#f0cc5a;letter-spacing:.14em;font-weight:700;font-size:12px}
+.hero h4{font-size:24px;margin:8px 0}
+.hero .meta{opacity:.9;font-size:14px;line-height:1.7}
+.hero .act{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap}
+.live-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff5a5a;margin-right:6px;animation:p 1.2s infinite}
+@keyframes p{50%{opacity:.3}}
+.list{display:flex;flex-direction:column;gap:10px}
+.item{display:flex;gap:12px;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:#fff;align-items:center}
+.date{width:54px;text-align:center;background:#eef7f3;border-radius:10px;padding:6px 0;flex:none}
+.date b{display:block;font-size:20px;color:var(--g)}.date span{font-size:11px;color:var(--m);text-transform:uppercase}
+.empty{border:1px dashed #cfe0d8;border-radius:14px;padding:30px;text-align:center;color:var(--m)}
+.src{font-size:11px;color:var(--m)}
+.legend{font-size:12px;color:var(--m);margin-top:12px}
+@media(max-width:800px){.lgrid{grid-template-columns:1fr}.lnav a{display:none}.lsec{padding:28px 18px}}
+</style>
+</head>
+<body>
+<div class="top">
+  <b>Prototipe MCFITUR-15</b>
+  <button class="tab on" data-v="proyek">① Menu Proyek (pengurus)</button>
+  <button class="tab" data-v="admin">② Pusat Kendali</button>
+  <button class="tab" data-v="land">③ Halaman depan</button>
+  <span class="note">Prototipe saja — data contoh, tidak tersambung ke website. Ubah apa saja, lalu lihat hasilnya di ③.</span>
+</div>
+<div class="wrap" id="app"></div>
+
+<script>
+const TODAY="2026-12-03";
+const S={
+ view:"proyek",open:null,
+ cfg:{srcProyek:true,srcKegiatan:true,max:8,showLiveFirst:true,hidden:[]},
+ projects:[
+  {id:"p1",name:"Smart Muamalah Class Batch 3",status:"Berjalan",pub:true,sessions:[
+    {id:"s1",title:"Pertemuan 1 · Dasar Akad Jual Beli",date:"2026-12-03T19:30",speaker:"Ust. Ahmad Sarwat",platform:"Zoom",status:"Live",joinUrl:"https://zoom.us/j/rahasia-internal",pubUrl:"https://youtube.com/@muamalahcircle/live"},
+    {id:"s2",title:"Pertemuan 2 · Riba & Turunannya",date:"2026-12-10T19:30",speaker:"Ust. Erwandi Tarmizi",platform:"Zoom",status:"Terjadwal",joinUrl:"https://zoom.us/j/rahasia-internal",pubUrl:"https://forms.gle/daftar-smc3"},
+    {id:"s3",title:"Pertemuan 3 · Akad Syirkah",date:"2026-12-17T19:30",speaker:"Ust. Oni Sahroni",platform:"Zoom",status:"Terjadwal",joinUrl:"",pubUrl:""},
+    {id:"s0",title:"Kelas Pembuka",date:"2026-11-26T19:30",speaker:"Tim MC",platform:"Zoom",status:"Selesai",joinUrl:"",pubUrl:""}]},
+  {id:"p2",name:"MC Talks: Fintech Syariah",status:"Berjalan",pub:true,sessions:[
+    {id:"s4",title:"Talkshow Paylater Halal?",date:"2026-12-06T09:00",speaker:"Dr. Fulan, Praktisi Fintech",platform:"YouTube Live",status:"Terjadwal",joinUrl:"",pubUrl:"https://youtube.com/@muamalahcircle"},
+    {id:"s5",title:"Sesi Tanya Jawab Lanjutan",date:"2026-12-20T09:00",speaker:"Dr. Fulan",platform:"Offline · Masjid Al-Azhar",status:"Dibatalkan",joinUrl:"",pubUrl:""}]},
+  {id:"p3",name:"Rapat Koordinasi Pengurus Q1",status:"Berjalan",pub:false,sessions:[
+    {id:"s6",title:"Rapat Evaluasi Bulanan",date:"2026-12-05T20:00",speaker:"Koordinator",platform:"Google Meet",status:"Terjadwal",joinUrl:"https://meet.google.com/internal",pubUrl:""}]},
+  {id:"p4",name:"Wisuda AKBS 2026",status:"Perencanaan",pub:false,sessions:[
+    {id:"s7",title:"Wisuda & Pelantikan Alumni",date:"2026-12-28T08:00",speaker:"Pimpinan AKBS",platform:"Offline · Gedung Serbaguna",status:"Terjadwal",joinUrl:"",pubUrl:""}]}
+ ],
+ kegiatan:[
+  {title:"Kajian Rutin Fiqih Muamalah",date:"2026-12-08T16:00",speaker:"Ust. Abu Fahmi",platform:"Masjid Raya",jenis:"Kajian",status:"Persiapan"},
+  {title:"Talkshow Paylater Halal?",date:"2026-12-06T09:00",speaker:"Dr. Fulan",platform:"YouTube",jenis:"Talkshow/Q&A",status:"Persiapan"}
+ ]
+};
+const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const BLN=["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"],HARI=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
+const fmt=d=>{const x=new Date(d);return `${HARI[x.getDay()]}, ${x.getDate()} ${BLN[x.getMonth()]} ${x.getFullYear()} · ${String(x.getHours()).padStart(2,"0")}.${String(x.getMinutes()).padStart(2,"0")} WIB`};
+const stBadge=s=>s==="Live"?'<span class="badge b-red"><span class="live-dot"></span>Live</span>':s==="Terjadwal"?'<span class="badge">Terjadwal</span>':s==="Selesai"?'<span class="badge b-gray">Selesai</span>':'<span class="badge b-gray">Dibatalkan</span>';
+
+/* === Logika inti agenda (yang nanti dipasang di worker) === */
+function agenda(){
+ const out=[],c=S.cfg;
+ if(c.srcProyek)for(const p of S.projects){
+  if(!p.pub||c.hidden.includes(p.id))continue;
+  for(const s of p.sessions){
+   if(!["Terjadwal","Live"].includes(s.status))continue;
+   if(s.status!=="Live"&&s.date.slice(0,10)<TODAY)continue;
+   out.push({title:s.title,project:p.name,date:s.date,speaker:s.speaker,platform:s.platform.split(" ·")[0],live:s.status==="Live",url:s.pubUrl,src:"Proyek"});
+  }}
+ if(c.srcKegiatan)for(const k of S.kegiatan){
+  if(["Selesai","Dibatalkan"].includes(k.status)||k.date.slice(0,10)<TODAY)continue;
+  if(out.some(o=>o.title.toLowerCase()===k.title.toLowerCase()&&o.date.slice(0,10)===k.date.slice(0,10)))continue;
+  out.push({title:k.title,project:k.jenis,date:k.date,speaker:k.speaker,platform:k.platform,live:false,url:"",src:"Kegiatan Program"});
+ }
+ out.sort((a,b)=>(c.showLiveFirst&&(b.live-a.live))||a.date.localeCompare(b.date));
+ return out.slice(0,c.max);
+}
+
+function vProyek(){
+ if(S.open)return vDetail(S.projects.find(p=>p.id===S.open));
+ return `<h2>Proyek</h2><p class="muted">Tampilan menu Proyek. Yang baru: label <span class="badge b-gold">📢 Tampil di halaman depan</span> di kartu, dan tombol pengaturannya di dalam tab Live streaming.</p>
+ <div class="grid">${S.projects.map(p=>`<div class="pcard"><div class="row" style="justify-content:space-between"><b>${esc(p.name)}</b><span class="badge">${p.status}</span></div>
+  <div class="small muted" style="margin:6px 0">${p.sessions.length} sesi live · ${p.sessions.filter(s=>["Terjadwal","Live"].includes(s.status)).length} mendatang</div>
+  ${p.pub?'<span class="badge b-gold">📢 Tampil di halaman depan</span>':'<span class="badge b-gray">🔒 Internal</span>'}
+  <div class="row" style="margin-top:10px"><button class="btn btn-p" data-open="${p.id}">Buka</button><button class="btn">🔗 Bagikan</button><button class="btn">Ubah</button><button class="btn">Hapus</button></div></div>`).join("")}</div>`;
+}
+function vDetail(p){
+ return `<button class="btn" data-back>← Kembali ke daftar proyek</button>
+ <h2 style="margin-top:12px">${esc(p.name)}</h2>
+ <div class="row small muted" style="margin:6px 0 14px">Tab: Ringkasan · Tugas · Tim · Dokumen · <b style="color:var(--g)">🔴 Live streaming</b> · Materi</div>
+ <div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">📢 Tampilkan di halaman depan</h3>
+  <label class="sw hl"><input type="checkbox" data-pub="${p.id}" ${p.pub?"checked":""}><span></span></label></div>
+  <p class="small muted" style="margin:8px 0 0">${p.pub?"<b>Nyala.</b> Sesi <i>Terjadwal</i> dan <i>Live</i> di bawah ikut tampil di <b>Agenda terdekat</b> halaman depan.":"<b>Mati.</b> Proyek ini internal: jadwalnya hanya terlihat oleh tim."} Hanya ketua proyek / Koordinator yang bisa mengubah.</p>
+  <div class="pub small">🔒 Yang tampil ke publik hanya: judul sesi, nama proyek, tanggal & jam, pemateri, jenis platform, dan <b>Link untuk publik</b> (kalau diisi). Link Zoom/Meet internal & catatan tim <b>tidak pernah</b> tampil.</div></div>
+ <div class="card"><h3>Sesi live (${p.sessions.length})</h3>
+ <table><tr><th>Sesi</th><th>Status</th><th>Link internal (tim)</th><th>✨ Link untuk publik</th><th>Di halaman depan?</th></tr>
+ ${p.sessions.map(s=>{const ok=p.pub&&!S.cfg.hidden.includes(p.id)&&["Terjadwal","Live"].includes(s.status)&&(s.status==="Live"||s.date.slice(0,10)>=TODAY);
+  return `<tr><td><b>${esc(s.title)}</b><div class="small muted">${fmt(s.date)}<br>${esc(s.speaker)} · ${esc(s.platform)}</div></td>
+  <td><select class="inp" data-st="${p.id}|${s.id}">${["Terjadwal","Live","Selesai","Dibatalkan"].map(x=>`<option ${x===s.status?"selected":""}>${x}</option>`).join("")}</select></td>
+  <td class="small muted">${s.joinUrl?"🔒 "+esc(s.joinUrl):"—"}</td>
+  <td><input class="inp hl" data-pu="${p.id}|${s.id}" value="${esc(s.pubUrl)}" placeholder="YouTube / form daftar (opsional)"></td>
+  <td>${ok?'<span class="badge">✅ Tampil</span>':'<span class="badge b-gray">Tidak</span>'}</td></tr>`}).join("")}
+ </table><p class="small muted">Coba ganti status atau isi link publik, lalu buka tab ③ Halaman depan.</p></div>`;
+}
+function vAdmin(){
+ const c=S.cfg,list=agenda();
+ return `<h2>Pusat Kendali → Landing Page → Jadwal kegiatan</h2><p class="muted">Bagian baru di pengaturan Landing Page yang sudah ada.</p>
+ <div class="card"><h3>Sumber agenda</h3>
+  <div class="row"><label class="sw"><input type="checkbox" data-cfg="srcProyek" ${c.srcProyek?"checked":""}><span></span></label> Sesi live dari <b>Proyek</b> yang ditandai 📢</div>
+  <div class="row" style="margin-top:8px"><label class="sw"><input type="checkbox" data-cfg="srcKegiatan" ${c.srcKegiatan?"checked":""}><span></span></label> Database Notion <b>Kegiatan Program</b> (sumber lama, tetap ada)</div>
+  <div class="row" style="margin-top:8px"><label class="sw"><input type="checkbox" data-cfg="showLiveFirst" ${c.showLiveFirst?"checked":""}><span></span></label> Sesi yang sedang <b>Live</b> selalu paling atas</div>
+  <div class="row" style="margin-top:10px">Jumlah maksimal agenda <select class="inp" style="width:80px" data-max>${[4,6,8,10,12].map(n=>`<option ${n===c.max?"selected":""}>${n}</option>`).join("")}</select></div>
+  <p class="small muted">Saat ini terbaca: <b>${list.length}</b> agenda mendatang. Jadwal yang sama dari dua sumber hanya muncul sekali.</p></div>
+ <div class="card"><h3>Proyek yang tampil di halaman depan</h3>
+ <table><tr><th>Proyek</th><th>Ditandai 📢 oleh ketua</th><th>Sesi mendatang</th><th>Tampilkan</th></tr>
+ ${S.projects.filter(p=>p.pub).map(p=>`<tr><td><b>${esc(p.name)}</b></td><td>✅</td><td>${p.sessions.filter(s=>["Terjadwal","Live"].includes(s.status)).length}</td>
+ <td><label class="sw"><input type="checkbox" data-hide="${p.id}" ${c.hidden.includes(p.id)?"":"checked"}><span></span></label></td></tr>`).join("")||'<tr><td colspan="4" class="muted">Belum ada proyek yang ditandai.</td></tr>'}
+ </table><p class="small muted">Koordinator bisa menyembunyikan cepat proyek tertentu dari halaman depan tanpa mengubah pengaturan proyeknya.</p></div>`;
+}
+function vLand(){
+ const L=agenda(),h=L[0],rest=L.slice(1);
+ return `<div class="land"><div class="lnav"><span class="logo">🟢 Muamalah Circle</span><a>Ruang Pengurus</a><a>Tentang</a><a>Program</a><a class="on">Jadwal</a><a>Dokumentasi</a><a>Video</a><button class="btn btn-gold">Masuk Pengurus</button></div>
+ <div class="lsec"><div class="eyebrow">JADWAL</div><h1>Agenda terdekat</h1>
+ <p class="muted">Kajian, Smart Muamalah Class, MC Talks, dan kegiatan Muamalah Circle lainnya.<br>Jadwal diperbarui otomatis dari tim Program.</p>
+ <div class="lgrid">
+ ${h?`<div class="hero"><div class="eb">${h.live?'<span class="live-dot"></span>SEDANG BERLANGSUNG':"AGENDA BERIKUTNYA"}</div>
+   <h4>${esc(h.title)}</h4><div class="meta">📁 ${esc(h.project)}<br>🗓️ ${fmt(h.date)}<br>${h.speaker?"🎙️ "+esc(h.speaker)+"<br>":""}📍 ${esc(h.platform)}</div>
+   <div class="act">${h.url?`<a class="btn btn-gold" href="#" onclick="return false">${h.live?"▶ Tonton sekarang":"Ikuti / Daftar"}</a>`:""}<a class="btn" href="#" onclick="return false">📅 Simpan ke Google Calendar</a></div></div>`
+ :`<div class="hero"><div class="eb">SEGERA HADIR</div><h4>Agenda berikutnya sedang disiapkan</h4><div class="meta">Ikuti Instagram dan grup komunitas agar tidak ketinggalan.</div></div>`}
+ <div class="list">${rest.map(a=>{const d=new Date(a.date);return `<div class="item"><div class="date"><b>${d.getDate()}</b><span>${BLN[d.getMonth()]}</span></div>
+   <div style="flex:1;min-width:0"><b>${esc(a.title)}</b>${a.live?' <span class="badge b-red">Live</span>':""}<div class="small muted">${esc(a.project)} · ${HARI[d.getDay()]} ${String(d.getHours()).padStart(2,"0")}.${String(d.getMinutes()).padStart(2,"0")} · ${esc(a.platform)}</div>${a.speaker?`<div class="small muted">🎙️ ${esc(a.speaker)}</div>`:""}</div>
+   ${a.url?'<a class="btn btn-sm" href="#" onclick="return false">Daftar</a>':""}</div>`}).join("")||(h?"":'<div class="empty">Belum ada jadwal terdekat.</div>')}</div>
+ </div>
+ <div class="legend">Asal data (hanya terlihat di prototipe): ${L.map(a=>`${esc(a.title)} ← <i>${a.src}</i>`).join(" · ")||"—"}</div>
+ </div></div>`;
+}
+function draw(){
+ document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",b.dataset.v===S.view));
+ $("#app").innerHTML=S.view==="proyek"?vProyek():S.view==="admin"?vAdmin():vLand();
+}
+document.addEventListener("click",e=>{const t=e.target.closest("[data-v],[data-open],[data-back]");if(!t)return;
+ if(t.dataset.v){S.view=t.dataset.v;S.open=null}else if(t.dataset.open)S.open=t.dataset.open;else S.open=null;draw();scrollTo(0,0)});
+document.addEventListener("change",e=>{const t=e.target,d=t.dataset;
+ if(d.pub){S.projects.find(p=>p.id===d.pub).pub=t.checked}
+ else if(d.st){const[p,s]=d.st.split("|");S.projects.find(x=>x.id===p).sessions.find(x=>x.id===s).status=t.value}
+ else if(d.pu){const[p,s]=d.pu.split("|");S.projects.find(x=>x.id===p).sessions.find(x=>x.id===s).pubUrl=t.value.trim()}
+ else if(d.cfg){S.cfg[d.cfg]=t.checked}
+ else if("max" in d){S.cfg.max=+t.value}
+ else if(d.hide){const h=S.cfg.hidden;t.checked?S.cfg.hidden=h.filter(x=>x!==d.hide):h.push(d.hide)}
+ else return;draw()});
+draw();
+</script>
+</body>
+</html>
