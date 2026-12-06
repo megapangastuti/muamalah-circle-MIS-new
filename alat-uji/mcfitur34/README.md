@@ -31,7 +31,20 @@ Jalankan `node scripts/build.mjs` dulu jika menjalankan satu file secara langsun
 | `test-regression.mjs` | Otorisasi, forum, notifikasi, tugas, email/digest, push, cron, presence, kegagalan, cache isolate (terinstrumentasi), dan polling frontend (disimulasikan). |
 | `test-resources.mjs`, `resource-baseline.json` | Jumlah operasi dibandingkan dengan angka terukur MCFITUR-33. Ada tiga jenis asersi: exact, budget, dan characterized. |
 | `test-known-issues.mjs`, `known-issues.json` | KI-01…KI-09 dan CH-01. Jika masih terjadi, hasilnya `KNOWN ISSUE REPRODUCED`, bukan PASS. Perubahan perilaku menghasilkan `BEHAVIOR CHANGED — REVIEW REQUIRED`. |
-| `test-negative.mjs` | 30 input yang sengaja dirusak (artefak hilang, opsi tak dikenal, shim tidak efektif, jangkar rusak, kenaikan budget, fixture hilang, hasil basi, akses jaringan, dan lain-lain). Semuanya wajib ditolak. |
+| `test-negative.mjs` | 30 input yang sengaja dirusak (artefak hilang, opsi tak dikenal, shim tidak efektif, jangkar rusak, kenaikan budget, fixture hilang, hasil basi, akses jaringan, dan lain-lain), semuanya wajib ditolak. Ditambah 13 kasus adapter gzip (A01–A13), dilaporkan terpisah. |
+| `gzip-os-adapter.mjs` | Adapter kompatibilitas **khusus tes** untuk `build.js` historis. Hanya kompresi `Fn` oleh `writeBlob` di `build.js` yang SHA-256-nya dipin yang dinormalkan, dan hanya byte OS header gzip: 3 (Linux) menjadi 10 (Windows, nilai di artefak kanonik). Panggilan gzip lain diteruskan apa adanya. Setiap operasi dicatat (provenance JSONL). |
+
+## Build historis di Linux
+
+`build.js` historis **tanpa adapter tidak deterministik lintas OS**. zlib menulis byte OS header gzip `Fn` sebagai 10 di Windows dan 3 di Linux, sehingga hash-nya berbeda (`6879bd61…` di Linux, bukan `6ef74713…`). `verify-all.mjs` dan `run-legacy.mjs` memasang adapter secara otomatis. Jika menjalankan bridge atau suite lama **secara langsung** di Linux, pasang adapter sendiri (dari `notion-setup/`):
+
+```bash
+A="--import=$(node -p 'require("url").pathToFileURL("alat-uji/mcfitur34/gzip-os-adapter.mjs").href')?install"
+NODE_OPTIONS="$A" MC34_GZIP_LOG=/tmp/gzip.jsonl MC34_GZIP_CONTEXT=manual node scripts/verify-artifact.mjs --bridge
+NODE_OPTIONS="$A" MC34_GZIP_LOG=/tmp/gzip.jsonl MC34_GZIP_CONTEXT=manual node alat-uji/mcfitur31/test-t2c.mjs
+```
+
+Tanpa `MC34_GZIP_LOG` dan `MC34_GZIP_CONTEXT`, adapter menolak dipasang (tidak ada fallback diam-diam).
 
 ## Aturan
 

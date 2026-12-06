@@ -145,7 +145,7 @@ Status hasil:
 - Observasi lain, termasuk perilaku yang sudah benar (kemungkinan sudah diperbaiki) → **BEHAVIOR CHANGED — REVIEW REQUIRED**.
 - Prasyarat gagal → **FAIL**.
 
-## 8. Jalur negatif (`test-negative.mjs`, 30 kasus)
+## 8. Jalur negatif (`test-negative.mjs`, 30 kasus + 13 kasus adapter gzip)
 
 | Kelompok | Kasus |
 |---|---|
@@ -161,6 +161,19 @@ Status hasil:
 | Jaringan | N30: akses jaringan tak terduga, walau error ditelan aplikasi |
 
 Semua input yang dirusak dibuat di direktori temp.
+
+**Kasus adapter gzip (A01–A13, dilaporkan terpisah dari N01–N30; lihat §9a):**
+
+| Kasus | Isi |
+|---|---|
+| A01–A02 | OS 3 → 10; OS 10 tetap byte-identik dan tidak dilaporkan sebagai modifikasi |
+| A03–A05 | OS lain (0, 7, 11, 255), metadata header lain (magic, method, flags, mtime, XFL), data gzip rusak/terpotong/CRC salah, dan input yang tidak cocok ditolak |
+| A06–A08 | hanya offset 9 berubah; payload, CRC, dan trailer ukuran identik; hasil dekompresi identik |
+| A09 | panggilan gzip lain (langsung, atau `writeBlob` di modul yang bukan `build.js` terpin) tidak dinormalkan |
+| A10 | adapter tidak terpasang / tidak efektif / log run lain / event tidak konsisten / tanpa `MC34_GZIP_LOG` terdeteksi; tanpa adapter, header Unix merusak pin T5 |
+| A11 | pemasangan ganda (dua instance modul + `NODE_OPTIONS`) tidak membuat wrapper bersarang |
+| A12 | perbedaan payload terkompresi yang nyata tidak tertutupi normalisasi |
+| A13 | header Unix tersimulasi pada salinan input historis: dengan adapter default/T5/T2b = `6ef74713…`/`52c357dc…`/`b68a05af…`; tanpa adapter default = `6879bd61…` (hash hosted) |
 
 ## 9. CI
 
@@ -191,6 +204,49 @@ Branch protection tidak dikonfigurasi (di luar cakupan).
 - `actions/checkout` secara default memakai `fetch-depth: 1`. Karena itu langkah checkout dikonfigurasi dengan `fetch-depth: 0`, sehingga commit baseline tetap tersedia. Verifikasi identitas **tidak** dilonggarkan untuk clone dangkal.
 - Bukti lokal: pada clone `--depth 1`, kegagalan **tidak diam-diam**. `verify-artifact --bridge` exit 1 ("verification aborted"), identitas negatif 21 lulus / 6 gagal, sehingga seluruh run FAIL. Clone dengan riwayat penuh lulus 10/10 (§11).
 - CI GitHub-hosted tetap **NOT VERIFIED** sampai ada run hosted yang benar-benar sukses.
+
+## 9a. Reproduksibilitas build historis lintas OS (adapter gzip)
+
+**Temuan run hosted pertama (Linux, Node 24.22.3):** 6 PASS, 4 FAIL. Langkah 2 (bridge), 5 (historis), 6 (dist), dan 10 (negatif) gagal. `dist/worker.js` di runner tetap kanonik (`6ef74713…`), tetapi `build.js` historis menghasilkan `6879bd61…` dengan ukuran sama (1,362,976 byte).
+
+**Akar masalah (terkonfirmasi untuk artefak default):**
+
+- `build.js` mengompres ulang blob `Fn` (app.js) dengan `zlib.gzipSync(text, { level: 9 })`. Byte ke-9 header gzip (OS) ditulis zlib dari konstanta saat kompilasi: **10 di Windows, 3 di Unix**.
+- Artefak kanonik dibangun di Windows. Header `Fn`-nya `1f8b080000000000020a` (MTIME 0, XFL 2, OS 10).
+- Hanya mengganti byte OS `Fn` dari 10 ke 3 pada salinan artefak kanonik menghasilkan tepat `6879bd61…`. Bedanya 2 byte (offset 140571–140572, dua karakter base64 di baris 3028). Payload deflate, CRC, dan ukuran identik. Isi yang didekompresi identik. Tidak ada kode yang dieksekusi yang berbeda.
+- Blob `Jn`, `zn`, dan `Hn` disalin verbatim (header OS 3/255/3) dan tidak terdampak. `scripts/build.mjs` tidak mengompres ulang, jadi artefak hasil build tetap identik di Linux.
+- Varian historis ikut terdampak. Dengan header Unix tersimulasi tanpa adapter, T5 menjadi `77beae6f…` dan T2b menjadi `1afc0fc2…`. Hash varian dari run hosted belum dikonfirmasi dari log.
+
+**Adapter `alat-uji/mcfitur34/gzip-os-adapter.mjs` (khusus infrastruktur tes):**
+
+- Membungkus `zlib.gzipSync`. Normalisasi **hanya** terjadi bila pemanggilnya fungsi `writeBlob` di berkas yang SHA-256-nya sama dengan `build.js` historis yang dipin (`761a78f9…`). Panggilan lain diteruskan tanpa perubahan dan dicatat sebagai `passthrough`.
+- Di jalur historis: opsi harus persis `{ level: 9 }`, lalu `gzipSync` asli dipanggil dengan input dan opsi yang sama. Header harus `1f 8b 08 00 00 00 00 00 02` dan OS harus 3 atau 10, selain itu error eksplisit. Stream harus valid (gunzip, CRC, ISIZE) dan isinya sama dengan input. OS 3 menjadi 10, OS 10 dibiarkan. Adapter memastikan tidak ada byte lain yang berubah.
+- Tidak menormalkan mtime, flag, payload, checksum, atau ukuran, dan tidak pernah mengganti output dengan byte kanonik.
+- Aktif hanya lewat `--import "<file URL>?install"` dan wajib disertai `MC34_GZIP_LOG` serta `MC34_GZIP_CONTEXT`. Tanpa keduanya, pemasangan gagal (tidak ada fallback). Pemasangan ganda tidak membuat wrapper bersarang.
+- Provenance per operasi: konteks, run id, platform, versi Node, versi zlib, OS asal dan hasil, `normalized`, ukuran terkompresi, serta SHA-256 sebelum dan sesudah. Tidak ada isi aset dan tidak ada path absolut. Log berada di `work/` (di-ignore) atau direktori temp dan terikat run id.
+
+**Integrasi:**
+
+| Langkah | Cara | Validasi |
+|---|---|---|
+| 2 bridge | `NODE_OPTIONS` (verify-artifact.mjs tidak diubah dan memanggil `build.js` sebagai proses anak). `NODE_OPTIONS` yang sudah ada dipertahankan. | tepat 1 operasi historis |
+| 5 historis | `--import` eksplisit pada proses suite saja (tidak diwariskan ke `node --check`) | per suite: baseline 2, test 2, t3 2, t4 3, t5 5 (2 build + 3 `writeBlob` langsung), t2b 3, t2c 4 |
+| 6 dist | sama, bersama `dist-provider.mjs`. Varian historis tetap dibangun secara historis. | test 0, t3 0, t4 1, t5 3, t2c 2 |
+| 10 negatif | probe N09 dan kasus A09–A13 | A01–A13 |
+
+Langkah 1, 3, 4, 7, 8, dan 9 berjalan tanpa adapter, sehingga perilaku gzip aplikasi tidak tersentuh. `build.js` historis **tanpa adapter tetap tidak deterministik lintas OS**. Perintah manual untuk Linux ada di `alat-uji/mcfitur34/README.md`.
+
+**Verifikasi lokal (Windows, Node 24.14.0, zlib 1.3.1-e00f703):**
+
+- Gerbang penuh: 10/10 PASS. Di bridge, OS 10 tetap 10 (tidak ada byte yang diubah). Negatif 30/30 asli ditambah 13/13 adapter.
+- Gerbang penuh dengan preload uji yang **menyimulasikan** header Unix di semua proses: 10/10 PASS. Di bridge OS 3 menjadi 10, dan semua 21 (historis) + 6 (dist) operasi suite dinormalkan dari OS 3. Ini **bukan** eksekusi runtime Linux.
+
+**Batasan:**
+
+- CI hosted Linux masih **NOT VERIFIED** sampai run berikutnya lulus.
+- Matriks runtime yang diuji hanya Windows + Node 24.14.0. Kombinasi Windows/24.22.3, Linux/24.14.0, dan Linux/24.22.3 secara lokal NOT VERIFIED.
+- Bukti saat ini hanya menunjukkan bahwa ketidakcocokan artefak default di run hosted dijelaskan sepenuhnya oleh byte OS. Itu tidak berarti versi Node atau zlib lain tidak akan pernah mengubah payload deflate. Bila itu terjadi, adapter **tidak** menutupinya (A12) dan pin tetap FAIL.
+- Kasus negatif yang gagal di run hosted (diduga N09) dan hash varian hosted belum dikonfirmasi dari log lengkap.
 
 ## 10. Mode cepat
 
@@ -235,7 +291,7 @@ Catatan: snapshot dari `git archive`, yang tidak berupa repo Git, gagal di langk
 - Asersi khusus-historis akan gagal setelah perubahan sumber yang disengaja, dan harus dimigrasikan lewat review.
 - Angka sumber daya bersifat *offline* (data kosong untuk cron), bukan data penagihan.
 - S02 (callback OAuth) tetap tidak tercakup. Alasannya sama dengan MCFITUR-33: diblokir oleh pembatasan privasi pada sesi itu.
-- CI hosted dan kompatibilitas Linux belum diverifikasi.
+- CI hosted dan kompatibilitas Linux belum diverifikasi. Run hosted pertama gagal karena byte OS gzip (§9a). Koreksinya baru diverifikasi secara lokal (Windows, dan header Unix tersimulasi).
 
 ## 13. Rollback
 
