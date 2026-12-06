@@ -1,0 +1,79 @@
+MCFITUR-31 T5 (F4) — app.js (blob Fn) patches: session & polling lifecycle safety. Applied by build.js after T3 and T4,
+each must match exactly once. Format: "@@@ label", original text between <<<<FROM and ====TO, replacement until >>>>END.
+Scope: frontend only. No interval changed, no request added, no server / cookie / session-duration change.
+  mc31Gen   session generation: +1 whenever a session starts (mc31Begin) or authenticated activity stops (mc31Stop).
+            A GET response (or any 401) from an older generation is discarded instead of reaching the UI.
+  mc31Halt  authenticated polling stopped (logout click or session end); start functions refuse to restart.
+  mc31Ended the current frontend session has ended (first relevant 401); later 401s do nothing more.
+
+@@@ T5-0 lifecycle helpers (one cleanup per session end, explicit-logout stop, notification timer start)
+<<<<FROM
+/* MCFITUR-31 T3 (F2c): honest mutation results
+====TO
+/* MCFITUR-31 T5 (F4): session & polling lifecycle — single cleanup on session end, stale responses discarded, single-flight ping. */
+let mc31Gen=1,mc31Ended=!1,mc31Halt=!1;
+function mc31Stop(){mc31Halt=!0;mc31Gen++;Da.clear();clearInterval($.notifTimer);$.notifTimer=null;clearInterval(window.__mcXpoll);window.__mcXpoll=null;try{clearInterval(mc19S.timer);clearInterval(mc19S.rdT);clearInterval(mc19S.zt);clearTimeout(mc19S.ot);mc19S.timer=mc19S.rdT=mc19S.zt=null;mc19S.busy=0;mc19S.ping=null;mc19S.last=0;mc19Obs&&mc19Obs.disconnect();mc19Obs=null;c("#mc19zb")?.remove();c("#mc19sv")?.remove()}catch{}}
+function mc31Out(){if(mc31Ended)return!1;mc31Ended=!0;mc31Stop();return!0}
+function mc31Begin(){mc31Ended=mc31Halt=!1;mc31Gen++;Da.clear()}
+function mc31NotifStart(){if(mc31Halt)return;clearInterval($.notifTimer);$.notifTimer=setInterval(()=>document.visibilityState==="visible"&&we(),12e4)}
+document.addEventListener("click",ev=>{const l=ev.target&&ev.target.closest&&ev.target.closest('a[href="/auth/logout"]');l&&ev.button===0&&!ev.ctrlKey&&!ev.metaKey&&!ev.shiftKey&&!ev.altKey&&mc31Stop()},!0);
+/* MCFITUR-31 T3 (F2c): honest mutation results
+>>>>END
+
+@@@ T5-1 ft: remember the session generation a request belongs to
+<<<<FROM
+async function ft(a,e={}){mc24Api(a,e);
+====TO
+async function ft(a,e={}){mc24Api(a,e);const mc31G=mc31Gen;
+>>>>END
+
+@@@ T5-2 ft: stale responses discarded; first authenticated 401 ends the session once (public/* 401 never does)
+<<<<FROM
+if(t.status===401)throw $.me=null,Ti(),n.error&&/tidak aktif/.test(n.error)&&y(n.error,"err"),new qe("Sesi berakhir, silakan masuk lagi");
+====TO
+if(mc31G!==mc31Gen&&(i.method==="GET"||t.status===401))throw new qe("Sesi berakhir, silakan masuk lagi");if(t.status===401&&!/^public\//.test(a))throw mc31Out()&&($.me=null,Ti(),n.error&&/tidak aktif/.test(n.error)&&y(n.error,"err")),new qe("Sesi berakhir, silakan masuk lagi");
+>>>>END
+
+@@@ T5-3 notification polling start goes through mc31NotifStart (same 2-minute interval, refuses after session end)
+<<<<FROM
+we(),clearInterval($.notifTimer),$.notifTimer=setInterval(()=>document.visibilityState==="visible"&&we(),12e4)}
+====TO
+we(),mc31NotifStart()}
+>>>>END
+
+@@@ T5-4 mc19Ping: single-flight per session generation; stale response ignored
+<<<<FROM
+async function mc19Ping(){if(!$.me||document.hidden&&mc19S.ping)return;try{const j=await T("mc19/ping?r="+encodeURIComponent((location.hash||"#/").slice(0,80)),{fresh:!0});mc19S.ping=j;
+====TO
+async function mc19Ping(){if(!$.me||document.hidden&&mc19S.ping||mc19S.busy||mc31Halt)return;const g=mc19S.busy=mc31Gen;try{const j=await T("mc19/ping?r="+encodeURIComponent((location.hash||"#/").slice(0,80)),{fresh:!0});if(g!==mc31Gen)return;mc19S.ping=j;
+>>>>END
+
+@@@ T5-5 mc19Ping guard release (only its own) + mc19Start restartable without duplicate listeners
+<<<<FROM
+j.survey&&mc19SvShow(j.survey)}catch{}}
+function mc19Start(){if(mc19S.timer)return;mc19Css();mc19Ping();mc19S.timer=setInterval(mc19Ping,6e4);document.addEventListener("visibilitychange",()=>{!document.hidden&&Date.now()-mc19S.last>2e4&&mc19Ping()})}
+====TO
+j.survey&&mc19SvShow(j.survey)}catch{}finally{mc19S.busy===g&&(mc19S.busy=0)}}
+function mc19Start(){if(mc19S.timer||mc31Halt)return;mc19Css();mc19Ping();mc19S.timer=setInterval(mc19Ping,6e4);mc19S.vis||(mc19S.vis=1,document.addEventListener("visibilitychange",()=>{!document.hidden&&Date.now()-mc19S.last>2e4&&mc19Ping()}))}
+>>>>END
+
+@@@ T5-7a mc19After: remember the session generation of the badge "seen" request
+<<<<FROM
+function mc19After(l,o,n){try{if(!$.me)return;mc19Start();const h=location.hash||"#/";
+====TO
+function mc19After(l,o,n){try{if(!$.me)return;mc19Start();const h=location.hash||"#/",g31=mc31Gen;
+>>>>END
+
+@@@ T5-7b mc19After: a "seen" response from an older session never overwrites the current badges (the POST itself is unchanged)
+<<<<FROM
+.then(j=>{j.marked&&mc19S.ping&&(mc19S.ping.badges=j.badges,mc19BdApply())})
+====TO
+.then(j=>{g31===mc31Gen&&j.marked&&mc19S.ping&&(mc19S.ping.badges=j.badges,mc19BdApply())})
+>>>>END
+
+@@@ T5-6 boot: anonymous visitor = ended session (no repeated landing on later 401s); signed-in boot starts a new generation
+<<<<FROM
+if(e.status===401)return Ti();const i=await e.json();if(!e.ok)throw new Error(i.error||"Gagal memuat");$.me=i,
+====TO
+if(e.status===401)return mc31Out(),Ti();const i=await e.json();if(!e.ok)throw new Error(i.error||"Gagal memuat");mc31Begin(),$.me=i,
+>>>>END
