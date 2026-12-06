@@ -475,3 +475,16 @@ Isi kolom Hasil (PASS / FAIL / TIDAK BISA DICEK).
 | Sebelum onboarding | Sisa kuota hari itu (sebaiknya sesudah reset 07:00 WIB); runbook bagian 4 dan 10 |
 | Selama onboarding | Tiap 5 menit pada 15 menit pertama, lalu setelah tiap kelompok anggota (runbook bagian 10) |
 | Setelah onboarding | Total harian; error; keluhan. Esok hari setelah reset, catat angka final |
+
+## G. Adendum hasil rilis (6 Des 2026, MCFITUR-32 R0)
+
+Checklist di atas adalah catatan historis dan tidak diubah.
+
+- Deploy MCFITUR-31 ke production: **dilaporkan selesai oleh pemilik.**
+- Smoke test produksi (F5): **15 lulus / 0 gagal**, dilaporkan pemilik. Rincian per item tidak tersimpan di repo.
+- Tanggal deploy dan ID deployment/versi Cloudflare: **tidak tercatat**.
+- Belum tercatat di repo:
+  - hasil pemantauan F7;
+  - verifikasi kuota KV harian sesudah deploy;
+  - uji manual penuh (bagian C) dan uji browser/ponsel lokal (T7B.3, tetap DEFERRED);
+  - pembaruan Notion.

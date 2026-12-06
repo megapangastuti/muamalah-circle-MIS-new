@@ -4,10 +4,12 @@ Dokumen ini untuk developer yang melanjutkan proyek: gambaran aplikasi, cara ker
 
 - **Live:** https://dashboard.muamalahcircle.my.id
 - **Halaman admin (ber-PIN):** `/admin`
-- **Versi kode terbaru:** `notion-setup/worker-v2-MCFITUR-30.js` (±16.600 baris, ±1,3 MB, per 5 Des 2026)
-- **Status:** semua fitur MCFITUR-15 s.d. 30 berstatus *Siap Dites* di Notion. Perubahan **[MC-K01] Keuangan** sengaja ditunda atas permintaan pemilik.
+- **Versi kode terbaru:** `notion-setup/worker-v2-MCFITUR-31.js` (16.790 baris, 1.362.976 byte, sha256 `6ef747134808b376ea00829387d606205c06d9924267cd8748d8733ff5ac6ab0`). Ter-deploy di production menurut laporan pemilik (lihat `docs/RELEASE_NOTES_MCFITUR31.md`, adendum produksi).
+- **Status:** semua fitur MCFITUR-15 s.d. 30 berstatus *Siap Dites* di Notion. MCFITUR-31 (stabilisasi KV & sesi) sudah ter-deploy menurut laporan pemilik; status Notion-nya belum diperbarui. Perubahan **[MC-K01] Keuangan** sengaja ditunda atas permintaan pemilik.
 
-> Sampai sekarang pemilik bukan programmer dan hanya memakai **Notion, dashboard Cloudflare, dan Google Workspace**. Kode dibuat dengan bantuan Claude lalu ditempel manual ke editor Cloudflare. Tidak ada repo git, tidak ada `wrangler.toml`, tidak ada CI. Baca bagian [Jebakan](#8-jebakan-yang-sudah-diketahui) sebelum mengubah apa pun.
+> Pemilik bukan programmer dan hanya memakai **Notion, dashboard Cloudflare, dan Google Workspace**. Kode dibuat dengan bantuan Claude lalu ditempel manual ke editor Cloudflare.
+>
+> **Pembaruan 6 Des 2026 (MCFITUR-32 R0):** folder `notion-setup/` sekarang adalah repo git (remote GitHub, branch utama `main`). Belum ada `wrangler.toml`, `package.json`, atau CI. Alur deploy tetap tempel manual. Baca bagian [Jebakan](#8-jebakan-yang-sudah-diketahui) sebelum mengubah apa pun.
 
 ---
 
@@ -52,7 +54,7 @@ Browser (SPA, hash router #/...)            Publik: landing, /daftar, /acara, /b
   - Fungsi `Na()` mendekompresi saat request `/`, `/app.css`, `/app.js`.
   - Untuk mengubah UI, string ini harus dibongkar (gunzip), diubah, lalu dikemas ulang. Helper `unz` / `rez` ada di `alat-uji/tools.py` dan `alat-uji/patch30.py`.
 - **Notion = sumber data utama.** Worker mengakses Notion REST API (`Notion-Version: 2025-09-03`, memakai *data source*). ID database tertulis sebagai konstanta di awal file dan bisa ditimpa lewat Pusat Kendali (KV `kendali_db`, dipasang oleh `mcKApply()` setiap ±30 detik).
-- **KV `MC_KV`** dipakai untuk sesi, cache, konfigurasi admin, dan **seluruh data "Proyek" dashboard** (proyek baru sejak MCFITUR-13 tersimpan di KV, bukan Notion). Binding KV dibungkus `Ui()` dengan cache memori 30 detik dan *skip-write* bila nilainya sama.
+- **KV `MC_KV`** dipakai untuk sesi, cache, konfigurasi admin, dan **seluruh data "Proyek" dashboard** (proyek baru sejak MCFITUR-13 tersimpan di KV, bukan Notion). Binding KV dibungkus `Ui()` dengan cache memori 30 detik dan *skip-write* bila nilainya sama. Sejak MCFITUR-31, kunci data KV-only kritis (`proj:`, `projidx`, `projinv:`, `projtrash`, `pjreg:`, `daftar:`/`daftaridx`, `accreq:`/`accreqidx`, `aksesreq:`/`aksesreqidx`, `vrep:`/`vrepidx`) dibaca/ditulis **strict**: tanpa cache isolate dan tanpa skip-write, dan kegagalan dibalas 503.
 - **Google:** login pengguna lewat OAuth Google. Satu akun Google organisasi dihubungkan lewat `/auth/google-connect`; refresh token-nya disimpan di KV (`google_refresh_token`, `google_account`) dan dipakai untuk Drive, Gmail (kirim email), Calendar, dan Forms.
 - **Zona waktu** dihitung manual sebagai WIB (UTC+7, `Date.now() + 7*36e5`) di banyak tempat.
 - Ada sisa kode **PostgreSQL** (`a.__pg`, `DATABASE_URL`) dan **Repliz** yang tidak aktif di production. Repliz sudah dihapus dari UI di MCFITUR-23. Jangan dihidupkan tanpa diskusi dengan pemilik.
@@ -208,10 +210,15 @@ Detail lengkap ada di Notion (Peta Fitur → 🆕 Riwayat Perubahan) dan di `CLA
 | 28 / 28b | Lampiran tugas otomatis ke Dokumen & link proyek, folder, bagikan `/berkas/<kode>`; perbaikan label agenda |
 | 29 | [MC-A02] Pengajuan: keputusan Pembina "Disetujui" final, anti klik ganda |
 | 30 | Saklar email notifikasi **Mati** menghentikan semua jalur email (gerbang di pengirim Gmail tunggal + Calendar `sendUpdates=none`) |
+| 31 | Stabilisasi onboarding: tulis/baca KV strict untuk data KV-only kritis, kegagalan sebagian dilaporkan jujur, presence dinonaktifkan sementara (`MC31_PRESENCE`), siklus sesi & polling. Ter-deploy menurut laporan pemilik (smoke test 15 lulus / 0 gagal). Detail: `docs/RELEASE_NOTES_MCFITUR31.md` |
 
 ## 7. Alur kerja: development → production
 
 ### Cara kerja saat ini (apa adanya)
+
+> **Pembaruan 6 Des 2026 (MCFITUR-32 R0):** langkah 3–4 di bawah menggambarkan alur MCFITUR ≤30. Skrip `alat-uji/patch<n>.py`, `k<n>_*.js`, `t<n>.mjs`, `ui2xsrv.mjs`, `alat-uji/README.md`, dan `alat-uji/tools.py` **tidak ada di repo ini**.
+> MCFITUR-31 dibangun dengan `node alat-uji/mcfitur31/build.js` (patch teks di atas `worker-v2-MCFITUR-30.js`, keluaran ke folder temp OS) dan diuji dengan 8 suite Node offline di `alat-uji/mcfitur31/` (daftar dan perintah di `docs/IMPLEMENTATION_PLAN.md`, bagian *Harness tes*). Line ending repo kini LF (`.gitattributes`).
+
 1. **Permintaan** datang dari pemilik dengan kode `[MC-xxx]` + screenshot. Satu permintaan = satu nomor MCFITUR.
 2. **Cadangan:** salin versi terbaru menjadi `notion-setup/worker-rapi-sebelum-MCFITUR-<n>.js`.
 3. **Patch:** skrip Python `alat-uji/patch<n>.py` membaca worker versi sebelumnya, lalu:
@@ -232,12 +239,62 @@ Detail lengkap ada di Notion (Peta Fitur → 🆕 Riwayat Perubahan) dan di `CLA
 - Pantau: Cloudflare → Worker → Logs; KV `errors` dan `health`; panel Kondisi Sistem di Pusat Kendali / `/admin`.
 - Setelah deploy, cek minimal: login Google, Beranda, Lembar Kerja, satu halaman proyek, landing publik, `/admin`.
 
+### Identity build dari fragmen (MCFITUR-32 F0)
+
+Fondasi untuk modularisasi bertahap. **Belum menjadi sumber kebenaran:** baseline rilis tetap `worker-v2-MCFITUR-31.js` (sha256 `6ef74713…`, 1.362.976 byte), dan deploy tetap tempel manual. Semua perintah dijalankan dari `notion-setup/`, hanya memakai Node.js bawaan (tanpa dependensi).
+
+| Tujuan | Perintah |
+|---|---|
+| Build Worker dari fragmen | `node scripts/build.mjs` → `dist/worker.js` |
+| Verifikasi identitas (byte, sha256, ukuran, LF/UTF-8, sintaks, ekspor, aset `Jn`/`zn`/`Fn`/`Hn`/`gi`, fragmen, 3 build deterministik) | `node scripts/verify-artifact.mjs` |
+| Verifikasi + hash bridge (`build.js` lama di folder temp = `dist` = baseline) | `node scripts/verify-artifact.mjs --bridge` |
+| Smoke test langsung pada `dist/worker.js` | `node alat-uji/mcfitur31/test-dist.mjs` |
+| 8 suite MCFITUR-31 | `node alat-uji/mcfitur31/<suite>.mjs` untuk `baseline`, `test`, `test-t3`, `test-t4`, `test-t5`, `test-t2b`, `test-t2c`, `run-draft-isolated` (plus `f19-measure`, pengukuran) |
+| Ekstrak ulang dari baseline (hanya bila `src/legacy/` belum ada) | `node scripts/extract-artifact.mjs`; bandingkan tanpa menulis: `--check` |
+| Tes jalur negatif tooling (27 cek, fixture temp, tidak menyentuh `src/legacy`, `dist`, atau artefak rilis; tidak perlu `dist`) | `node scripts/tests/identity-build.test.mjs` |
+
+Jalankan `node scripts/build.mjs` **sebelum** suite, supaya guard isolasi (`rc-guard.mjs`) tidak melihat `dist/` muncul di tengah tes.
+
+**Kebijakan sumber kebenaran (berlaku sampai fondasi regression testing pada artefak hasil build selesai dan disetujui eksplisit):**
+
+| Jenis | Lokasi | Status |
+|---|---|---|
+| Artefak rilis historis | `worker-v2-MCFITUR-31.js` (rollback: `-30.js`) | **Baseline rilis otoritatif.** File inilah yang ditempel ke Cloudflare. Tidak pernah diubah. |
+| Fragmen sumber legacy | `src/legacy/NN-*.js` + `manifest.json` | **Sumber pengembangan eksperimental.** Saat ini identik dengan baseline. Belum boleh dipakai untuk mengubah logika aplikasi. |
+| Artefak deploy hasil build | `dist/worker.js` | Hasil `scripts/build.mjs`, git-ignored, tidak diedit tangan. **Belum menggantikan** alur deploy tempel manual. |
+| Verifikasi identitas | `scripts/verify-artifact.mjs` (+ `--bridge`) | Membuktikan `dist` = baseline byte-per-byte. Gagal begitu fragmen diedit. **Bukan tes perilaku.** |
+| Regression testing | 8 suite `alat-uji/mcfitur31/` + `test-dist.mjs` | Menguji perilaku. Suite lama menguji build `build.js` (dari v30). `test-dist.mjs` menguji `dist` langsung, tetapi hanya sebagai smoke test. |
+
+- **Bisa diedit kelak (setelah disetujui):** `src/legacy/NN-*.js` (36 fragmen berurutan) dan `src/legacy/manifest.json`. Bagian `build` di manifest berisi urutan build. Bagian `baseline` hanya metadata verifikasi identitas (commit `3e86fa3`, blob, sha256 per fragmen), bukan syarat build.
+- **Hasil build (jangan diedit, tidak di-commit):** `dist/worker.js`.
+- **Fragmen belum menjadi modul ES.** Fragmen dipotong di batas baris top-level dan berbagi satu scope modul. Lima fragmen aset (`09`–`13`) adalah elemen dari satu pernyataan `var Jn = [...], zn, Fn, gi, Hn`. Fragmen tidak boleh di-import sendiri-sendiri. Build hanya menggabungkan byte apa adanya.
+- **Batas harness lama:** delapan suite membangun ulang dari `worker-v2-MCFITUR-30.js` lewat `build.js`, dan sebagian menambahkan baris `export {…}` khusus tes. `test-t2b`, `f19-measure`, dan `run-draft-isolated` memakai varian lain (T2b/T5/draf), bukan byte rilis. Hash bridge membuktikan bahwa build bawaan `build.js` = `dist/worker.js` = baseline. Jadi hasil suite berlaku untuk `dist` **hanya selama identitas ini terjaga**.
+- **Syarat sebelum mengubah fragmen pertama kali:** pindahkan regresi agar menguji artefak hasil build (`dist/worker.js`), sebagai tugas fondasi pengujian terpisah. `verify-artifact.mjs` memang akan gagal begitu fragmen diedit, karena tugasnya membuktikan identitas, bukan menggantikan tes regresi.
+
+**Klasifikasi harness lama** (perencanaan saja; suite tidak diubah):
+
+| Suite / grup | Kelas | Artefak yang diuji | Kandidat migrasi ke `dist`? |
+|---|---|---|---|
+| `baseline.mjs` | Baseline historis (karakterisasi v30) + determinisme build + isolasi | v30; build bawaan 2× | Tidak (historis). Cek determinisme sudah tercakup `verify-artifact`. |
+| `test.mjs` | Perilaku rilis bawaan (T1/T2/T3 server) + pembanding v30 + varian T1-saja | build bawaan + `export` uji; v30; T1-saja | **Ya**, sisi rilis bawaan. Pembanding v30 dan T1-saja tetap historis/varian. |
+| `test-t3.mjs` | Perilaku rilis bawaan (frontend T3 + handler) vs v30 | build bawaan + `export` uji; `app.js` dari `Fn` | **Ya**, sisi rilis bawaan. |
+| `test-t4.mjs` | Perilaku rilis bawaan (presence mati) + varian presence-on + v30 | build bawaan; varian `--presence-on` | **Ya** untuk presence-off; presence-on tetap varian. |
+| `test-t5.mjs` | Perilaku rilis bawaan (siklus sesi `app.js`) vs T4 | build bawaan; `app.js` T4 | **Ya**, sisi T5/rilis. Sisi "before" tetap historis. |
+| `test-t2c.mjs` | Perilaku rilis bawaan (8b) + pembanding varian T2b/T5 | build bawaan; varian T2b, T5 | **Ya**, sisi T2c/rilis. Varian tetap. |
+| `test-t2b.mjs` | Khusus varian (T2b diagnostik, T5) | varian `noT2c`, `noT2b` | Tidak (khusus varian). |
+| `run-draft-isolated.mjs` (+ `test.draft.mjs`, `build.draft.js`) | Draf | build draf lama | Tidak (arsip draf). |
+| `rc-guard.mjs` (4 cek per suite) | Isolasi | file repo | Tetap. Kelak perlu aturan eksplisit untuk `dist/`. |
+| `f19-measure.mjs` | Pengukuran tambahan | varian T5 + varian `Ui()` | Tidak. |
+| `test-dist.mjs` (baru) | Smoke test artefak hasil build | `dist/worker.js` apa adanya | Sudah langsung. |
+
+Hambatan utama migrasi: suite lama mengakses fungsi internal (`Vn`, `Qt`, `Ea`, `M`, `Ui`, `mc31IsStrictKey`, `mc31MS`, …) lewat baris `export` yang ditambahkan, jadi byte yang dimuat ≠ `dist`. Pilihannya (diputuskan di tugas terpisah): uji lewat HTTP saja seperti `test-dist.mjs`, tanda tangan sesi di luar worker, atau varian uji turunan `dist` yang terdokumentasi.
+
 ## 8. Jebakan yang sudah diketahui
 
 - **File sangat besar** (±1,3 MB). Editor Cloudflare dan pratinjau chat bisa memotong isi. Selalu cek nomor baris terakhir setelah menempel. Error deploy `SyntaxError` biasanya berarti file terpotong.
 - **Kode klien terkompres** (`Fn`, `zn`, `Jn`): mengedit teks UI langsung di worker tidak mungkin tanpa membongkarnya. Mencari string UI dengan grep di worker tidak akan ketemu.
 - **Nama fungsi pendek bisa bentrok.** Contoh nyata MCFITUR-14d: fungsi baru menimpa fungsi tombol Bagikan tugas. Gunakan prefiks unik (`mc<n>…`) untuk kode baru.
-- **`alat-uji/` adalah snapshot yang dipulihkan** dan sedikit lebih tua. Jangan menjalankan ulang `patch30.py` (patch MCFITUR-19 lama) untuk menghasilkan file deploy. Selalu patch di atas `worker-v2-MCFITUR-<n>.js` terbaru. Mock UI lengkap lama hilang; harness baru adalah `ui2xsrv.mjs`. Path di beberapa skrip masih menunjuk ke folder sementara (`/root/w/`, `/home/claude/w/`), sesuaikan dulu. Catatan: `t30.mjs` di folder itu adalah tes MCFITUR-19 yang tertimpa; tes MCFITUR-30 adalah `mc30_t30.mjs`.
+- **(Historis, ≤MCFITUR-30; folder lama ini tidak ada di repo sekarang. Harness aktif: `alat-uji/mcfitur31/`.)** **`alat-uji/` adalah snapshot yang dipulihkan** dan sedikit lebih tua. Jangan menjalankan ulang `patch30.py` (patch MCFITUR-19 lama) untuk menghasilkan file deploy. Selalu patch di atas `worker-v2-MCFITUR-<n>.js` terbaru. Mock UI lengkap lama hilang; harness baru adalah `ui2xsrv.mjs`. Path di beberapa skrip masih menunjuk ke folder sementara (`/root/w/`, `/home/claude/w/`), sesuaikan dulu. Catatan: `t30.mjs` di folder itu adalah tes MCFITUR-19 yang tertimpa; tes MCFITUR-30 adalah `mc30_t30.mjs`.
 - **Nama kolom Notion dibaca persis.** Mengganti nama kolom/opsi di Notion langsung merusak menu.
 - **Notion rate limit** (429): wrapper sudah retry dan menampilkan "Notion sedang sibuk". Banyak endpoint memakai cache (`o.cached(key, detik, fn)`), jadi perubahan data bisa telat muncul 45–300 detik.
 - **Cache KV memori 30 detik** di dalam isolate (`Ui()`), plus cache landing di KV (`landing_cache_v3`). Kalau mengubah bentuk data landing, ganti versi kunci cache.
@@ -252,7 +309,7 @@ Detail lengkap ada di Notion (Peta Fitur → 🆕 Riwayat Perubahan) dan di `CLA
 
 Urutan yang disarankan agar perapian aman dan bisa dibalik:
 
-1. **Repo git (privat) + `wrangler`.**
+1. **Repo git (privat) + `wrangler`.** *(Status 6 Des 2026: repo git sudah ada dan memuat v28b–v31; `wrangler.toml` belum ada. Wrangler sempat dipasang lokal di `alat-uji/local-dev/` (git-ignored) tetapi belum dikonfigurasi; T7B.2 ditunda.)*
    - Commit `worker-v2-MCFITUR-30.js` apa adanya sebagai baseline (= yang ter-deploy).
    - Buat `wrangler.toml`: nama worker, `main`, binding KV `MC_KV` (ID namespace dari Cloudflare), `[triggers] crons = ["0 * * * *", "0 0 * * *"]` (sesuaikan dengan yang terpasang), `compatibility_date`.
    - Secrets lewat `wrangler secret put` (atau tetap dari dashboard). Simpan `.dev.vars` untuk lokal, jangan di-commit.
@@ -266,6 +323,26 @@ Urutan yang disarankan agar perapian aman dan bisa dibalik:
 7. **Pertahankan kontrak yang dilihat pemilik:** kode `[MC-xxx]`, URL publik (`/berkas`, `/acara`, `/gabung`, `/sertifikat`, `/status-daftar`), nama kolom Notion, dan alur dokumentasi di Notion (Peta Fitur + Permintaan Fitur).
 
 ## 10. Isi folder proyek
+
+> **Pembaruan 6 Des 2026 (MCFITUR-32 R0):** repo git berakar di `notion-setup/`; path di tabel pertama relatif terhadap folder itu. Tabel lama dipertahankan di bawahnya sebagai riwayat.
+
+| Path (dalam repo `notion-setup/`) | Isi |
+|---|---|
+| `CLAUDE.md`, `README.md` | Aturan pemilik + panduan Claude; dokumen ini |
+| `worker-v2-MCFITUR-28b.js`, `-29.js`, `-30.js`, `-31.js` | Versi worker yang dilacak git (terbaru: **31**, rollback: **30**) |
+| `worker-asli.js`, `worker.js` | Versi awal (referensi) |
+| `peta.md`, `id-map.tsv`, `ganti-id.py` | Peta ID Notion dan skrip migrasi ID |
+| `PANDUAN-PASANG-*.md`, `prototipe-*.html`, `simulasi-sertifikat-*.html` | Panduan pasang pemilik dan prototipe UI |
+| `alat-uji/mcfitur31/` | Build MCFITUR-31 (`build.js`), 8 suite tes offline, guard isolasi `rc-guard.mjs`, smoke test `dist` `test-dist.mjs` (F0); `work/` git-ignored |
+| `alat-uji/local-dev/` | Wrangler 4.171.0 terpasang lokal (T7B.2, ditunda), git-ignored, belum dikonfigurasi |
+| `docs/` | Audit, rencana, progres, runbook, checklist & catatan rilis, asesmen pasca-stabilisasi, `docs/prompts/` (instruksi tugas) |
+| `.gitattributes` | Line ending LF untuk semua file teks |
+| `src/legacy/`, `scripts/` | MCFITUR-32 F0: 36 fragmen berurutan + `manifest.json`; `extract-artifact.mjs`, `build.mjs`, `verify-artifact.mjs`, `tests/identity-build.test.mjs` (lihat §7, *Identity build*) |
+| `dist/` | Hasil build `dist/worker.js` (git-ignored) |
+
+Di luar repo (folder induk, tidak dilacak git): `arsip/` (versi worker lama dan cadangan `worker-rapi-sebelum-MCFITUR-<n>.js`) dan `Video-Launching-Muamalah-Circle.mp4`. Folder `pratinjau-*`, `video-launching/`, dan `alat-uji/README.md` tidak ditemukan.
+
+Tabel lama (5 Des 2026, riwayat):
 
 | Path | Isi |
 |---|---|
