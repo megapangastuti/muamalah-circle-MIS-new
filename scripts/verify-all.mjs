@@ -17,11 +17,17 @@
 //  10 negative-path verification (test-negative.mjs)
 // A step FAILS on a non-zero exit, a missing/stale/invalid result file (run id or mtime), counts different from EXPECT,
 // or unexpected network access. Repository inputs of the harness are fingerprinted before and after (no hash printed).
+//
+// Cross-platform historical builds: step 2 runs with the gzip OS-byte compatibility adapter added to NODE_OPTIONS (the
+// bridge spawns the unchanged build.js from scripts/verify-artifact.mjs, which is not modified); steps 5, 6 and 10 load
+// the adapter explicitly in their historical build processes only. Steps 1, 3, 4, 7, 8 and 9 run without it. The adapter
+// changes only the gzip OS byte (3 -> 10) of the historical build.js Fn compression (alat-uji/mcfitur34/gzip-os-adapter.mjs).
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { verifyGzipProvenance, readGzipLog } from "../alat-uji/mcfitur34/gzip-os-adapter.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const W34 = path.join(ROOT, "alat-uji", "mcfitur34", "work");
@@ -35,11 +41,19 @@ const EXPECT = {
   regression: { scenarios: 33, failed: 0, checks: 119, checksFailed: 0, exact: 31, instrumented: 1, frontend: 1 },
   resources: { scenarios: 31, assertions: 101, exact: 14, budget: 58, characterized: 29, failed: 0, reviewRequired: 0 },
   knownIssues: { entries: 10, reproduced: 10, reviewRequired: 0, failed: 0 },
-  negative: { cases: 30, failed: 0 },
+  negative: { cases: 30, failed: 0, adapterCases: 13, adapterFailed: 0 },
+  bridgeHistoricalGzip: 1, // build.js runs once in the bridge -> exactly one historical Fn compression through the adapter
 };
 const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
 const env = { ...process.env, MC34_RUN_ID: RUN_ID };
-delete env.MC34_DIST; delete env.MC34_RESOURCE_BASELINE; delete env.MC34_KNOWN_ISSUES;
+delete env.MC34_DIST; delete env.MC34_RESOURCE_BASELINE; delete env.MC34_KNOWN_ISSUES; delete env.MC34_GZIP_LOG; delete env.MC34_GZIP_CONTEXT;
+const GZIP_IMPORT = "--import=" + pathToFileURL(path.join(ROOT, "alat-uji", "mcfitur34", "gzip-os-adapter.mjs")).href + "?install"; // file URL: no spaces
+const GZIP_DIR = path.join(W34, "gzip-provenance", RUN_ID); // run-specific, git-ignored
+const withGzipAdapter = (context) => {
+  const log = path.join(GZIP_DIR, context + ".jsonl");
+  const prev = (process.env.NODE_OPTIONS || "").trim(); // existing NODE_OPTIONS are kept; the import is never added twice
+  return { log, env: { NODE_OPTIONS: prev.includes(GZIP_IMPORT) ? prev : [prev, GZIP_IMPORT].filter(Boolean).join(" "), MC34_GZIP_LOG: log, MC34_GZIP_CONTEXT: context } };
+};
 
 // fingerprint of harness inputs that no step may modify (historical artifacts, legacy suites, MCFITUR-33/34 sources, src/)
 function fingerprint() {
@@ -52,10 +66,10 @@ function fingerprint() {
 }
 
 const steps = [];
-function step(n, name, args, check, { skip } = {}) {
+function step(n, name, args, check, { skip, extraEnv } = {}) {
   if (skip) { steps.push({ n, name, status: "NOT RUN", reason: skip }); console.log(`NOT RUN  ${String(n).padStart(2)} ${name} — ${skip}`); return; }
   const startedAt = Date.now() - 1, t = performance.now();
-  const r = spawnSync(process.execPath, args, { cwd: ROOT, env, encoding: "utf8", maxBuffer: 512 * 1024 * 1024, timeout: 30 * 60e3 });
+  const r = spawnSync(process.execPath, args, { cwd: ROOT, env: extraEnv ? { ...env, ...extraEnv } : env, encoding: "utf8", maxBuffer: 512 * 1024 * 1024, timeout: 30 * 60e3 });
   const out = (r.stdout || "") + (r.stderr || "");
   const rec = { n, name, command: "node " + args.map((a) => path.isAbsolute(a) ? path.relative(ROOT, a).split(path.sep).join("/") : a).join(" "), exit: r.status, durationMs: Math.round(performance.now() - t), errors: [] };
   if (r.status !== 0) rec.errors.push(`exit code ${r.status}${r.signal ? " (" + r.signal + ")" : ""}`);
@@ -89,7 +103,15 @@ step(1, "build dist/worker.js once", [path.join(ROOT, "scripts", "build.mjs")], 
 });
 const buildOk = steps[0].status === "PASS";
 const needBuild = buildOk ? undefined : "build failed";
-step(2, "identity + hash bridge", [path.join(ROOT, "scripts", "verify-artifact.mjs"), "--bridge"], (out) => { const m = lastLine(out, /^(\d+) passed, (\d+) failed/); same("bridge", { p: +m[1], f: +m[2] }, { p: EXPECT.bridge[0], f: EXPECT.bridge[1] }); return { detail: `${m[1]}/${+m[1] + +m[2]}` }; }, { skip: needBuild });
+fs.mkdirSync(GZIP_DIR, { recursive: true });
+const bridgeGzip = withGzipAdapter("bridge");
+step(2, "identity + hash bridge", [path.join(ROOT, "scripts", "verify-artifact.mjs"), "--bridge"], (out) => {
+  const m = lastLine(out, /^(\d+) passed, (\d+) failed/);
+  same("bridge", { p: +m[1], f: +m[2] }, { p: EXPECT.bridge[0], f: EXPECT.bridge[1] });
+  const g = verifyGzipProvenance(readGzipLog(bridgeGzip.log), { expected: EXPECT.bridgeHistoricalGzip, runId: RUN_ID });
+  if (g.errs.length) throw new Error("gzip adapter: " + g.errs.join("; "));
+  return { detail: `${m[1]}/${+m[1] + +m[2]}; historical gzip OS ${g.summary.originalOs.join("/")} -> 10 (${g.summary.normalized ? "normalized" : "unchanged"})`, gzip: g.summary };
+}, { skip: needBuild, extraEnv: bridgeGzip.env });
 step(3, "identity negative-path tests", [path.join(ROOT, "scripts", "tests", "identity-build.test.mjs")], (out) => { const m = lastLine(out, /^(\d+) passed, (\d+) failed/); same("identity-neg", { p: +m[1], f: +m[2] }, { p: EXPECT.identityNeg[0], f: EXPECT.identityNeg[1] }); return { detail: `${m[1]}/${+m[1] + +m[2]}` }; });
 step(4, "generated-artifact smoke test (test-dist)", [path.join(ROOT, "alat-uji", "mcfitur31", "test-dist.mjs")], (out, s) => {
   const m = lastLine(out, /^(\d+) passed, (\d+) failed, (\d+) skipped/);
@@ -134,7 +156,7 @@ step(9, "known-issue characterization", [path.join(ROOT, "alat-uji", "mcfitur34"
 step(10, "negative-path verification", [path.join(ROOT, "alat-uji", "mcfitur34", "test-negative.mjs")], (out, s) => {
   const j = freshJson(path.join(W34, "negative-results.json"), s);
   same("negative", j.summary, EXPECT.negative);
-  return { detail: `${j.summary.passed}/${j.summary.cases} manipulated inputs rejected`, summary: j.summary };
+  return { detail: `${j.summary.passed}/${j.summary.cases} original cases + ${j.summary.adapterPassed}/${j.summary.adapterCases} gzip-adapter cases`, summary: j.summary };
 }, { skip: QUICK ? "omitted in --quick" : needBuild });
 
 const after = fingerprint();
