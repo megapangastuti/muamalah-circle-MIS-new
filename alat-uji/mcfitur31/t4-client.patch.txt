@@ -1,0 +1,11 @@
+MCFITUR-31 T4 (F1 option A) — app.js (blob Fn) patch. Applied by build.js after the T3 patches, each must match exactly once.
+Format: "@@@ label", then the original text between <<<<FROM and ====TO, the replacement between ====TO and >>>>END.
+The "Sedang online" card stays where it is; when the ping says presenceOff it shows a plain notice instead of a
+count / list / green status dot (no "0 online", no stale list). No new request: the existing ping response is reused.
+
+@@@ T4-1 presence card: presence disabled → notice only (no count, no list, no live dot)
+<<<<FROM
+function mc19OnDraw(){const p=mc19S.ping,el=c("#mc19on");if(!el||!p)return;
+====TO
+function mc19OnDraw(){const p=mc19S.ping,el=c("#mc19on");if(!el||!p)return;if(p.presenceOff){el.innerHTML='<div class="card-h"><h3>Sedang online</h3></div><div class="small muted">%%PRESENCE_OFF_MSG%%</div>';return}
+>>>>END

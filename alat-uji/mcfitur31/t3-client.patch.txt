@@ -1,0 +1,217 @@
+MCFITUR-31 T3 (F2c) — frontend patches for app.js (blob Fn). Read by build.js (patchClientT3).
+Each block: "@@@ label", then the exact original text between <<<<FROM and ====TO, the replacement between ====TO and >>>>END.
+Every original must occur exactly once in app.js, otherwise the build stops. %%UNKNOWN_MSG%% is replaced by a JSON string.
+No new requests, no timers, no retries: only how existing mutation results are shown and how double submits are blocked.
+
+@@@ T3-0 shared helpers (after the existing toast helper y)
+<<<<FROM
+function y(a,e=""){const i=document.createElement("div");i.className="toast "+e,i.textContent=a,c("#toasts").appendChild(i),setTimeout(()=>i.remove(),e==="err"?7e3:4200)}
+====TO
+function y(a,e=""){const i=document.createElement("div");i.className="toast "+e,i.textContent=a,c("#toasts").appendChild(i),setTimeout(()=>i.remove(),e==="err"?7e3:4200)}
+/* MCFITUR-31 T3 (F2c): honest mutation results — partial persistence, unknown outcome, warnings, no double submit. */
+const mc31Unk=%%UNKNOWN_MSG%%;
+function mc31UnkErr(){const s=new qe(mc31Unk);return s.unknown=!0,s}
+function mc31Text(e){const m=String(e&&e.message||"Terjadi kesalahan");return e&&e.unknown&&m.indexOf(mc31Unk)!==0?mc31Unk+" ("+m.slice(0,160)+")":m}
+function mc31Note(a,e="err"){const i=document.createElement("div");i.className="toast "+e,i.setAttribute("role","alert"),i.textContent=a;const b=document.createElement("button");return b.type="button",b.textContent="✕",b.title="Tutup",b.setAttribute("aria-label","Tutup pesan"),b.style.cssText="background:none;border:0;color:inherit;cursor:pointer;font-size:15px;margin-left:10px;padding:0",b.onclick=()=>i.remove(),i.appendChild(b),c("#toasts").appendChild(i),i}
+function mc31Warn(a){const w=a&&Array.isArray(a.warnings)?a.warnings.filter(Boolean).map(String):[];return w.forEach(x=>mc31Note(x,"gold")),w.length>0}
+function mc31Hold(e){return!!(e&&(e.partial||e.unknown))}
+function mc31Busy(b){return!!(b&&b.disabled)}
+function mc31Fail(e,b){return mc31Hold(e)?(mc31Note(mc31Text(e)),b&&(b.disabled=!0,b.textContent=e.partial?"Sudah tersimpan — jangan kirim ulang":"Periksa dulu sebelum mengirim ulang"),!0):(y(mc31Text(e),"err"),b&&K(b,!1),!1)}
+function mc31Join(z,s){const f=z&&Array.isArray(z.joinFailed)?z.joinFailed.map(String):[],w=z&&Array.isArray(z.warnings)?z.warnings.filter(Boolean).map(String):[];if(!f.length&&!w.length)return!1;const p=(s&&Array.isArray(s.programs)?s.programs:[]).filter(g=>g&&f.includes(String(g.id||"").slice(0,40))).map(g=>String(g.name||"")).filter(Boolean),t=f.length?p.length?" Proyek yang belum: "+p.join(", ")+".":" ("+f.length+" proyek belum.)":"";return(w.length?w:["Keputusan pendaftaran sudah tersimpan, tetapi relawan belum berhasil ditambahkan ke sebagian proyek. Tambahkan secara manual lewat menu Tim pada proyek tersebut."]).forEach((x,i)=>mc31Note(x+(i?"":t),"gold")),!0}
+>>>>END
+
+@@@ T3-1 ft(): a mutation whose request never got an answer has an UNKNOWN outcome (no "try again" advice)
+<<<<FROM
+continue}throw new qe("Koneksi internet terputus. Periksa jaringan lalu klik Coba lagi.")}
+====TO
+continue}if(i.method!=="GET")throw mc31UnkErr();throw new qe("Koneksi internet terputus. Periksa jaringan lalu klik Coba lagi.")}
+>>>>END
+
+@@@ T3-2 ft(): unreadable body on a mutation (2xx or 5xx) is never reported as success or as a clean failure
+<<<<FROM
+const n=await t.json().catch(()=>({error:t.status>=500?"Server sedang sibuk. Tunggu sebentar lalu klik Coba lagi.":"Respons server tidak terbaca"}));
+====TO
+const n=await t.json().catch(()=>{if(i.method!=="GET"&&(t.ok||t.status>=500))throw mc31UnkErr();return{error:t.status>=500?"Server sedang sibuk. Tunggu sebentar lalu klik Coba lagi.":"Respons server tidak terbaca"}});
+>>>>END
+
+@@@ T3-3 ft(): expose partial:true (T2) and mark an unexpected 500 on a mutation as unknown outcome (message unchanged)
+<<<<FROM
+if(!t.ok){const s=new qe(n.error||"Terjadi kesalahan");throw s.data=n,s.status=t.status,s}return n}
+====TO
+if(!t.ok){const s=new qe(n.error||"Terjadi kesalahan");throw s.data=n,s.status=t.status,n&&n.partial===!0&&(s.partial=!0),i.method!=="GET"&&t.status===500&&(s.unknown=!0),s}return n}
+>>>>END
+
+@@@ T3-4a create project: ignore a second submit while busy
+<<<<FROM
+const u=c("button.btn-primary",o);K(u,!0);try{const p=await T("projects",{method:"POST"
+====TO
+const u=c("button.btn-primary",o);if(mc31Busy(u))return;K(u,!0);try{const p=await T("projects",{method:"POST"
+>>>>END
+
+@@@ T3-4b create project: partial/unknown keeps the button locked (no duplicate project), clean failure re-enables
+<<<<FROM
+location.hash="#/proyek/"+p.id}catch(p){y(p.message,"err"),K(u,!1)}}}
+====TO
+location.hash="#/proyek/"+p.id}catch(p){mc31Fail(p,u)}}}
+>>>>END
+
+@@@ T3-5a restore project: ignore clicks while busy; keep the response (warnings)
+<<<<FROM
+M("[data-prs]").forEach(u=>u.onclick=async()=>{K(u,!0),await T(`proyek36/web/${u.dataset.prs}/restore`,{method:"POST",body:{}}).then(()=>(y("Proyek dipulihkan
+====TO
+M("[data-prs]").forEach(u=>u.onclick=async()=>{if(mc31Busy(u))return;K(u,!0),await T(`proyek36/web/${u.dataset.prs}/restore`,{method:"POST",body:{}}).then(z=>(y("Proyek dipulihkan
+>>>>END
+
+@@@ T3-5b restore project: show restore warnings; partial/unknown → persistent notice + one refresh (F errors are not misread as a failed restore)
+<<<<FROM
+"),F())).catch(p=>(K(u,!1),y(p.message,"err")))}),c("#pjnew")
+====TO
+"),mc31Warn(z),F()),p=>{mc31Fail(p,u)&&F()})}),c("#pjnew")
+>>>>END
+
+@@@ T3-6 delete project: partial/unknown → persistent notice (no success toast), back to the list, one refresh
+<<<<FROM
+")),location.hash="#/proyek",F()}catch(l){y(l.message,"err")}}async function
+====TO
+")),location.hash="#/proyek",F()}catch(l){mc31Hold(l)?(mc31Note(mc31Text(l)),location.hash="#/proyek",F()):y(l.message,"err")}}async function
+>>>>END
+
+@@@ T3-7 invitation settings / reset: unknown outcome gets a persistent notice; the displayed link is never replaced on failure
+<<<<FROM
+const set=async(body,msg)=>{try{const z=await T(`projects/${a}/invite`,{method:"POST",body});t.invite=z.invite;y(msg);draw()}catch(er){y(er.message,"err");draw()}};
+====TO
+const set=async(body,msg)=>{try{const z=await T(`projects/${a}/invite`,{method:"POST",body});t.invite=z.invite;y(msg);draw()}catch(er){mc31Hold(er)?mc31Note(mc31Text(er)):y(er.message,"err");draw()}};
+>>>>END
+
+@@@ T3-8 registration approval: show warnings / joinFailed (decision saved, project membership incomplete)
+<<<<FROM
+await t(s.id,!0,d).catch(u=>y(u.message,"err")),F()
+====TO
+await t(s.id,!0,d).then(z=>mc31Join(z,s),u=>mc31Hold(u)?mc31Note(mc31Text(u)):y(u.message,"err")),F()
+>>>>END
+
+@@@ T3-9 registration rejection: loading state + no double submit
+<<<<FROM
+c("#dno37").onsubmit=async l=>{l.preventDefault();try{await t(n.dataset.dno,!1,l.target.reason.value),q(),y("Pendaftaran ditolak"),F()}catch(o){y(o.message,"err")}}
+====TO
+c("#dno37").onsubmit=async l=>{l.preventDefault();const b=c("button.btn-danger",l.target);if(mc31Busy(b))return;K(b,!0);try{await t(n.dataset.dno,!1,l.target.reason.value),q(),y("Pendaftaran ditolak"),F()}catch(o){mc31Fail(o,b)}}
+>>>>END
+
+@@@ T3-10a page-access decision: ignore a second submit while busy
+<<<<FROM
+const p=u.target,v=c("button:not([data-close])",p);K(v,!0);try{await T(`aksesreq/${s}/decide`
+====TO
+const p=u.target,v=c("button:not([data-close])",p);if(mc31Busy(v))return;K(v,!0);try{await T(`aksesreq/${s}/decide`
+>>>>END
+
+@@@ T3-10b page-access decision: partial (decision saved, access NOT applied) → persistent notice, close + refresh; no "Akses diberikan"
+<<<<FROM
+F()}catch(m){K(v,!1),y(m.message,"err")}}};M("[data-akok]")
+====TO
+F()}catch(m){mc31Fail(m,v)&&m.partial&&(q(),F())}}};M("[data-akok]")
+>>>>END
+
+@@@ T3-11a account-request decision: lock the button from the first click (also while the note/confirm dialog is open), unlock when the dialog is cancelled, loading state during the request
+<<<<FROM
+M("[data-ak]").forEach(n=>n.onclick=async()=>{const s=n.dataset.ak;let l={};if(s==="tolak"){const o=await xa("Alasan menolak (opsional)","",{title:"Tolak request akun"});if(o===null)return;l={note:o}}else if(s==="setujui"){const o=await xa("Catatan untuk pemohon (opsional)","",{title:"Setujui request akun"});if(o===null)return;l={note:o}}else if(!await ca({batal:"Batalkan request ini?",aktif:"Tandai akses sudah diberikan?",cabut:"Tandai akses sudah dicabut?"}[s]))return;try{await T(`akun/${n.dataset.id}/${s}`,{method:"POST",body:l}),y("Tersimpan
+====TO
+M("[data-ak]").forEach(n=>n.onclick=async()=>{if(mc31Busy(n))return;n.disabled=!0;const s=n.dataset.ak;let l={};if(s==="tolak"){const o=await xa("Alasan menolak (opsional)","",{title:"Tolak request akun"});if(o===null)return void(n.disabled=!1);l={note:o}}else if(s==="setujui"){const o=await xa("Catatan untuk pemohon (opsional)","",{title:"Setujui request akun"});if(o===null)return void(n.disabled=!1);l={note:o}}else if(!await ca({batal:"Batalkan request ini?",aktif:"Tandai akses sudah diberikan?",cabut:"Tandai akses sudah dicabut?"}[s]))return void(n.disabled=!1);K(n,!0);try{await T(`akun/${n.dataset.id}/${s}`,{method:"POST",body:l}),y("Tersimpan
+>>>>END
+
+@@@ T3-11b account-request decision: unknown outcome locks the button (no duplicate notification), clean failure re-enables
+<<<<FROM
+"),Ee()}catch(o){y(o.message,"err")}}),c("#ak31f")
+====TO
+"),Ee()}catch(o){mc31Fail(o,n)}}),c("#ak31f")
+>>>>END
+
+@@@ T3-12a account request: ignore a second submit while busy
+<<<<FROM
+const o=c("button.btn-primary",s);K(o,!0);try{const d=await T("akun",{method:"POST"
+====TO
+const o=c("button.btn-primary",s);if(mc31Busy(o))return;K(o,!0);try{const d=await T("akun",{method:"POST"
+>>>>END
+
+@@@ T3-12b account request: partial/unknown keeps the button locked
+<<<<FROM
+Ee()}catch(d){y(d.message,"err"),K(o,!1)}}}function kr(
+====TO
+Ee()}catch(d){mc31Fail(d,o)}}}function kr(
+>>>>END
+
+@@@ T3-13a page-access request: ignore a second submit while busy
+<<<<FROM
+const n=t.target,s=c("button.btn-primary",n);K(s,!0);try{await T("aksesreq",{method:"POST"
+====TO
+const n=t.target,s=c("button.btn-primary",n);if(mc31Busy(s))return;K(s,!0);try{await T("aksesreq",{method:"POST"
+>>>>END
+
+@@@ T3-13b page-access request: partial/unknown keeps the button locked
+<<<<FROM
+F()}catch(l){K(s,!1),y(l.message,"err")}}}const ed=
+====TO
+F()}catch(l){mc31Fail(l,s)}}}const ed=
+>>>>END
+
+@@@ T3-14a volunteer report (relawan view): ignore a second submit while busy
+<<<<FROM
+const h=b.target,f=c("button.btn-primary",h);K(f,!0);try{await T("vol/report",{method:"POST"
+====TO
+const h=b.target,f=c("button.btn-primary",h);if(mc31Busy(f))return;K(f,!0);try{await T("vol/report",{method:"POST"
+>>>>END
+
+@@@ T3-14b volunteer report (relawan view): partial/unknown keeps the button locked
+<<<<FROM
+l()}catch(w){y(w.message,"err"),K(f,!1)}};return}
+====TO
+l()}catch(w){mc31Fail(w,f)}};return}
+>>>>END
+
+@@@ T3-15a volunteer report (modal): ignore a second submit while busy
+<<<<FROM
+const m=c("button.btn-primary",v.target);K(m,!0);try{await T("vol/report",{method:"POST"
+====TO
+const m=c("button.btn-primary",v.target);if(mc31Busy(m))return;K(m,!0);try{await T("vol/report",{method:"POST"
+>>>>END
+
+@@@ T3-15b volunteer report (modal): partial/unknown keeps the button locked
+<<<<FROM
+i()}catch(b){y(b.message,"err"),K(m,!1)}}};return}
+====TO
+i()}catch(b){mc31Fail(b,m)}}};return}
+>>>>END
+
+@@@ T3-16a public registration: ignore a second submit while busy
+<<<<FROM
+const t=i.target,n=c("button.btn-primary",t);K(n,!0);const s=Object.fromEntries(new FormData(t).entries());
+====TO
+const t=i.target,n=c("button.btn-primary",t);if(mc31Busy(n))return;K(n,!0);const s=Object.fromEntries(new FormData(t).entries());
+>>>>END
+
+@@@ T3-16b public registration: success only on {ok:true}; partial / unknown outcome are reported as such
+<<<<FROM
+const l=await fetch("/api/public/daftar",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(s)}),o=await l.json().catch(()=>({}));if(!l.ok)throw new Error(o.error||"Gagal mengirim pendaftaran");
+====TO
+const l=await fetch("/api/public/daftar",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(s)}).catch(()=>{throw mc31UnkErr()}),o=await l.json().catch(()=>null);if(!l.ok){const er=new Error(o&&o.error||"Gagal mengirim pendaftaran");throw o&&o.partial===!0&&(er.partial=!0),(l.status===500||l.status>=500&&!o)&&(er.unknown=!0),er}if(!o||o.ok!==!0)throw mc31UnkErr();
+>>>>END
+
+@@@ T3-16c public registration: partial/unknown keeps the button locked, form data stays in the form
+<<<<FROM
+}catch(l){K(n,!1),y(l.message,"err")}}}$.prefs=
+====TO
+}catch(l){mc31Fail(l,n)}}}$.prefs=
+>>>>END
+
+@@@ T3-17a project forum post: ignore a second submit while busy
+<<<<FROM
+K(c("button.btn-primary",f),!0);await T(`projects/${a}/chat`
+====TO
+const mc31B=c("button.btn-primary",f);if(mc31Busy(mc31B))return;K(mc31B,!0);await T(`projects/${a}/chat`
+>>>>END
+
+@@@ T3-17b project forum post: refresh only after success; on failure the typed message stays in the box
+<<<<FROM
+.then(()=>{mc19S.att=[]}).catch(h=>y(h.message,"err"));F()}}
+====TO
+.then(()=>{mc19S.att=[];F()},h=>{mc31Fail(h,mc31B)})}}
+>>>>END
