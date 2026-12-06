@@ -14,11 +14,13 @@ import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { pathToFileURL, fileURLToPath } from "node:url";
+import { rcSnapshot, rcChecks } from "./rc-guard.mjs";
 import * as S from "./fnsandbox.mjs";
 
 const require = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");
+const RC0 = rcSnapshot(ROOT); // T7B: repository / RC isolation snapshot taken before any work (rc-guard.mjs)
 const B = require("./build.js");
 
 let pass = 0, fail = 0;
@@ -253,8 +255,7 @@ try {
   const b1 = B.build(B.SRC, o1), b2 = B.build(B.SRC, o2);
   workerFile = o1;
   ok(b1.sha256 === b2.sha256, "42. build is deterministic (2 builds, identical sha256)", b1.sha256.slice(0, 16));
-  ok(B.STAGE === "T5", "active build stage is T5 (cumulative T1+T2+T3+T4+T5)");
-  ok(!fs.existsSync(path.join(ROOT, "worker-v2-MCFITUR-31.js")), "no build artifact written to the repository");
+  ok(B.STAGE === "T2c", "active build stage is T2c (cumulative T1+T2+T3+T4+T5+T2b+T2c; T5 app.js unchanged by T2b/T2c)");
   report.metrics.build = { bytes: b1.bytes, sha256: b1.sha256 };
   const chk = spawnSync(process.execPath, ["--check", o1], { encoding: "utf8" });
   ok(chk.status === 0, "40. worker JavaScript syntax (node --check)", chk.stderr.slice(0, 200));
@@ -274,7 +275,7 @@ try {
   }
   for (const m of ["mc31Out", "mc31Gen", "mc31Halt", "mc31NotifStart"]) ok(fnNow.includes(m), `T5 lifecycle code present: ${m}`);
   for (const m of ["mc31OnlineRead", "mc31AssetV", "mc31GTok", "mc31Watch", 'Request("https://mc-cache.local/mc19-online']) ok(!built.includes(m), `unapproved/deferred patch absent: ${m}`);
-  ok(built.includes("            n &&\n            n.v === i &&\n") && built.includes("          if (n && _a() - n.at < Ri) return (Ht.hit++, n.v);\n"), "Ui() KV cache / write-skip unchanged (F19/T2b not included)");
+  ok(built.includes("            n &&\n            n.v === i &&\n") && built.includes("          if (n && _a() - n.at < Ri) return (Ht.hit++, n.v);\n"), "Ui() KV cache / write-skip for NON-strict keys unchanged (T2b only adds the strict-key bypass, checked in test-t2b)");
   ok(/\nvar MC31_PRESENCE = !1;\n/.test(built) && built.includes("mc31Partial") && built.includes("mc31ShareFail") && fnNow.includes("mc31Fail(") && fnNow.includes("p.presenceOff"), "T1/T2/F15/T3/T4 code present, MC31_PRESENCE still OFF by default");
   const cnt = (s, re) => (s.match(re) || []).length;
   const calls = Object.fromEntries([["setInterval", /setInterval\(/g], ["setTimeout", /setTimeout\(/g], ["fetch", /\bfetch\(/g], ["T", /[^\w$.]T\(/g], ["addEventListener", /addEventListener\(/g]].map(([k, re]) => [k, [cnt(v30js, re), cnt(fnNow, re)]]));
@@ -583,6 +584,7 @@ try {
   Date.now = realNow;
   const v30Hash1 = sha(fs.readFileSync(B.SRC));
   ok(v30Hash0 === v30Hash1, "worker-v2-MCFITUR-30.js unchanged by the test run (sha256 before = after)", v30Hash1.slice(0, 16));
+  for (const c of rcChecks(RC0)) ok(c.pass, c.label, c.info); // T7B isolation guard (replaces the obsolete "no RC in repo" check)
   report.metrics.v30sha256 = v30Hash1;
   fs.rmSync(TMP, { recursive: true, force: true });
   fs.rmSync(path.join(os.tmpdir(), "mcfitur31-build"), { recursive: true, force: true });

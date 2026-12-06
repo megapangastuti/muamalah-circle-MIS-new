@@ -10,10 +10,12 @@ import vm from "node:vm";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
 import { pathToFileURL, fileURLToPath } from "node:url";
+import { rcSnapshot, rcChecks } from "./rc-guard.mjs";
 
 const require = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");
+const RC0 = rcSnapshot(ROOT); // T7B: repository / RC isolation snapshot taken before any work (rc-guard.mjs)
 const SRC = path.join(ROOT, "worker-v2-MCFITUR-30.js");
 const B = require("./build.js"); // used only for readBlob() and the in-memory determinism check
 
@@ -285,7 +287,7 @@ try {
     const h = (f) => crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex");
     results.metrics.draftBuild = { version1: b1.version, version2: b2.version, same: h(o1) === h(o2), bytes: b1.bytes };
     check("active build.js (T1 since 6 Dec; T0 = draft) is deterministic (2 builds, same hash) — output kept in OS temp only", h(o1) === h(o2), JSON.stringify(results.metrics.draftBuild));
-    check("repo has no worker-v2-MCFITUR-31.js", !fs.existsSync(path.join(ROOT, "worker-v2-MCFITUR-31.js")));
+    for (const c of rcChecks(RC0)) check(c.label, c.pass, c.info); // T7B isolation guard (replaces the obsolete "repo has no worker-v2-MCFITUR-31.js")
   }
 } catch (e) {
   check("baseline run completed without crashing", false, (e && e.stack) || String(e));

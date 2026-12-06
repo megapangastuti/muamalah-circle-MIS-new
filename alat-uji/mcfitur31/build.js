@@ -3,9 +3,11 @@
 // T2 (F2b — partial-failure handling + conditional F15, patchServerT2) and
 // T3 (F2c — frontend error handling / optimistic-UI safety, patchClientT3 + the /s/ page presentation, patchServerT3) and
 // T4 (F1 option A — online presence temporarily disabled behind MC31_PRESENCE, patchServerT4 + patchClientT4) and
-// T5 (F4 — session & polling lifecycle safety, frontend only, patchClientT5).
-// Applied in that order. Everything else from the earlier draft (F1 Cache API, F4, F5, F6, F7, F8) is NOT included;
-// it is preserved for reference in build.draft.js. F19/T2b (Ui() cache) is NOT included.
+// T5 (F4 — session & polling lifecycle safety, frontend only, patchClientT5) and
+// T2b (F19 — Ui() isolate cache bypassed for the T1 strict keys, approach C+R, server only, patchServerT2b) and
+// T2c (blocker 8b — strict critical KV reads on the audited write paths, server only, patchServerT2c).
+// Applied in that order. Everything else from the earlier draft (F1 Cache API, F5, F6, F7, F8) is NOT included;
+// it is preserved for reference in build.draft.js.
 //
 // usage (from notion-setup/):  node alat-uji/mcfitur31/build.js [outFile]
 //   Without outFile the result goes to the OS temp folder, never to the repository.
@@ -21,7 +23,7 @@ const TMP_OUT = path.join(os.tmpdir(), "mcfitur31-build", "worker-v2-MCFITUR-31.
 const T3_PATCH_FILE = path.join(__dirname, "t3-client.patch.txt");
 const T4_PATCH_FILE = path.join(__dirname, "t4-client.patch.txt");
 const T5_PATCH_FILE = path.join(__dirname, "t5-client.patch.txt");
-const STAGE = "T5"; // cumulative: T1 (F2a strict writes) + T2 (F2b partial-failure handling) + F15 + T3 (F2c frontend) + T4 (F1 presence off) + T5 (F4 session lifecycle)
+const STAGE = "T2c"; // cumulative: T1 (F2a strict writes) + T2 (F2b partial-failure handling) + F15 + T3 (F2c frontend) + T4 (F1 presence off) + T5 (F4 session lifecycle) + T2b (F19 strict-key cache bypass, server only) + T2c (8b strict critical reads on write paths, server only)
 
 function replaceOnce(text, from, to, label) {
   const n = text.split(from).length - 1;
@@ -607,6 +609,269 @@ function patchClientT4(js) {
   for (const p of loadClientPatches(T4_PATCH_FILE)) js = replaceOnce(js, p.from, p.to.split("%%PRESENCE_OFF_MSG%%").join(PRESENCE_OFF_MSG), p.label);
   return js;
 }
+// T2b (F19, approach "C+R") — critical KV cache safety, server only. Ui() wraps env.MC_KV with an isolate-local
+// 30 s read cache, an "identical value → skip the write" optimisation and a "cached as absent → skip the delete"
+// optimisation. For the approved T1 strict keys (same matcher: mc31IsStrictKey / STRICT_RE, nothing new) all three
+// are bypassed: every get / put / delete goes to KV, and the cache is neither read nor updated for those keys,
+// so a failed operation can never leave cache state that looks like success. Errors propagate exactly as before
+// (T1 strict 503, T2 partial results). Non-strict keys keep the MCFITUR-30 behaviour byte for byte.
+// Not a consistency guarantee: KV stays eventually consistent, read-modify-write stays non-atomic, last-write-wins remains (F3).
+function patchServerT2b(w) {
+  w = replaceOnce(
+    w,
+    `          if (t && t !== "text") return a.get(e, i);
+          let n = Ea.get(e);`,
+    `          if (t && t !== "text") return a.get(e, i);
+          if (mc31IsStrictKey(e)) return (Ht.miss++, a.get(e)); /* MCFITUR-31 T2b (F19): no isolate read cache for strict keys */
+          let n = Ea.get(e);`,
+    "T2b Ui get strict bypass",
+  );
+  w = replaceOnce(
+    w,
+    `          if (typeof i != "string") return a.put(e, i, t);
+          let n = Ea.get(e);`,
+    `          if (typeof i != "string") return a.put(e, i, t);
+          if (mc31IsStrictKey(e)) return void (await a.put(e, i, t), Ht.write++); /* T2b (F19): never skip a strict write */
+          let n = Ea.get(e);`,
+    "T2b Ui put strict bypass",
+  );
+  w = replaceOnce(
+    w,
+    `        async delete(e) {
+          let i = Ea.get(e);`,
+    `        async delete(e) {
+          if (mc31IsStrictKey(e)) return void (await a.delete(e)); /* T2b (F19): never skip a strict delete */
+          let i = Ea.get(e);`,
+    "T2b Ui delete strict bypass",
+  );
+  return w;
+}
+
+// =====================================================================
+// T2c (blocker 8b) — critical KV read safety. Server only, applied after T2b.
+// M() (unchanged) turns a failed KV get or unparsable JSON into the caller's default ([] / null). On the write paths
+// below that default flowed back into KV (an index rewritten with only the new id, an event registration list
+// rewritten with one person) or turned a failed read into a silent "success". mc31MS() is an explicit strict read,
+// used ONLY at the audited write-path call-sites (see docs/PROGRESS.md, T2c call-site audit):
+//   missing key (KV returns null)  -> the caller's default, exactly like M() (legitimate initialisation / "not found")
+//   KV get rejects                 -> 503 kvFail (READ_FAIL_MSG)
+//   invalid JSON / wrong structure -> 503 kvFail (READ_BAD_MSG); array expected where the default is an array,
+//                                     string for projinv:, plain object for the other record keys
+// Only keys accepted by the T1 matcher (mc31IsStrictKey) are read strictly; anything else falls back to M().
+// kvFail errors are logged by the global handler without Va() (no extra KV writes) and answered as 503 {error}.
+// Index reads of the record -> index operations are moved BEFORE the first write, so a failed critical read can only
+// happen while nothing has been written (no new partial states, T2 partial:true for failed index WRITES unchanged).
+// Read-only lists, public pages, cron jobs and every other M() call-site keep the MCFITUR-30 fallback (non-destructive).
+// No retries, no delays, no verification reads, no new KV keys; the number of KV reads on the success path is unchanged.
+const READ_FAIL_MSG =
+  "Data belum bisa dibaca karena penyimpanan sedang sibuk atau kuota harian penuh. Tidak ada perubahan yang disimpan. Coba lagi beberapa saat lagi; bila terus terjadi, hubungi Koordinator.";
+const READ_BAD_MSG =
+  "Data tersimpan dalam format yang tidak dikenali, jadi perubahan dibatalkan agar data lama tidak tertimpa. Tidak ada perubahan yang disimpan. Hubungi Koordinator.";
+function patchServerT2c(w) {
+  // T2c-a: the strict read helper, placed right after M().
+  w = replaceOnce(
+    w,
+    `async function M(a, e, i) {
+  if (!a.MC_KV) return i;
+  try {
+    let t = await a.MC_KV.get(e);
+    return t ? JSON.parse(t) : i;
+  } catch {
+    return i;
+  }
+}`,
+    `async function M(a, e, i) {
+  if (!a.MC_KV) return i;
+  try {
+    let t = await a.MC_KV.get(e);
+    return t ? JSON.parse(t) : i;
+  } catch {
+    return i;
+  }
+}
+/* MCFITUR-31 T2c (8b): strict read for critical KV data on write paths. Missing key -> default; failed get, invalid JSON
+   or an unexpected structure -> 503 (kvFail), never a default that could be written back over existing data. */
+var mc31ReadFailMsg = ${JSON.stringify(READ_FAIL_MSG)},
+  mc31ReadBadMsg = ${JSON.stringify(READ_BAD_MSG)};
+function mc31ReadErr(e, why, x) {
+  console.log("KV read gagal (strict):", mc31KeyTag(e), why, x ? String((x && x.message) || x).slice(0, 80) : "");
+  let y = new Error(why === "get" ? mc31ReadFailMsg : mc31ReadBadMsg);
+  return ((y.status = 503), (y.kvFail = !0), (y.kvKey = mc31KeyTag(e) + " read:" + why), y);
+}
+async function mc31MS(a, e, i) {
+  if (!mc31IsStrictKey(e)) return M(a, e, i);
+  if (!a.MC_KV) return i;
+  let t, v;
+  try {
+    t = await a.MC_KV.get(e);
+  } catch (x) {
+    throw mc31ReadErr(e, "get", x);
+  }
+  if (t === null || t === void 0) return i;
+  try {
+    v = JSON.parse(t);
+  } catch {
+    throw mc31ReadErr(e, "json");
+  }
+  if (Array.isArray(i) ? !Array.isArray(v) : /^projinv:/.test(e) ? typeof v != "string" || !v : !v || typeof v != "object" || Array.isArray(v))
+    throw mc31ReadErr(e, "shape");
+  return v;
+}`,
+    "T2c strict read helper",
+  );
+
+  // T2c-b: record -> index operations. The index is read (strictly) before the record is written.
+  w = replaceOnce(
+    w,
+    `      (await U(e, "accreq:" + C.id, C, 400 * 86400),
+        await U(e, "accreqidx", [...(await M(e, "accreqidx", [])), C.id].slice(-500), 400 * 86400).catch(mc31Partial("accreq:" + C.id)));`,
+    `      let mc31Ix = await mc31MS(e, "accreqidx", []);
+      (await U(e, "accreq:" + C.id, C, 400 * 86400),
+        await U(e, "accreqidx", [...mc31Ix, C.id].slice(-500), 400 * 86400).catch(mc31Partial("accreq:" + C.id)));`,
+    "T2c accreq index read first",
+  );
+  w = replaceOnce(
+    w,
+    `    return (
+      await U(e, "proj:" + _.id, _),
+      await U(e, "projidx", [...(await M(e, "projidx", [])), _.id]).catch(mc31Partial("proj:" + _.id)),`,
+    `    let mc31Ix = await mc31MS(e, "projidx", []);
+    return (
+      await U(e, "proj:" + _.id, _),
+      await U(e, "projidx", [...mc31Ix, _.id]).catch(mc31Partial("proj:" + _.id)),`,
+    "T2c create project index read first",
+  );
+  w = replaceOnce(
+    w,
+    `    (K.done.trim() || g('Isi bagian "yang sudah dikerjakan"'),
+      await U(e, "vrep:" + K.id, K, 400 * 86400),
+      await U(e, "vrepidx", [...(await M(e, "vrepidx", [])), K.id].slice(-500), 400 * 86400).catch(mc31Partial("vrep:" + K.id)));`,
+    `    K.done.trim() || g('Isi bagian "yang sudah dikerjakan"');
+    let mc31Ix = await mc31MS(e, "vrepidx", []);
+    (await U(e, "vrep:" + K.id, K, 400 * 86400),
+      await U(e, "vrepidx", [...mc31Ix, K.id].slice(-500), 400 * 86400).catch(mc31Partial("vrep:" + K.id)));`,
+    "T2c vrep index read first",
+  );
+  w = replaceOnce(
+    w,
+    `  (await U(e, "daftar:" + b.id, b),
+    await U(e, "daftaridx", [...(await M(e, "daftaridx", [])), b.id].slice(-500)).catch(mc31Partial("daftar:" + b.id)),`,
+    `  let mc31Ix = await mc31MS(e, "daftaridx", []);
+  (await U(e, "daftar:" + b.id, b),
+    await U(e, "daftaridx", [...mc31Ix, b.id].slice(-500)).catch(mc31Partial("daftar:" + b.id)),`,
+    "T2c daftar index read first",
+  );
+  w = replaceOnce(
+    w,
+    `    (await U(e, "aksesreq:" + j.id, j),
+      await U(e, "aksesreqidx", [...(await M(e, "aksesreqidx", [])), j.id].slice(-400)).catch(mc31Partial("aksesreq:" + j.id)));`,
+    `    let mc31Ix = await mc31MS(e, "aksesreqidx", []);
+    (await U(e, "aksesreq:" + j.id, j),
+      await U(e, "aksesreqidx", [...mc31Ix, j.id].slice(-400)).catch(mc31Partial("aksesreq:" + j.id)));`,
+    "T2c aksesreq index read first",
+  );
+  // the public registration duplicate check reads the same index first (strict index; record reads keep M())
+  w = replaceOnce(
+    w,
+    `(await Promise.all((await M(e, "daftaridx", [])).slice(-300).map((f) => M(e, "daftar:" + f, null))))`,
+    `(await Promise.all((await mc31MS(e, "daftaridx", [])).slice(-300).map((f) => M(e, "daftar:" + f, null))))`,
+    "T2c daftar duplicate check index",
+  );
+
+  // T2c-c: project delete / restore — both index lists are read (strictly) before the first write. Write order (T2) unchanged.
+  w = replaceOnce(
+    w,
+    `      let P = await M(e, "projtrash", []);
+      P.includes(K.id) || (await U(e, "projtrash", [...P, K.id].slice(-200)));
+      ((K.deletedAt = Zt()), (K.deletedBy = t.name), await D());
+      await U(
+        e,
+        "projidx",
+        (await M(e, "projidx", [])).filter((p) => p !== K.id),
+      )`,
+    `      let P = await mc31MS(e, "projtrash", []),
+        mc31Ix = await mc31MS(e, "projidx", []);
+      P.includes(K.id) || (await U(e, "projtrash", [...P, K.id].slice(-200)));
+      ((K.deletedAt = Zt()), (K.deletedBy = t.name), await D());
+      await U(
+        e,
+        "projidx",
+        mc31Ix.filter((p) => p !== K.id),
+      )`,
+    "T2c project delete reads first",
+  );
+  w = replaceOnce(
+    w,
+    `      let P = await M(e, "projidx", []);
+      P.includes(K.id) || (await U(e, "projidx", [...P, K.id]));`,
+    `      let P = await mc31MS(e, "projidx", []),
+        mc31Tr = await mc31MS(e, "projtrash", []);
+      P.includes(K.id) || (await U(e, "projidx", [...P, K.id]));`,
+    "T2c project restore reads first",
+  );
+  w = replaceOnce(
+    w,
+    `        (await M(e, "projtrash", [])).filter((p) => p !== K.id),
+      ).then(`,
+    `        mc31Tr.filter((p) => p !== K.id),
+      ).then(`,
+    "T2c project restore trash cleanup uses the early read",
+  );
+
+  // T2c-d: record reads whose value is written back (read-modify-write of a strict record). Missing record keeps the
+  // existing "not found" answer; a failed / corrupt read is a 503 instead of a misleading "not found".
+  const rec = [
+    [`let P = await M(e, "accreq:" + l, null);
+      P || g("Request tidak ditemukan");`, `let P = await mc31MS(e, "accreq:" + l, null);
+      P || g("Request tidak ditemukan");`, "accreq decision"],
+    [`let item = await mc19Item(e, kind, p2);`, `let item = await mc31MS(e, (kind === "daftar" ? "daftar:" : "aksesreq:") + p2, null);`, "mc19 confirmation item"],
+    [`let pid = /^[a-z0-9]{6,40}$/i.test(w) ? await M(e, "projinv:" + w, null) : null,
+      c = pid ? await M(e, "proj:" + pid, null) : null;`, `let pid = /^[a-z0-9]{6,40}$/i.test(w) ? await mc31MS(e, "projinv:" + w, null) : null,
+      c = pid ? await mc31MS(e, "proj:" + pid, null) : null;`, "join via invitation"],
+    [`let K = await M(e, "proj:" + w, null);`, `let K = await mc31MS(e, "proj:" + w, null);`, "volunteer project flag"],
+    [`let K = await M(e, "vrep:" + w, null);`, `let K = await mc31MS(e, "vrep:" + w, null);`, "volunteer report feedback"],
+    [`let p = await M(e, "proj:" + pg.id, null);`, `let p = await mc31MS(e, "proj:" + pg.id, null);`, "registration approval joins project (per item, reported as joinFailed)"],
+    [`let c = await M(e, "daftar:" + o, null);`, `let c = await mc31MS(e, "daftar:" + o, null);`, "registration decision"],
+    [`let K = await M(e, "proj:" + m, null);`, `let K = await mc31MS(e, "proj:" + m, null);`, "project web routes (edit / delete / restore)"],
+    [`let c = await M(e, "aksesreq:" + u, null);`, `let c = await mc31MS(e, "aksesreq:" + u, null);`, "page-access decision"],
+  ];
+  for (const [from, to, label] of rec) w = replaceOnce(w, from, to, "T2c strict record read: " + label);
+
+  // T2c-e: event registrations (pjreg:<pid>) are read-modify-written as one list. Strict on the write paths
+  // (panel acara/peserta, check-in, public registration / check-in); the public HTML page keeps the old fallback.
+  w = replaceOnce(
+    w,
+    `async function mcXRegs(e, id) {
+  return (await M(e, "pjreg:" + id, [])) || [];
+}`,
+    `async function mcXRegs(e, id, strict) {
+  return (await (strict ? mc31MS : M)(e, "pjreg:" + id, [])) || [];
+}`,
+    "T2c mcXRegs strict option",
+  );
+  w = replaceOnce(w, `await mcXRegs(e, c.id);`, `await mcXRegs(e, c.id, 1);`, "T2c pjreg panel");
+  w = replaceOnce(w, `await mcXRegs(e, c.id), rg = mcXFind(regs, body.q`, `await mcXRegs(e, c.id, 1), rg = mcXFind(regs, body.q`, "T2c pjreg check-in");
+  w = replaceOnce(w, `await mcXRegs(e, c.id), str = (v, n)`, `await mcXRegs(e, c.id, 1), str = (v, n)`, "T2c pjreg public api");
+
+  // T2c-f: public share note (/s/<id>) — a failed project read used to drop the note and still redirect to "?ok=1"
+  // and notify the task owner. Now it shows the existing T3 "Catatan belum tersimpan" page (HTML 503).
+  w = replaceOnce(
+    w,
+    `        let g = await M(e, "proj:" + u.pid, null),
+          c = g?.tasks?.find((b) => b.id === u.id);`,
+    `        let g;
+        try {
+          g = await mc31MS(e, "proj:" + u.pid, null);
+        } catch (x) {
+          if (!x || !x.kvFail) throw x;
+          console.error("MCFITUR-31 KV strict read failed:", x.kvKey, "/s/");
+          return s(dt("Catatan belum tersimpan", mc31ShareFail(n, y)), 503);
+        }
+        let c = g?.tasks?.find((b) => b.id === u.id);`,
+    "T2c share note strict project read",
+  );
+  return w;
+}
 // T5 (F4) — session & polling lifecycle safety (frontend only; see t5-client.patch.txt for the design notes).
 function patchClientT5(js) {
   for (const p of loadClientPatches(T5_PATCH_FILE)) js = replaceOnce(js, p.from, p.to, p.label);
@@ -625,20 +890,30 @@ function build(src = SRC, out = TMP_OUT, opts = {}) {
   w = patchServerT2(w);
   w = patchServerT3(w);
   w = patchServerT4(w, opts);
+  // build variants (all deterministic):
+  //   { noT2b: true } -> T5 baseline (no T2b, no T2c)                      — tests / measurements / local rollback
+  //   { noT2c: true } -> T5 + T2b without T2c (blocked for release)        — offline diagnostics only
+  //   default         -> T5 + T2b + T2c (MCFITUR-31 release candidate, T7B header)
+  if (!opts.noT2b) w = patchServerT2b(w);
+  if (!opts.noT2b && !opts.noT2c) w = patchServerT2c(w);
+  const stage = opts.noT2b ? "T5" : opts.noT2c ? "T2b" : STAGE;
   const lines = w.split("\n");
   writeBlob(lines, "Fn", patchClient(readBlob(lines, "Fn")));
   w = lines.join("\n");
-  w = `/* MCFITUR-31 ${STAGE} intermediate build — NOT a release candidate. Base: worker-v2-MCFITUR-30.js + F2a strict KV writes + F2b partial-failure handling + F15 + F2c frontend error handling + F1 presence disabled (MC31_PRESENCE) + F4 session lifecycle. */\n` + w;
+  // T7B (approved): only the default build (stage T2c) carries the release-candidate label. Diagnostic variants keep the
+  // old intermediate label byte-for-byte so their accepted checksums (T5 52c357dc…, T2b b68a05af…) stay unchanged.
+  const label = stage === STAGE ? "MCFITUR-31 — Release Candidate / Ready for Manual Testing (not production-ready)" : `MCFITUR-31 ${stage} intermediate build — NOT a release candidate`;
+  w = `/* ${label}. Base: worker-v2-MCFITUR-30.js + F2a strict KV writes + F2b partial-failure handling + F15 + F2c frontend error handling + F1 presence disabled (MC31_PRESENCE) + F4 session lifecycle${opts.noT2b ? "" : " + F19 strict-key KV cache bypass"}${opts.noT2b || opts.noT2c ? "" : " + 8b strict critical KV reads on write paths"}. */\n` + w;
   const outText = eol === "\n" ? w : w.split("\n").join(eol);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, outText);
-  return { out, stage: STAGE, bytes: Buffer.byteLength(outText), sha256: crypto.createHash("sha256").update(outText).digest("hex") };
+  return { out, stage, bytes: Buffer.byteLength(outText), sha256: crypto.createHash("sha256").update(outText).digest("hex") };
 }
 
 module.exports = {
-  build, patchServer, patchServerT2, patchServerT3, patchServerT4, patchClientT3, patchClientT4, patchClientT5, patchClient, loadClientPatches, readBlob, writeBlob, replaceOnce, SRC, TMP_OUT, STAGE,
+  build, patchServer, patchServerT2, patchServerT3, patchServerT4, patchServerT2b, patchServerT2c, patchClientT3, patchClientT4, patchClientT5, patchClient, loadClientPatches, readBlob, writeBlob, replaceOnce, SRC, TMP_OUT, STAGE,
   STRICT_MSG, JOIN_WARN, PARTIAL_MSG, DELETE_PARTIAL_MSG, RESTORE_PARTIAL_MSG, RESTORE_WARN, ACCESS_PARTIAL_MSG,
-  UNKNOWN_MSG, SHARE_FAIL_MSG, PRESENCE_OFF_MSG,
+  UNKNOWN_MSG, SHARE_FAIL_MSG, PRESENCE_OFF_MSG, READ_FAIL_MSG, READ_BAD_MSG,
 };
 if (require.main === module) {
   // node alat-uji/mcfitur31/build.js [outFile] [--presence-on]

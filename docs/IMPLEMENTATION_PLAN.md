@@ -8,11 +8,17 @@
 | T1 | ✅ diimplementasikan & teruji lokal (6 Des 2026). Build T1 = **artefak antara, bukan kandidat rilis** |
 | T2 (+F15) | ✅ diimplementasikan & teruji lokal (6 Des 2026). Build kumulatif T1+T2 = **artefak antara, bukan kandidat rilis** |
 | T3 | ✅ diimplementasikan & teruji lokal (6 Des 2026). Build kumulatif T1+T2+T3 = **artefak antara, bukan kandidat rilis** |
-| F19 | 🔍 investigasi read-only diterima; **T2b ditunda sampai setelah T4 dan T5** (belum diimplementasikan) |
+| F19 / T2b | ⚠️ **T2b (C+R) diimplementasikan & teruji lokal (6 Des 2026), status PARTIAL**: F19 terbukti diperbaiki di mock, tetapi ditemukan risiko 8b (baca strict gagal → `M()` mengembalikan default → indeks bisa tertimpa dengan `ok:true`; T2b menambah paparannya). Perbaikan 8b butuh persetujuan terpisah. Build kumulatif T1–T5+T2b = **artefak antara, bukan kandidat rilis** |
+| T6 | 📝 **Runbook operasional onboarding** (`docs/ONBOARDING_RUNBOOK.md`, 6 Des 2026). Hanya dokumentasi, perilaku aplikasi tidak berubah. Mitigasi operasional F3; **F3 belum diperbaiki secara arsitektur**. Menunggu review |
+| 8b / T2c | ✅ **T2c diterima (PASS lokal) oleh reviewer**; T2b diterima **hanya bersama T2c**; build T2b-saja tetap diblokir. Build gabungan = artefak antara, belum disetujui untuk production. Riwayat: **T2c diimplementasikan & teruji lokal (6 Des 2026)**: baca strict eksplisit (`mc31MS`) di jalur tulis yang diaudit; baca indeks dipindah sebelum tulis pertama. Blocker 8b tertutup di mock untuk 9 situs indeks + daftar peserta acara (`pjreg:`) + catatan publik `/s/`. Build T2b-only (`{ noT2c: true }`) tetap **diblokir untuk rilis**. Build kumulatif T1–T5+T2b+T2c = **artefak antara, bukan kandidat rilis** |
 | T4 | ✅ diimplementasikan & teruji lokal (6 Des 2026): presence nonaktif lewat `MC31_PRESENCE = !1`. Build kumulatif T1+T2+T3+T4 = **artefak antara, bukan kandidat rilis** |
 | T5 | ✅ diimplementasikan & teruji lokal (6 Des 2026): siklus sesi & polling (frontend saja, 9 patch `app.js`). Build kumulatif T1+T2+T3+T4+T5 = **artefak antara, bukan kandidat rilis** |
-| T6 | disetujui; menunggu persetujuan eksplisit untuk mulai |
-| T7 | hanya persiapan rilis lokal |
+| T6 | ✅ diterima reviewer (runbook `docs/ONBOARDING_RUNBOOK.md`). Riwayat: "disetujui; menunggu persetujuan eksplisit untuk mulai" |
+| T7A | ✅ **PASS (6 Des 2026)**: regresi final 645/0/23, review sumber dan keamanan tanpa blocker, RC `worker-v2-MCFITUR-31.js` (sha256 `e3ca1bba…`, 1.362.955 byte) = **Release Candidate / Ready for Manual Testing**, belum siap produksi. Dokumen: `docs/RELEASE_CHECKLIST.md`, `docs/RELEASE_NOTES_MCFITUR31.md` |
+| T7B.2 | ⏸️ **DEFERRED — ACCEPTED RISK** (6 Des 2026): lingkungan Wrangler lokal ditunda sampai setelah onboarding. Wrangler 4.171.0 sempat terpasang di `alat-uji/local-dev/` sebelum keputusan penundaan; lingkungan tidak dibuat, tidak di-stage |
+| T7B.3 | ⏸️ **DEFERRED — ACCEPTED RISK** (6 Des 2026): uji browser dan ponsel lokal penuh ditunda. **Belum ada uji manual yang selesai** |
+| T7B.4 | ✅ **Persiapan selesai (6 Des 2026)**: verifikasi produksi (instruksi + data pemilik), review Git dan rencana staging, gerbang otomatis final 666/0/23, rencana deploy, smoke test, rollback, dan pemantauan (`RELEASE_CHECKLIST.md` F). **Menunggu persetujuan** staging, commit, dan deploy |
+| T7B / T7B.1 | 🔄 **Sebagian selesai (6 Des 2026)**: header RC dikoreksi lewat `build.js` → RC `6ef747134808b376ea00829387d606205c06d9924267cd8748d8733ff5ac6ab0` (1.362.976 byte; beda dari `e3ca1bba…` hanya baris 1). Guard isolasi `rc-guard.mjs` dipasang di 8 suite. Regresi 666/0/23, draf 37/0 ×2. Usulan lingkungan lokal (Wrangler) **menunggu persetujuan**. Riwayat: "belum disetujui. Usulan: header RC dan guard tes, …" |
 
 | | |
 |---|---|
@@ -146,9 +152,54 @@ Keputusan teknis:
 - **Form `/s/<id>` (server-rendered):** kegagalan dibalas halaman HTML 503 "Catatan belum tersimpan" yang mengembalikan teks pengunjung (di-escape), tanpa redirect `?ok=1`. Tombol form dikunci saat mengirim dan dibuka lagi saat kembali (`pageshow`).
 - Tanpa polling, timer, retry otomatis, atau request baru (jumlah `setInterval`, `setTimeout`, `fetch(`, dan `T(` di `app.js` identik dengan v30, diukur).
 
-**T2b — Critical Write Cache Safety (F19) — USULAN, belum disetujui.** Rincian dan pengukuran di `docs/PROGRESS.md` (Fase 1 / T3 → F19) dan `docs/REFACTORING_AUDIT.md` (F19).
-- Lingkup yang direkomendasikan = **C+R**: di `Ui()`, kunci strict (regex T1) tidak memakai cache baca 30 dtk, tidak memakai skip-write, dan tidak memakai skip-delete. Kunci lain tetap.
-- Bukan perbaikan *last-write-wins*. Tidak menjamin data segar secara global (KV tetap *eventually consistent*, ±60 dtk). Tidak dikerjakan sebelum ada persetujuan eksplisit.
+**T2b — Critical KV Cache Safety (F19), pendekatan C+R — diimplementasikan lokal 6 Des 2026 (status PARTIAL).** Rincian, bukti, dan pengukuran di `docs/PROGRESS.md` (Fase 1 / T2b). (Usulan awal ada di PROGRESS Fase 1 / T3 → F19.)
+- `patchServerT2b` di `build.js`, dijalankan setelah `patchServerT4`. **Tepat 3 baris ditambahkan** di `Ui()`, tidak ada baris yang dihapus atau diubah:
+  - `get`: `if (mc31IsStrictKey(e)) return (Ht.miss++, a.get(e));` (setelah jalur `type` non-text, sebelum cache);
+  - `put`: `if (mc31IsStrictKey(e)) return void (await a.put(e, i, t), Ht.write++);` (setelah jalur non-string, sebelum skip-write);
+  - `delete`: `if (mc31IsStrictKey(e)) return void (await a.delete(e));` (sebelum skip-delete).
+- Pencocok = `mc31IsStrictKey` milik T1 (regex yang sama, tanpa salinan baru). Kunci strict tidak menyentuh `Ea` sama sekali: tidak dibaca, tidak diisi, tidak dihapus. Error KV diteruskan apa adanya, jadi kontrak T1 (503) dan T2 (`partial:true`) tetap.
+- Kunci non-strict: cache baca 30 dtk, skip-write (≤10 menit), dan skip-delete tidak berubah (diuji).
+- Kontrak delete: satu-satunya delete kunci strict adalah `projinv:<lama>` di `mc31InvDrop` (T2: gagal → dicatat, tidak membatalkan reset). Tidak perlu perubahan kontrak.
+- `Fn`/`Jn`/`zn`/`Hn` byte-identik dengan T5. `build(…, { noT2b: true })` = build T5 `52c357dc…` persis (rollback lokal).
+- Bukan perbaikan *last-write-wins*, tidak ada lock, delay, retry, atau verifikasi baca-setelah-tulis. KV tetap *eventually consistent*.
+- **Risiko 8b (belum diperbaiki, perlu persetujuan):** `M()` (`W:6270`) menelan error baca dan mengembalikan default (`[]`/`null`). Pada operasi baca-ubah-tulis indeks strict, baca yang gagal bisa membuat indeks ditimpa, sementara respons tetap `ok:true`. Ini sudah ada di T5 untuk isolate dingin; T2b menghapus cache 30 dtk yang sebelumnya menutupinya di isolate hangat. Usulan perbaikan minimal: `M()` melempar error 503 (`kvFail`) bila baca **kunci strict** gagal. → **Ditangani oleh T2c** (di bawah), dengan helper eksplisit, bukan dengan mengubah `M()`.
+
+**T2c — Critical KV Read Safety (blocker 8b) — diimplementasikan lokal 6 Des 2026.** Audit call-site, bukti, dan pengukuran ada di `docs/PROGRESS.md` (Fase 1 / T2c).
+- **Keputusan desain:** `M()` **tidak diubah**. Audit menemukan 56 ekspresi baca kunci strict berkunci literal lewat `M()` plus 2 helper dinamis (bukan 46; hitungan lama hanya `await M(x, "…")` per baris). 35 di antaranya baca-saja, halaman publik, atau cron. Di sana fallback lama tidak merusak data, sedangkan error 503 akan mengubah perilaku: daftar kosong menjadi error, halaman HTML publik menjadi teks error, dan satu rekaman rusak bisa memblokir seluruh daftar. Karena itu dipakai helper strict eksplisit hanya di jalur tulis.
+- `patchServerT2c` (setelah `patchServerT2b`, server saja) menambah `mc31MS(env, key, default)` tepat setelah `M()`:
+  - kunci hilang (KV mengembalikan `null`) → default pemanggil, sama seperti `M()` (inisialisasi sah / jawaban "tidak ditemukan" lama tetap);
+  - `get` KV gagal → 503 `kvFail`, pesan `READ_FAIL_MSG` ("Data belum bisa dibaca … Tidak ada perubahan yang disimpan …");
+  - JSON tidak valid (termasuk string kosong) atau struktur tak terduga → 503 `kvFail`, pesan `READ_BAD_MSG`. Aturan struktur: array bila default-nya array (indeks, `pjreg:`), string tak kosong untuk `projinv:`, objek biasa untuk rekaman lain;
+  - hanya kunci yang lolos `mc31IsStrictKey` (pencocok T1, tidak diperluas); kunci lain diteruskan ke `M()`;
+  - log hanya prefix kunci + `read:get|json|shape`; handler global tidak memanggil `Va()` untuk `kvFail` (tanpa tulis log KV tambahan).
+- **Urutan baca:** pada operasi rekaman → indeks (`accreq`, buat proyek, `vrep`, pendaftaran publik, `aksesreq`) dan hapus/pulihkan proyek, baca indeks strict dipindah **sebelum tulis pertama**. Urutan tulis T2 tidak berubah. Baca yang gagal hanya bisa terjadi saat belum ada yang ditulis, jadi tidak ada keadaan parsial baru. Kontrak `partial:true` T2 untuk kegagalan **tulis** indeks tetap.
+- Call-site yang diubah (22 jalur baca): 9 situs mutasi indeks; cek duplikat indeks pada pendaftaran publik; 10 baca rekaman yang ditulis kembali (keputusan `accreq`/`daftar`/`aksesreq`, gabung lewat undangan (`projinv:` + `proj:`), flag relawan proyek, tanggapan laporan relawan, rute web proyek, persetujuan pendaftaran → gabung proyek, catatan publik `/s/`); konfirmasi `mc19`; `mcXRegs` (`pjreg:`) di panel acara/peserta, presensi, dan API acara publik.
+- Tetap memakai `M()` (didokumentasikan sebagai keterbatasan, tidak merusak data): daftar baca-saja, pencarian, halaman publik HTML (`/gabung`, `/acara`, `/berkas`, `/status-daftar`), cron harian, `mcPjRapatSave` (fallback ke rekaman yang sudah dibaca di request yang sama), penanda `popupSeen` (T1 soft).
+- Tidak ada retry, delay, baca verifikasi, kunci KV baru, perubahan frontend, atau perubahan kontrak respons (503 `{error}` non-partial yang sudah ditangani T3).
+- **Varian build (deterministik):** `{ noT2b: true }` = T5 `52c357dc…`; `{ noT2c: true }` = T2b `b68a05af…` (diagnostik saja, diblokir untuk rilis); default = T2c `e3ca1bba…`.
+
+**T6 — Runbook operasional onboarding (6 Des 2026, dokumentasi saja).**
+- Berkas: `docs/ONBOARDING_RUNBOOK.md`. Tidak ada perubahan kode, `build.js`, patch, atau harness.
+- Alur keanggotaan yang diverifikasi di kode:
+  - akun login = baris aktif di Database Akses Website (Notion), lewat Struktur Komunitas → ＋ Tambah anggota;
+  - keanggotaan proyek = `proj:<pid>.members`, lewat tab Tim → ＋ Tambah anggota (satu request bisa memuat banyak orang), link undangan (satu tulis per relawan), atau persetujuan pendaftaran (`mc23JoinProj`);
+  - forum, tugas, link, dan hak akses proyek ada di catatan `proj:<pid>` yang sama, jadi semuanya saling menimpa bila ditulis bersamaan.
+- Fakta operasional yang ditemukan:
+  - persetujuan pendaftaran **tidak** membuat akun login;
+  - pendaftaran publik dibatasi 5 per IP per hari (F16 tidak diubah);
+  - daftar akses di-cache 120 dtk per isolate;
+  - `members` POST melewati email yang tidak ditemukan atau tidak aktif tanpa pesan;
+  - "Anggota manual" tidak punya cek duplikat.
+- Mitigasi F3 yang dipakai bersifat **operasional**: satu operator, satu sesi, tambah anggota sekaligus, proyek "dikunci" selama penambahan, lalu rekonsiliasi. **F3 tetap belum diperbaiki secara arsitektur.**
+
+**Usulan lingkup T7 (belum disetujui, menunggu persetujuan eksplisit):**
+1. Build final dari kode yang sama, dengan sha256 dicatat dan determinisme dicek.
+2. Seluruh suite dijalankan ulang (baseline, `test`, `test-t3`, `test-t4`, `test-t5`, `test-t2b`, `test-t2c`, `runall`, `f19-measure`) dan diff penuh v30 → final direview.
+3. Uji manual browser dan ponsel: checklist T3, T4, T5, T2c, termasuk QR scanner setelah sesi berakhir.
+4. Verifikasi ulang batas Free Plan dari dokumentasi resmi dan sisa kuota hari itu (oleh pemilik akun).
+5. Rollback `c70a08b2` diverifikasi tersedia.
+6. Paket serah-terima tempel manual, ditambah draf pembaruan Notion (Peta Fitur dan Permintaan Fitur, status *Siap Dites*), tanpa eksekusi.
+7. Deploy **hanya** dengan persetujuan eksplisit, terpisah dari T7.
 
 **T4 — F1 opsi A**
 - Lihat keputusan di atas.
@@ -195,6 +246,52 @@ Keputusan teknis:
 - Checklist manual dan instruksi tempel + rollback.
 - **Tanpa deploy.**
 
+**T7A — Selesai (6 Des 2026)**
+- Hasil lengkap ada di `docs/PROGRESS.md` (bagian T7A).
+- RC dibuat dari build deterministik yang sama dengan checksum T2c yang diterima, tanpa perubahan kode.
+- Perintah: `node alat-uji/mcfitur31/build.js` (keluaran ke folder temp OS), lalu file disalin ke `notion-setup/worker-v2-MCFITUR-31.js` setelah 3 build identik.
+
+**T7B — Usulan (belum disetujui)**
+1. Header: ganti label komentar baris 1 di `build.js` dari "T2c intermediate build — NOT a release candidate" menjadi label RC. Hanya komentar, tetapi checksum berubah, jadi semua suite harus dijalankan ulang dan checksum baru dicatat.
+2. Guard tes: ganti cek "tidak ada `worker-v2-MCFITUR-31.js` di repo" menjadi "RC tidak diubah oleh tes (sha sebelum = sesudah)". Cek ini sama ketat untuk isolasi, tetapi tidak gagal saat RC sudah ada. Berlaku di 8 file: baseline, test, t3, t4, t5, t2b, t2c, run-draft-isolated.
+3. Opsional: adapter browser lokal tanpa dependensi (±0,5–1 hari), lihat `RELEASE_CHECKLIST.md` bagian B.
+4. Uji manual tes WAJIB, keputusan Git (staging/commit), verifikasi kuota dan rollback oleh pemilik, lalu persetujuan deploy.
+
+**T7B — Disetujui dan dikerjakan (6 Des 2026)**
+- **Header (disetujui):** `build.js` memberi label *"MCFITUR-31 — Release Candidate / Ready for Manual Testing (not production-ready)"* hanya untuk build default (stage T2c).
+  - Varian `{ noT2b }` / `{ noT2c }` memakai label lama byte per byte (checksum T5 `52c357dc…` dan T2b `b68a05af…` tetap).
+  - `--presence-on` memakai header yang sama dengan default, jadi tetap berbeda tepat 1 baris (flag).
+  - RC baru `6ef74713…`; RC lama `e3ca1bba…` disimpan di scratchpad sesi (bukan repo).
+- **Guard tes (disetujui):** modul baru `alat-uji/mcfitur31/rc-guard.mjs` (khusus tes). Snapshot diambil di awal suite dan dicek di akhir:
+  - RC yang sudah ada tidak berubah (sha256, ukuran, mtime);
+  - RC yang belum ada tidak dibuat;
+  - daftar file root repo dan `alat-uji/mcfitur31` (di luar `work/`) tidak berubah;
+  - v30 tidak berubah.
+
+  Guard lama dihapus di `baseline`, `test`, `t3`, `t4`, `t5`, `t2b`, `t2c`, dan `run-draft-isolated`. Tidak ada assertion lain yang diubah.
+- **Lingkungan lokal:** usulan Wrangler + pembungkus uji di `alat-uji/local-dev/` (lihat `RELEASE_CHECKLIST.md` B2). **Belum dibuat.** Instalasi dependensi menunggu persetujuan.
+- **Gerbang tersisa:** lingkungan lokal → uji manual WAJIB dan injeksi gagal → uji ponsel → verifikasi pemilik (D1–D12) → keputusan Git → persetujuan deploy → smoke produksi → pemantauan 24 jam.
+
+**Rilis dipercepat (keputusan developer, 6 Des 2026)**
+- T7B.1 (header + guard) diterima.
+- T7B.2 (Wrangler lokal) dan T7B.3 (uji browser dan ponsel lokal penuh): **DEFERRED — ACCEPTED RISK** sampai setelah onboarding.
+- Hasil regresi otomatis tetap diterima, tetapi tidak menggantikan uji browser, ponsel, OAuth, atau integrasi asli. **Belum ada uji manual yang selesai.**
+- **T7B.4** (selesai, menunggu persetujuan): verifikasi produksi, review Git, gerbang otomatis final, rencana deploy, smoke test, rollback, dan pemantauan. Semuanya ada di `RELEASE_CHECKLIST.md` bagian F.
+- **Peta jalan:**
+  1. persetujuan staging dan commit (F3);
+  2. pemilik melengkapi verifikasi F2;
+  3. go/no-go (F4);
+  4. deploy manual oleh pemilik dengan persetujuan eksplisit;
+  5. smoke test produksi segera (F5; **bukan** regresi penuh);
+  6. pemantauan +15/+30/+60 menit (F7);
+  7. onboarding dengan mitigasi F3 dari runbook (wajib);
+  8. setelah onboarding: T7B.2/T7B.3, lalu status Notion **Siap Dites → Live** hanya setelah pemilik mengonfirmasi deploy.
+- **Risiko yang diterima:**
+  - F3 belum diperbaiki;
+  - perilaku browser, ponsel, dan OAuth hanya diverifikasi lewat smoke test produksi;
+  - skenario partial/unknown/kuota habis tidak diuji di browser;
+  - konsistensi KV antarlokasi tidak diuji.
+
 ### Rilis & go/no-go
 - F2 hanya ikut bila T1–T3 lulus semua.
 - Bila waktu tidak cukup, rilis minimal = **T4 + T5** (masing-masing teruji). Perubahan lingkup harus minta persetujuan.
@@ -206,7 +303,9 @@ Keputusan teknis:
 | File | Fungsi |
 |---|---|
 | `extract.js` | membongkar blob `Fn`/`Jn`/`zn`/`Hn` ke `work/` (git-ignored) |
-| `build.js` | **build aktif, kumulatif T1+T2+T3+T4+T5** (`patchServer` + `patchServerT2` + `patchServerT3` + `patchServerT4` di server; `patchClient` = `patchClientT3` → `patchClientT4` → `patchClientT5` di blob `Fn`/app.js; blob `Jn`/`zn`/`Hn` tidak disentuh). Keluaran default ke folder temp OS, bukan ke repo. Setiap patch harus cocok tepat 1×. Deterministik. Opsi `--presence-on` = build yang sama dengan `MC31_PRESENCE = !0`. |
+| `test-t2c.mjs` | **tes T2c** (111 cek): T5 vs T2b vs T2c lewat handler sungguhan dan `default.scheduled`, mock KV dengan injeksi gagal get/put/delete dan nilai rusak, 45 skenario wajib, 9 situs indeks + `pjreg:` + `/s/`, regresi QR scanner §10, pengukuran sumber daya 6 beban. Hasil di `work/t2c-results.json` |
+| `test-t2b.mjs` | **tes T2b** (76 cek, kini memakai build diagnostik `{ noT2c: true }`): T5 (`noT2b`) vs T2b, dua isolate per versi, handler sungguhan, mock KV dengan injeksi gagal get/put/delete, penghitung strict/non-strict, dan frekuensi tulis per kunci. Mencakup 31 skenario, pengukuran sumber daya, dan bukti review §8. Hasil di `work/t2b-results.json` |
+| `build.js` | **build aktif, kumulatif T1+T2+T3+T4+T5+T2b+T2c** (stage `T2c`; opsi `{ noT2b: true }` = build T5 persis; `{ noT2c: true }` = build T2b persis, diagnostik) (`patchServer` + `patchServerT2` + `patchServerT3` + `patchServerT4` + `patchServerT2b` + `patchServerT2c` di server; `patchClient` = `patchClientT3` → `patchClientT4` → `patchClientT5` di blob `Fn`/app.js; blob `Jn`/`zn`/`Hn` tidak disentuh). Keluaran default ke folder temp OS, bukan ke repo. Setiap patch harus cocok tepat 1×. Deterministik. Opsi `--presence-on` = build yang sama dengan `MC31_PRESENCE = !0`. |
 | `t3-client.patch.txt` | 29 patch teks frontend T3 (format `@@@ label / <<<<FROM / ====TO / >>>>END`), diterapkan oleh `build.js` |
 | `t4-client.patch.txt` | 1 patch frontend T4 (kartu presence nonaktif) |
 | `t5-client.patch.txt` | 9 patch frontend T5 (siklus sesi & polling) |
@@ -218,6 +317,7 @@ Keputusan teknis:
 | `f19-measure.mjs` | **pengukuran read-only F19**: dua isolate mock, satu KV, varian `Ui()` A/B/C/D/A+R/C+R (salinan sementara di folder temp). Hasil di `work/f19-results.json` |
 | `build.draft.js` / `test.draft.mjs` | draf lama (F1 Cache API, F4, F5, F6 60/90, F7, F8, F2 versi pertama), **disimpan sebagai referensi**, tidak dipakai build aktif |
 | `baseline.mjs` | karakterisasi MCFITUR-30 (T0): offline, mock, tanpa artefak di repo |
+| `rc-guard.mjs` | **guard isolasi T7B** dipakai bersama 8 suite: snapshot RC, v30, dan daftar file sebelum tes; cek sesudahnya (RC tidak berubah/tidak dibuat, tidak ada file liar, v30 tetap) |
 | `run-draft-isolated.mjs` | menjalankan pasangan draf pada salinan di folder temp OS, 2×, plus cek determinisme |
 
 Tes T0 offline sepenuhnya: tanpa `NOTION_TOKEN`, setiap `fetch` dilempar error.

@@ -106,7 +106,7 @@ const vis = (kv) => {
 const out = { variants: {}, scenarios: {}, workload: {}, notes: [] };
 try {
   const tmpBuild = path.join(TMP, "w.js");
-  B.build(B.SRC, tmpBuild);
+  B.build(B.SRC, tmpBuild, { noT2b: true }); // the investigation compares Ui() variants on the T5 baseline (before T2b)
   const base = fs.readFileSync(tmpBuild, "utf8");
   const iso = {};
   for (const [k, v] of Object.entries(VARIANTS)) {

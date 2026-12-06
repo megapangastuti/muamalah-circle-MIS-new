@@ -219,6 +219,18 @@ Aktivitas KV terutama terjadi 2–6 Des.
     - Penghematan skip-write di production tidak diketahui (penghitung tidak diekspos); di beban uji hanya 2 tulis/jam.
     - **LWW tetap ada** di semua varian pada KV asli.
     - Rencana T2b (usulan, belum disetujui) di `docs/PROGRESS.md` (Fase 1 / T3 → F19).
+  - **T2b diimplementasikan lokal (6 Des 2026, C+R, 3 baris di `Ui()`).** Detail di `docs/PROGRESS.md` (Fase 1 / T2b).
+    - F19 direproduksi di T5 (pulihkan/hapus basi → `ok:true` palsu) dan tidak terjadi lagi di T2b (mock, dua isolate).
+    - Biaya terukur (mock, beban sama): baca KV +4,4% pada pemakaian normal 28 orang, 0% pada beban ping 40 orang; tulis +0% pada onboarding, +2,0% pada operasi proyek. Angka investigasi lama (+2,8% baca / +0,7% tulis) memakai beban berbeda dan belum memasukkan bypass delete.
+    - **LWW dan lost update konkuren tetap ada** (terbukti di T5 dan T2b).
+  - **Temuan baru 8b (P1, terverifikasi di tes):** `M()` (`W:6270`) mengembalikan default saat baca KV gagal. Pada baca-ubah-tulis indeks strict (mis. `projidx` saat buat proyek), baca yang gagal → indeks ditimpa hanya berisi entri baru, respons `ok:true`. Sudah ada di v30/T5 untuk isolate dingin; T2b memperbesar paparan karena cache 30 dtk yang tadinya menutupi kegagalan dihapus. Data `proj:*` tidak hilang (bisa dipulihkan), tetapi proyek hilang dari daftar. Usulan: `M()` melempar 503 `kvFail` untuk kunci strict. **Perlu persetujuan.**
+    - **Pembaruan T2c (6 Des 2026, disetujui & diimplementasikan lokal):**
+      - Audit lengkap (56 ekspresi baca kunci strict lewat `M()` + 2 helper dinamis; tabel di `docs/PROGRESS.md` Fase 1 / T2c) menemukan kelas 8b yang **lebih luas** dari 9 situs indeks:
+        - daftar peserta acara `pjreg:<pid>`: baca gagal saat pendaftaran publik → seluruh daftar ditimpa 1 orang, `ok:true`;
+        - catatan publik `/s/`: baca proyek gagal → catatan hilang, tetapi tetap redirect `?ok=1` dan pemilik tugas dinotifikasi;
+        - persetujuan pendaftaran: baca proyek gagal → relawan diam-diam tidak ditambahkan, tanpa peringatan.
+      - Semua tereproduksi di T5 dan T2b, dan diperbaiki di T2c dengan helper baca strict eksplisit `mc31MS` di jalur tulis saja. `M()` sendiri tidak diubah.
+      - Sisa (tidak merusak data, didokumentasikan): daftar baca-saja, halaman publik HTML, dan cron masih menampilkan kosong / "tidak ditemukan" saat baca KV gagal.
 - **Pembaruan T3 (6 Des 2026):** frontend kini menampilkan `partial`, `warnings`, `joinFailed`, dan hasil tidak pasti, serta mencegah kirim ganda di 14 situs mutasi. Matriks audit ada di `docs/PROGRESS.md` (Fase 1 / T3).
   - **F18 tetap ditunda** dan masuk checklist regresi manual.
   - F16: 500 setelah tersimpan kini tampil sebagai "tidak pasti" di pendaftaran publik; akar masalahnya tidak diubah.

@@ -11,11 +11,13 @@ import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { pathToFileURL, fileURLToPath } from "node:url";
+import { rcSnapshot, rcChecks } from "./rc-guard.mjs";
 import * as S from "./fnsandbox.mjs";
 
 const require = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");
+const RC0 = rcSnapshot(ROOT); // T7B: repository / RC isolation snapshot taken before any work (rc-guard.mjs)
 const B = require("./build.js");
 
 let pass = 0, fail = 0;
@@ -59,7 +61,6 @@ try {
   const o1 = path.join(TMP, "b1", "w.js"), o2 = path.join(TMP, "b2", "w.js");
   const b1 = B.build(B.SRC, o1), b2 = B.build(B.SRC, o2);
   ok(b1.sha256 === b2.sha256, "build is deterministic (2 builds, identical sha256)", b1.sha256.slice(0, 16));
-  ok(!fs.existsSync(path.join(ROOT, "worker-v2-MCFITUR-31.js")), "no build artifact written to the repository");
   report.metrics.build = { bytes: b1.bytes, sha256: b1.sha256, stage: b1.stage };
   built = fs.readFileSync(o1, "utf8");
   const v30Lines = fs.readFileSync(B.SRC, "utf8").split(/\r?\n/), tLines = built.split(/\r?\n/);
@@ -576,6 +577,7 @@ try {
 } finally {
   const v30Hash1 = sha(fs.readFileSync(B.SRC));
   ok(v30Hash0 === v30Hash1, "worker-v2-MCFITUR-30.js unchanged by the test run (sha256 before = after)", v30Hash1.slice(0, 16));
+  for (const c of rcChecks(RC0)) ok(c.pass, c.label, c.info); // T7B isolation guard (replaces the obsolete "no RC in repo" check)
   report.metrics.v30sha256 = v30Hash1;
   fs.rmSync(TMP, { recursive: true, force: true });
   fs.rmSync(path.join(os.tmpdir(), "mcfitur31-build"), { recursive: true, force: true });

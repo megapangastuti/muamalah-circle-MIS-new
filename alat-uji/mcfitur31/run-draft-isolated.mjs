@@ -8,9 +8,11 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { rcSnapshot, rcChecks } from "./rc-guard.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");
+const RC0 = rcSnapshot(ROOT); // T7B: repository / RC isolation snapshot taken before any work (rc-guard.mjs)
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "mcfitur31-draft-"));
 const sha = (f) => crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex");
 const out = { runs: [] };
@@ -35,8 +37,11 @@ try {
     if (i === 1) console.log(lines.filter((l) => /^(PASS|FAIL|build:|\s+v30:)/.test(l)).join("\n"));
   }
   out.deterministic = !!out.runs[0].builtSha256 && out.runs[0].builtSha256 === out.runs[1].builtSha256;
-  out.repoUntouched = !fs.existsSync(path.join(ROOT, "worker-v2-MCFITUR-31.js"));
-  console.log(`deterministic build: ${out.deterministic}  |  repo has no worker-v2-MCFITUR-31.js: ${out.repoUntouched}`);
+  // T7B: the obsolete "repo has no worker-v2-MCFITUR-31.js" check is replaced by the shared isolation guard
+  out.isolation = rcChecks(RC0);
+  out.repoUntouched = out.isolation.every((c) => c.pass);
+  for (const c of out.isolation) console.log(`${c.pass ? "PASS" : "FAIL"}  ${c.label}${c.info ? "  — " + c.info : ""}`);
+  console.log(`deterministic build: ${out.deterministic}  |  repository isolation (RC unchanged or not created, v30 unchanged): ${out.repoUntouched}`);
 } finally {
   fs.rmSync(TMP, { recursive: true, force: true });
   // the draft test leaves module copies of the worker here; remove them as well

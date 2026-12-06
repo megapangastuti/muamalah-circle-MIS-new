@@ -12,10 +12,12 @@ import vm from "node:vm";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
 import { pathToFileURL, fileURLToPath } from "node:url";
+import { rcSnapshot, rcChecks } from "./rc-guard.mjs";
 
 const require = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");
+const RC0 = rcSnapshot(ROOT); // T7B: repository / RC isolation snapshot taken before any work (rc-guard.mjs)
 const B = require("./build.js");
 const SRC = B.SRC;
 
@@ -159,7 +161,6 @@ try {
   section("Build & baseline integrity");
   const b1 = B.build(SRC, OUT1), b2 = B.build(SRC, OUT2);
   ok(b1.sha256 === b2.sha256, "T1 build is deterministic (2 builds, identical sha256)", b1.sha256.slice(0, 16));
-  ok(!fs.existsSync(path.join(ROOT, "worker-v2-MCFITUR-31.js")), "no build artifact written to the repository");
   report.metrics.build = { bytes: b1.bytes, sha256: b1.sha256 };
   const built = fs.readFileSync(OUT1, "utf8");
   const v30Lines = fs.readFileSync(SRC, "utf8").split(/\r?\n/), v31Lines = built.split(/\r?\n/);
@@ -183,7 +184,7 @@ try {
   fs.mkdirSync(path.dirname(OUT_T1), { recursive: true });
   fs.writeFileSync(OUT_T1, B.patchServer(fs.readFileSync(SRC, "utf8").split("\r\n").join("\n")));
   v31t1 = await load(OUT_T1, "", "v31t1");
-  ok(B.STAGE === "T5" && built.includes("mc31Partial") && built.includes("mc31SeenFail") && built.includes("mc31ShareFail") && built.includes("var MC31_PRESENCE") && B.readBlob(v31Lines, "Fn").includes("function mc31Out()"), "active build is cumulative T1+T2+T3+T4+T5 (stage T5)");
+  ok(B.STAGE === "T2c" && built.includes("mc31Partial") && built.includes("mc31SeenFail") && built.includes("mc31ShareFail") && built.includes("var MC31_PRESENCE") && B.readBlob(v31Lines, "Fn").includes("function mc31Out()") && built.includes("if (mc31IsStrictKey(e)) return void (await a.delete(e));") && built.includes("async function mc31MS(a, e, i) {"), "active build is cumulative T1+T2+T3+T4+T5+T2b+T2c (stage T2c)");
   ok(typeof v30.default.fetch === "function" && typeof v31.default.fetch === "function", "both workers import as ES modules (syntax OK)");
   ok(v31.__msg === B.STRICT_MSG, "strict error message constant wired into the worker");
 
@@ -806,6 +807,7 @@ try {
   Date.now = realNow;
   const v30Hash1 = sha(fs.readFileSync(SRC));
   ok(v30Hash0 === v30Hash1, "worker-v2-MCFITUR-30.js unchanged by the test run (sha256 before = after)", v30Hash1.slice(0, 16));
+  for (const c of rcChecks(RC0)) ok(c.pass, c.label, c.info); // T7B isolation guard (replaces the obsolete "no RC in repo" check)
   fs.rmSync(TMP, { recursive: true, force: true });
   fs.rmSync(path.join(os.tmpdir(), "mcfitur31-build"), { recursive: true, force: true });
 }
