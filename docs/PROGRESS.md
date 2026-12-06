@@ -1044,3 +1044,37 @@ Di T2c, setiap situs menunjukkan: 0 notifikasi, 0 delete kompensasi, 0 tulis `er
 - ~~Berikutnya: persetujuan untuk membuat lingkungan lokal, lalu uji manual~~ → lingkungan lokal ditunda (rilis dipercepat, 6 Des).
 - **Berikutnya: persetujuan staging/commit (F3) → verifikasi pemilik F2 → go/no-go F4 → deploy oleh pemilik → smoke F5 → pemantauan F7. Menunggu persetujuan eksplisit.**
 - Keputusan terpisah dibutuhkan untuk F16 (urutan penghitung `daftar_ip`) dan F18 (token acara).
+
+## MCFITUR-31 — status produksi (adendum 6 Des 2026)
+- **Ter-deploy menurut laporan pemilik**, dengan smoke test produksi 15 lulus / 0 gagal.
+- Tanggal deploy dan ID deployment/versi Cloudflare **tidak tercatat**.
+- Kesamaan artefak ter-deploy dengan artefak repo belum diverifikasi independen.
+- Notion belum diperbarui.
+- Bagian sebelumnya (termasuk "belum di-deploy") dipertahankan sebagai riwayat.
+
+## MCFITUR-32 / R0 — Sinkronisasi repositori (6 Des 2026) — status **diterima pemilik; checkpoint commit lokal** (belum di-push)
+
+Instruksi: `docs/prompts/MCFITUR-32-ENGINEERING-FOUNDATION.md`. Asesmen: `docs/POST_STABILIZATION_ASSESSMENT.md`.
+
+- **Workspace:** repo `notion-setup/`, branch `refactor/mcfitur-32-identity-build`, HEAD `3e86fa36e81b5a8989497fe70a67c33894088113` (= `main`) sebagai baseline. Disetujui pemilik: satu commit checkpoint lokal dengan path eksplisit; tanpa push atau merge.
+- **Konfigurasi line ending efektif:** `core.autocrlf=true` dari gitconfig sistem (`Program Files/Git/etc/gitconfig`); `core.eol` tidak diset. Ini penyebab salinan kerja CRLF.
+- **Konfigurasi repo-lokal (disetujui pemilik):** `git config --local core.autocrlf false` (sebelumnya efektif `true` dari gitconfig sistem; konfigurasi global/sistem tidak diubah). `.git/config` tidak ikut di-commit; kebijakan bersama tetap `.gitattributes`.
+- **Tiga dokumen baru dinormalisasi ke LF** (hanya pasangan CRLF; tanpa BOM; 0 CR tunggal): asesmen, prompt asesmen, dan instruksi MCFITUR-32. Isi setelah normalisasi identik dengan dokumen asli.
+- **`.gitattributes` (baru):** `* text=auto eol=lf`, plus `binary` untuk `*.png`, `*.jpg`, `*.mp4`. Atribut ini mengalahkan `autocrlf` untuk file teks. Index sudah LF semua, jadi **tidak ada renormalisasi index**.
+- **Normalisasi salinan kerja: 30 file tracked yang CRLF** (CLAUDE.md, README.md, `.gitignore`, 7 dokumen, 18 file `alat-uji/mcfitur31`, `worker-v2-MCFITUR-31.js`):
+  - Skrip Node sementara di luar repo memvalidasi **semua** file sebelum ada yang ditulis. Hanya pasangan CRLF yang diubah ke LF untuk perbandingan (CR tunggal tidak dibuang). Hasilnya dibandingkan dengan blob git kanonik; satu selisih saja membatalkan seluruh proses.
+  - Cadangan byte asli + manifest sha256 disimpan di luar repo. Validasi ulang terhadap cadangan dan blob dilakukan sebelum menulis.
+  - Yang ditulis adalah byte blob kanonik.
+  - Hasil: 30/30 cocok, 0 selisih; 28.752 byte CR dihapus; 0 file CRLF/mixed tersisa dari 44 file tracked.
+  - Isi tracked **tidak berubah** (`git diff` kosong untuk 30 file).
+- **Artefak RC:** salinan kerja = blob = sha256 `6ef747134808b376ea00829387d606205c06d9924267cd8748d8733ff5ac6ab0`, 1.362.976 byte.
+- **Dokumen dipindah (checksum tetap):**
+  - `docs/POST_STABILIZATION_ASSESSMENT.md` (instruksi MCFITUR-32, sha256 `9a04831a…`) → `docs/prompts/MCFITUR-32-ENGINEERING-FOUNDATION.md`;
+  - `docs/hasil_analisa.md` (asesmen, `79eb4944…`) → `docs/POST_STABILIZATION_ASSESSMENT.md`.
+  - `docs/POST_STABILIZATION_ASSESSMENT_PROMPT.md` tidak dipindah. Checksum di atas adalah nilai CRLF sebelum normalisasi LF; nilai LF dicatat di cadangan R0 (`docs-normalized.json`).
+- **Koreksi dokumen:**
+  - README: versi terbaru v31, status git, riwayat MCFITUR-31, alur build/tes MCFITUR-31, kunci strict, tabel isi folder.
+  - CLAUDE.md: catatan status terverifikasi di §17, §24, §26 (aturan tidak diubah).
+  - Adendum produksi di `RELEASE_NOTES_MCFITUR31.md` §9, `IMPLEMENTATION_PLAN.md`, dan `RELEASE_CHECKLIST.md` §G.
+- **Tidak dilakukan:** Stage B (F0), perubahan kode aplikasi atau tes, instalasi dependensi, akses Notion/KV/Cloudflare, deploy, push, merge.
+- **Berikutnya:** menunggu persetujuan eksplisit untuk Stage B (F0 identity build).

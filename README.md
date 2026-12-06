@@ -4,10 +4,12 @@ Dokumen ini untuk developer yang melanjutkan proyek: gambaran aplikasi, cara ker
 
 - **Live:** https://dashboard.muamalahcircle.my.id
 - **Halaman admin (ber-PIN):** `/admin`
-- **Versi kode terbaru:** `notion-setup/worker-v2-MCFITUR-30.js` (±16.600 baris, ±1,3 MB, per 5 Des 2026)
-- **Status:** semua fitur MCFITUR-15 s.d. 30 berstatus *Siap Dites* di Notion. Perubahan **[MC-K01] Keuangan** sengaja ditunda atas permintaan pemilik.
+- **Versi kode terbaru:** `notion-setup/worker-v2-MCFITUR-31.js` (16.790 baris, 1.362.976 byte, sha256 `6ef747134808b376ea00829387d606205c06d9924267cd8748d8733ff5ac6ab0`). Ter-deploy di production menurut laporan pemilik (lihat `docs/RELEASE_NOTES_MCFITUR31.md`, adendum produksi).
+- **Status:** semua fitur MCFITUR-15 s.d. 30 berstatus *Siap Dites* di Notion. MCFITUR-31 (stabilisasi KV & sesi) sudah ter-deploy menurut laporan pemilik; status Notion-nya belum diperbarui. Perubahan **[MC-K01] Keuangan** sengaja ditunda atas permintaan pemilik.
 
-> Sampai sekarang pemilik bukan programmer dan hanya memakai **Notion, dashboard Cloudflare, dan Google Workspace**. Kode dibuat dengan bantuan Claude lalu ditempel manual ke editor Cloudflare. Tidak ada repo git, tidak ada `wrangler.toml`, tidak ada CI. Baca bagian [Jebakan](#8-jebakan-yang-sudah-diketahui) sebelum mengubah apa pun.
+> Pemilik bukan programmer dan hanya memakai **Notion, dashboard Cloudflare, dan Google Workspace**. Kode dibuat dengan bantuan Claude lalu ditempel manual ke editor Cloudflare.
+>
+> **Pembaruan 6 Des 2026 (MCFITUR-32 R0):** folder `notion-setup/` sekarang adalah repo git (remote GitHub, branch utama `main`). Belum ada `wrangler.toml`, `package.json`, atau CI. Alur deploy tetap tempel manual. Baca bagian [Jebakan](#8-jebakan-yang-sudah-diketahui) sebelum mengubah apa pun.
 
 ---
 
@@ -52,7 +54,7 @@ Browser (SPA, hash router #/...)            Publik: landing, /daftar, /acara, /b
   - Fungsi `Na()` mendekompresi saat request `/`, `/app.css`, `/app.js`.
   - Untuk mengubah UI, string ini harus dibongkar (gunzip), diubah, lalu dikemas ulang. Helper `unz` / `rez` ada di `alat-uji/tools.py` dan `alat-uji/patch30.py`.
 - **Notion = sumber data utama.** Worker mengakses Notion REST API (`Notion-Version: 2025-09-03`, memakai *data source*). ID database tertulis sebagai konstanta di awal file dan bisa ditimpa lewat Pusat Kendali (KV `kendali_db`, dipasang oleh `mcKApply()` setiap ±30 detik).
-- **KV `MC_KV`** dipakai untuk sesi, cache, konfigurasi admin, dan **seluruh data "Proyek" dashboard** (proyek baru sejak MCFITUR-13 tersimpan di KV, bukan Notion). Binding KV dibungkus `Ui()` dengan cache memori 30 detik dan *skip-write* bila nilainya sama.
+- **KV `MC_KV`** dipakai untuk sesi, cache, konfigurasi admin, dan **seluruh data "Proyek" dashboard** (proyek baru sejak MCFITUR-13 tersimpan di KV, bukan Notion). Binding KV dibungkus `Ui()` dengan cache memori 30 detik dan *skip-write* bila nilainya sama. Sejak MCFITUR-31, kunci data KV-only kritis (`proj:`, `projidx`, `projinv:`, `projtrash`, `pjreg:`, `daftar:`/`daftaridx`, `accreq:`/`accreqidx`, `aksesreq:`/`aksesreqidx`, `vrep:`/`vrepidx`) dibaca/ditulis **strict**: tanpa cache isolate dan tanpa skip-write, dan kegagalan dibalas 503.
 - **Google:** login pengguna lewat OAuth Google. Satu akun Google organisasi dihubungkan lewat `/auth/google-connect`; refresh token-nya disimpan di KV (`google_refresh_token`, `google_account`) dan dipakai untuk Drive, Gmail (kirim email), Calendar, dan Forms.
 - **Zona waktu** dihitung manual sebagai WIB (UTC+7, `Date.now() + 7*36e5`) di banyak tempat.
 - Ada sisa kode **PostgreSQL** (`a.__pg`, `DATABASE_URL`) dan **Repliz** yang tidak aktif di production. Repliz sudah dihapus dari UI di MCFITUR-23. Jangan dihidupkan tanpa diskusi dengan pemilik.
@@ -208,10 +210,15 @@ Detail lengkap ada di Notion (Peta Fitur → 🆕 Riwayat Perubahan) dan di `CLA
 | 28 / 28b | Lampiran tugas otomatis ke Dokumen & link proyek, folder, bagikan `/berkas/<kode>`; perbaikan label agenda |
 | 29 | [MC-A02] Pengajuan: keputusan Pembina "Disetujui" final, anti klik ganda |
 | 30 | Saklar email notifikasi **Mati** menghentikan semua jalur email (gerbang di pengirim Gmail tunggal + Calendar `sendUpdates=none`) |
+| 31 | Stabilisasi onboarding: tulis/baca KV strict untuk data KV-only kritis, kegagalan sebagian dilaporkan jujur, presence dinonaktifkan sementara (`MC31_PRESENCE`), siklus sesi & polling. Ter-deploy menurut laporan pemilik (smoke test 15 lulus / 0 gagal). Detail: `docs/RELEASE_NOTES_MCFITUR31.md` |
 
 ## 7. Alur kerja: development → production
 
 ### Cara kerja saat ini (apa adanya)
+
+> **Pembaruan 6 Des 2026 (MCFITUR-32 R0):** langkah 3–4 di bawah menggambarkan alur MCFITUR ≤30. Skrip `alat-uji/patch<n>.py`, `k<n>_*.js`, `t<n>.mjs`, `ui2xsrv.mjs`, `alat-uji/README.md`, dan `alat-uji/tools.py` **tidak ada di repo ini**.
+> MCFITUR-31 dibangun dengan `node alat-uji/mcfitur31/build.js` (patch teks di atas `worker-v2-MCFITUR-30.js`, keluaran ke folder temp OS) dan diuji dengan 8 suite Node offline di `alat-uji/mcfitur31/` (daftar dan perintah di `docs/IMPLEMENTATION_PLAN.md`, bagian *Harness tes*). Line ending repo kini LF (`.gitattributes`).
+
 1. **Permintaan** datang dari pemilik dengan kode `[MC-xxx]` + screenshot. Satu permintaan = satu nomor MCFITUR.
 2. **Cadangan:** salin versi terbaru menjadi `notion-setup/worker-rapi-sebelum-MCFITUR-<n>.js`.
 3. **Patch:** skrip Python `alat-uji/patch<n>.py` membaca worker versi sebelumnya, lalu:
@@ -237,7 +244,7 @@ Detail lengkap ada di Notion (Peta Fitur → 🆕 Riwayat Perubahan) dan di `CLA
 - **File sangat besar** (±1,3 MB). Editor Cloudflare dan pratinjau chat bisa memotong isi. Selalu cek nomor baris terakhir setelah menempel. Error deploy `SyntaxError` biasanya berarti file terpotong.
 - **Kode klien terkompres** (`Fn`, `zn`, `Jn`): mengedit teks UI langsung di worker tidak mungkin tanpa membongkarnya. Mencari string UI dengan grep di worker tidak akan ketemu.
 - **Nama fungsi pendek bisa bentrok.** Contoh nyata MCFITUR-14d: fungsi baru menimpa fungsi tombol Bagikan tugas. Gunakan prefiks unik (`mc<n>…`) untuk kode baru.
-- **`alat-uji/` adalah snapshot yang dipulihkan** dan sedikit lebih tua. Jangan menjalankan ulang `patch30.py` (patch MCFITUR-19 lama) untuk menghasilkan file deploy. Selalu patch di atas `worker-v2-MCFITUR-<n>.js` terbaru. Mock UI lengkap lama hilang; harness baru adalah `ui2xsrv.mjs`. Path di beberapa skrip masih menunjuk ke folder sementara (`/root/w/`, `/home/claude/w/`), sesuaikan dulu. Catatan: `t30.mjs` di folder itu adalah tes MCFITUR-19 yang tertimpa; tes MCFITUR-30 adalah `mc30_t30.mjs`.
+- **(Historis, ≤MCFITUR-30; folder lama ini tidak ada di repo sekarang. Harness aktif: `alat-uji/mcfitur31/`.)** **`alat-uji/` adalah snapshot yang dipulihkan** dan sedikit lebih tua. Jangan menjalankan ulang `patch30.py` (patch MCFITUR-19 lama) untuk menghasilkan file deploy. Selalu patch di atas `worker-v2-MCFITUR-<n>.js` terbaru. Mock UI lengkap lama hilang; harness baru adalah `ui2xsrv.mjs`. Path di beberapa skrip masih menunjuk ke folder sementara (`/root/w/`, `/home/claude/w/`), sesuaikan dulu. Catatan: `t30.mjs` di folder itu adalah tes MCFITUR-19 yang tertimpa; tes MCFITUR-30 adalah `mc30_t30.mjs`.
 - **Nama kolom Notion dibaca persis.** Mengganti nama kolom/opsi di Notion langsung merusak menu.
 - **Notion rate limit** (429): wrapper sudah retry dan menampilkan "Notion sedang sibuk". Banyak endpoint memakai cache (`o.cached(key, detik, fn)`), jadi perubahan data bisa telat muncul 45–300 detik.
 - **Cache KV memori 30 detik** di dalam isolate (`Ui()`), plus cache landing di KV (`landing_cache_v3`). Kalau mengubah bentuk data landing, ganti versi kunci cache.
@@ -252,7 +259,7 @@ Detail lengkap ada di Notion (Peta Fitur → 🆕 Riwayat Perubahan) dan di `CLA
 
 Urutan yang disarankan agar perapian aman dan bisa dibalik:
 
-1. **Repo git (privat) + `wrangler`.**
+1. **Repo git (privat) + `wrangler`.** *(Status 6 Des 2026: repo git sudah ada dan memuat v28b–v31; `wrangler.toml` belum ada. Wrangler sempat dipasang lokal di `alat-uji/local-dev/` (git-ignored) tetapi belum dikonfigurasi; T7B.2 ditunda.)*
    - Commit `worker-v2-MCFITUR-30.js` apa adanya sebagai baseline (= yang ter-deploy).
    - Buat `wrangler.toml`: nama worker, `main`, binding KV `MC_KV` (ID namespace dari Cloudflare), `[triggers] crons = ["0 * * * *", "0 0 * * *"]` (sesuaikan dengan yang terpasang), `compatibility_date`.
    - Secrets lewat `wrangler secret put` (atau tetap dari dashboard). Simpan `.dev.vars` untuk lokal, jangan di-commit.
@@ -266,6 +273,24 @@ Urutan yang disarankan agar perapian aman dan bisa dibalik:
 7. **Pertahankan kontrak yang dilihat pemilik:** kode `[MC-xxx]`, URL publik (`/berkas`, `/acara`, `/gabung`, `/sertifikat`, `/status-daftar`), nama kolom Notion, dan alur dokumentasi di Notion (Peta Fitur + Permintaan Fitur).
 
 ## 10. Isi folder proyek
+
+> **Pembaruan 6 Des 2026 (MCFITUR-32 R0):** repo git berakar di `notion-setup/`; path di tabel pertama relatif terhadap folder itu. Tabel lama dipertahankan di bawahnya sebagai riwayat.
+
+| Path (dalam repo `notion-setup/`) | Isi |
+|---|---|
+| `CLAUDE.md`, `README.md` | Aturan pemilik + panduan Claude; dokumen ini |
+| `worker-v2-MCFITUR-28b.js`, `-29.js`, `-30.js`, `-31.js` | Versi worker yang dilacak git (terbaru: **31**, rollback: **30**) |
+| `worker-asli.js`, `worker.js` | Versi awal (referensi) |
+| `peta.md`, `id-map.tsv`, `ganti-id.py` | Peta ID Notion dan skrip migrasi ID |
+| `PANDUAN-PASANG-*.md`, `prototipe-*.html`, `simulasi-sertifikat-*.html` | Panduan pasang pemilik dan prototipe UI |
+| `alat-uji/mcfitur31/` | Build MCFITUR-31 (`build.js`), 8 suite tes offline, guard isolasi `rc-guard.mjs`; `work/` git-ignored |
+| `alat-uji/local-dev/` | Wrangler 4.171.0 terpasang lokal (T7B.2, ditunda), git-ignored, belum dikonfigurasi |
+| `docs/` | Audit, rencana, progres, runbook, checklist & catatan rilis, asesmen pasca-stabilisasi, `docs/prompts/` (instruksi tugas) |
+| `.gitattributes` | Line ending LF untuk semua file teks |
+
+Di luar repo (folder induk, tidak dilacak git): `arsip/` (versi worker lama dan cadangan `worker-rapi-sebelum-MCFITUR-<n>.js`) dan `Video-Launching-Muamalah-Circle.mp4`. Folder `pratinjau-*`, `video-launching/`, dan `alat-uji/README.md` tidak ditemukan.
+
+Tabel lama (5 Des 2026, riwayat):
 
 | Path | Isi |
 |---|---|
