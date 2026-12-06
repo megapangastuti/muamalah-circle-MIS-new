@@ -1,0 +1,43 @@
+# MCFITUR-34 — offline regression gate for the generated Worker artifact.
+# Runs scripts/verify-all.mjs (full mode). No secrets, no deployment, no network access by the tests (all integrations
+# are mocked; unexpected network access fails the run). Node built-ins only — no npm install.
+#
+# Action references are pinned to full commit SHAs (retrieved with `git ls-remote` on 2026-12-06; both are lightweight
+# release tags pointing directly at the commit):
+#   actions/checkout    v7.0.1  3d3c42e5aac5ba805825da76410c181273ba90b1
+#   actions/setup-node  v7.2.0  8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+# A hosted run has NOT been verified yet (see docs/MCFITUR-34-GENERATED-ARTIFACT-REGRESSION.md).
+name: regression
+
+on:
+  pull_request:
+    branches: [development, main]
+  push:
+    branches: [development]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: regression-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: verify-all (generated artifact)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Verify (build once, identity, legacy suites, regression, resources, known issues, negative paths)
+        run: node scripts/verify-all.mjs

@@ -1,0 +1,40 @@
+{
+ "about": "MCFITUR-34 registry for the unchanged MCFITUR-31 suites: expected per-suite results in each mode, expected build-provider calls in dist compatibility mode, and the assertions whose meaning is tied to the historical MCFITUR-30 -> MCFITUR-31 pipeline. All listed assertions stay ACTIVE and MANDATORY in MCFITUR-34 (none is skipped or converted). The classification only documents which ones need an explicit, reviewed migration once intentional source changes are approved (Engineering Gate).",
+ "classes": {
+  "pinned-historical-comparison": "Compares the default build (= generated artifact in dist mode) with MCFITUR-30 bytes, the historical patch chain, or the build.js stage header. Passes while the canonical identity holds; is EXPECTED to fail after an intentional source change and must then be migrated in a reviewed change (never auto-skipped).",
+  "historical-variant-pin": "Pins a historical diagnostic variant (T5 52c357dc..., T2b b68a05af...). Built by the historical build.js in both modes; stays valid after source changes.",
+  "trivial-in-dist-mode": "Build determinism (two builds, same hash). In dist mode both 'builds' are copies of the same generated file, so the check passes trivially and is NOT evidence of build determinism; determinism of the generated artifact is proven by scripts/verify-artifact.mjs (three builds in separate processes)."
+ },
+ "suites": {
+  "baseline": { "file": "baseline.mjs", "result": "baseline-results.json", "modes": ["historical"], "expected": { "historical": [20, 0, 0] }, "why": "characterises worker-v2-MCFITUR-30.js itself (category A); never uses the default build" },
+  "test": { "file": "test.mjs", "result": "t2-results.json", "modes": ["historical", "dist"], "expected": { "historical": [173, 0, 9], "dist": [173, 0, 9] }, "providerCalls": { "generated": 2, "historical": 0 } },
+  "test-t3": { "file": "test-t3.mjs", "result": "t3-results.json", "modes": ["historical", "dist"], "expected": { "historical": [114, 0, 3], "dist": [114, 0, 3] }, "providerCalls": { "generated": 2, "historical": 0 } },
+  "test-t4": { "file": "test-t4.mjs", "result": "t4-results.json", "modes": ["historical", "dist"], "expected": { "historical": [80, 0, 2], "dist": [80, 0, 2] }, "providerCalls": { "generated": 2, "historical": 1 } },
+  "test-t5": { "file": "test-t5.mjs", "result": "t5-results.json", "modes": ["historical", "dist"], "expected": { "historical": [86, 0, 3], "dist": [86, 0, 3] }, "providerCalls": { "generated": 2, "historical": 0 } },
+  "test-t2b": { "file": "test-t2b.mjs", "result": "t2b-results.json", "modes": ["historical"], "expected": { "historical": [79, 0, 3] }, "why": "historical variant suite (category B): only T2b/T5 diagnostic builds, never the default build" },
+  "test-t2c": { "file": "test-t2c.mjs", "result": "t2c-results.json", "modes": ["historical", "dist"], "expected": { "historical": [114, 0, 3], "dist": [114, 0, 3] }, "providerCalls": { "generated": 2, "historical": 2 } }
+ },
+ "totals": { "historical": [666, 0, 23], "dist": [567, 0, 20] },
+ "assertions": [
+  { "suite": "test", "class": "pinned-historical-comparison", "pattern": "^frontend blob (Jn|zn|Hn) byte-identical to MCFITUR-30$", "count": 3 },
+  { "suite": "test", "class": "pinned-historical-comparison", "pattern": "^frontend app\\.js \\(Fn\\) = MCFITUR-30 app\\.js \\+ only the T3, T4 and T5 client patches", "count": 1 },
+  { "suite": "test", "class": "pinned-historical-comparison", "pattern": "^active build is cumulative .*\\(stage T2c\\)$", "count": 1 },
+  { "suite": "test", "class": "pinned-historical-comparison", "pattern": "^T3: apart from the guard, the /s/ page HTML is byte-identical to MCFITUR-30$", "count": 1 },
+  { "suite": "test", "class": "trivial-in-dist-mode", "pattern": "^T1 build is deterministic", "count": 1 },
+  { "suite": "test-t3", "class": "pinned-historical-comparison", "pattern": "^frontend blob (Jn|zn|Hn) byte-identical to MCFITUR-30$", "count": 3 },
+  { "suite": "test-t3", "class": "pinned-historical-comparison", "pattern": "^app\\.js \\(Fn\\) = MCFITUR-30 app\\.js \\+ exactly the T3 patches", "count": 1 },
+  { "suite": "test-t3", "class": "trivial-in-dist-mode", "pattern": "^build is deterministic", "count": 1 },
+  { "suite": "test-t4", "class": "pinned-historical-comparison", "pattern": "^frontend blob (Jn|zn|Hn) byte-identical to MCFITUR-30$", "count": 3 },
+  { "suite": "test-t4", "class": "pinned-historical-comparison", "pattern": "^app\\.js \\(Fn\\) = MCFITUR-30 \\+ T3 patches", "count": 1 },
+  { "suite": "test-t4", "class": "pinned-historical-comparison", "pattern": "^active build stage is T2c", "count": 1 },
+  { "suite": "test-t4", "class": "trivial-in-dist-mode", "pattern": "^26\\. build is deterministic", "count": 1 },
+  { "suite": "test-t5", "class": "pinned-historical-comparison", "pattern": "^frontend blob (Jn|zn|Hn) byte-identical to MCFITUR-30$", "count": 3 },
+  { "suite": "test-t5", "class": "pinned-historical-comparison", "pattern": "^app\\.js = MCFITUR-30 \\+ T3 \\+ T4 \\+ exactly the T5 patches$", "count": 1 },
+  { "suite": "test-t5", "class": "pinned-historical-comparison", "pattern": "^active build stage is T2c", "count": 1 },
+  { "suite": "test-t5", "class": "trivial-in-dist-mode", "pattern": "^42\\. build is deterministic", "count": 1 },
+  { "suite": "test-t2c", "class": "pinned-historical-comparison", "pattern": "^frontend blob (Fn|Jn|zn|Hn) byte-identical to T5 and T2b", "count": 4 },
+  { "suite": "test-t2c", "class": "pinned-historical-comparison", "pattern": "^39\\. T5 session lifecycle: app\\.js byte-identical to T5", "count": 1 },
+  { "suite": "test-t2c", "class": "historical-variant-pin", "pattern": "^build variant \\{ no(T2b|T2c): true \\} = ", "count": 2 },
+  { "suite": "test-t2c", "class": "trivial-in-dist-mode", "pattern": "^44\\. T2c build is deterministic", "count": 1 }
+ ]
+}

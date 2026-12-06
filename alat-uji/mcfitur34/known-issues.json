@@ -1,0 +1,106 @@
+{
+ "about": "MCFITUR-34 known-issue registry. Each entry characterises a defect or inefficiency measured in MCFITUR-33 on the canonical artifact. A reproduced entry is reported as KNOWN ISSUE REPRODUCED — never as a correctness PASS. If the observation changes (including when the correct behaviour appears, i.e. a possible fix) the result is BEHAVIOR CHANGED — REVIEW REQUIRED (non-zero exit) until this registry is updated in a reviewed change. A scenario that cannot run or whose preconditions fail is FAIL. Remove an entry only when its removal criteria are met in a reviewed change.",
+ "entries": {
+  "KI-01": {
+   "title": "Notification history lost after a failed read",
+   "source": "MCFITUR-33 F7", "ticket": "MCFITUR-35A (notification reliability) — not started", "classification": "data integrity (high)",
+   "reproduction": "28-member project, every recipient has 30 notifications; KV get() of notif:* throws (read quota); one forum message.",
+   "correctBehavior": "A failed read must not overwrite the recipient's existing history (skip, retry or fail the write).",
+   "currentBehavior": "The failed read is treated as an empty list and the new single-item list overwrites the history of all 27 recipients; HTTP 200.",
+   "expected": { "httpStatus": 200, "recipientsWithHistoryLoss": 27, "historyLengthAfter": 1 },
+   "correctWhen": "recipientsWithHistoryLoss === 0",
+   "evidence": "docs/MCFITUR-33-QUOTA-MEASUREMENT.md §10 F7; alat-uji/mcfitur33/work/quota-results.json failures[F7]",
+   "removal": "All 27 histories preserved under the same fault, verified by this scenario and a correctness test that replaces it."
+  },
+  "KI-02": {
+   "title": "Partial notification delivery reported as HTTP 200",
+   "source": "MCFITUR-33 F2, F3, F4", "ticket": "MCFITUR-35A — not started", "classification": "reliability / silent partial failure",
+   "reproduction": "28-member project; KV put() starts failing after 1, 14 or 27 successful writes (quota exhausted mid fan-out).",
+   "correctBehavior": "Partial delivery is detected and either retried, queued or reported; no silent loss.",
+   "currentBehavior": "The message is saved and HTTP 200 is returned while 27, 14 or 1 recipients get no notification; nothing tells the user.",
+   "expected": { "F2": { "httpStatus": 200, "notifSucceeded": 0, "notifFailed": 27 }, "F3": { "httpStatus": 200, "notifSucceeded": 13, "notifFailed": 14 }, "F4": { "httpStatus": 200, "notifSucceeded": 26, "notifFailed": 1 } },
+   "correctWhen": "every case: notifFailed === 0 || httpStatus >= 400 (or a retry/queue record exists)",
+   "evidence": "MCFITUR-33 §10 F2–F4",
+   "removal": "Partial delivery made visible or recovered, verified for all three cut points."
+  },
+  "KI-03": {
+   "title": "Silent digest write failure",
+   "source": "MCFITUR-33 F5", "ticket": "MCFITUR-35A / MCFITUR-37 — not started", "classification": "reliability / silent data loss (email digest)",
+   "reproduction": "All 27 recipients on 'harian'; put() to digest:* and digestidx throws.",
+   "correctBehavior": "A failed digest write is retried, falls back to another delivery, or is reported.",
+   "currentBehavior": "HTTP 200, in-app notifications saved, but no digest entry exists and the daily email for this message will never be sent; nothing visible.",
+   "expected": { "httpStatus": 200, "notifSucceeded": 27, "digestEntries": 0, "failedDigestPuts": 54 },
+   "correctWhen": "digestEntries === 27 || httpStatus >= 400",
+   "evidence": "MCFITUR-33 §10 F5",
+   "removal": "Digest delivery guaranteed or failure surfaced, verified by this scenario."
+  },
+  "KI-04": {
+   "title": "Lost update: two concurrent forum messages",
+   "source": "MCFITUR-33 C1", "ticket": "MCFITUR-35A — not started", "classification": "concurrency / lost update",
+   "reproduction": "Two simulated isolates (two module instances, one shared mock KV); both requests read proj:* before either writes (barrier).",
+   "correctBehavior": "Both messages persist.",
+   "currentBehavior": "Read-modify-write of the whole project document: one message is lost, both requests return 200.",
+   "expected": { "statuses": [200, 200], "persisted": 1, "expectedPersisted": 2 },
+   "correctWhen": "persisted === 2",
+   "evidence": "MCFITUR-33 §11 C1. Controlled concurrency tests reproduce lost updates under deterministic mock conditions. Cloudflare KV's eventual consistency and distributed Worker execution may introduce additional consistency risks. The frequency, timing, and severity of production lost updates remain unverified.",
+   "removal": "Both updates persist under the barrier."
+  },
+  "KI-05": {
+   "title": "Lost update: two concurrent task status updates",
+   "source": "MCFITUR-33 C2", "ticket": "MCFITUR-35A — not started", "classification": "concurrency / lost update",
+   "reproduction": "Same barrier; PATCH t0001 and PATCH t0002 in parallel.",
+   "correctBehavior": "Both status updates persist.",
+   "currentBehavior": "One update is lost, both 200.",
+   "expected": { "statuses": [200, 200], "persisted": 1, "expectedPersisted": 2 },
+   "correctWhen": "persisted === 2", "evidence": "MCFITUR-33 §11 C2", "removal": "Both updates persist under the barrier."
+  },
+  "KI-06": {
+   "title": "Lost update: two concurrent notifications for one recipient",
+   "source": "MCFITUR-33 C3", "ticket": "MCFITUR-35A / MCFITUR-35B — not started / deferred", "classification": "concurrency / lost notification",
+   "reproduction": "Barrier on notif:<recipient>; two forum messages in two different projects at the same time.",
+   "correctBehavior": "The recipient receives both notifications.",
+   "currentBehavior": "One notification is lost, both 200.",
+   "expected": { "statuses": [200, 200], "persisted": 1, "expectedPersisted": 2 },
+   "correctWhen": "persisted === 2", "evidence": "MCFITUR-33 §11 C3", "removal": "Both notifications persist under the barrier."
+  },
+  "KI-07": {
+   "title": "Lost update: forum message + task update on one project",
+   "source": "MCFITUR-33 C4", "ticket": "MCFITUR-35A — not started", "classification": "concurrency / lost update",
+   "reproduction": "Barrier on proj:*; chat POST and task PATCH in parallel.",
+   "correctBehavior": "Both changes persist (different sub-collections).",
+   "currentBehavior": "One change is lost, both 200.",
+   "expected": { "statuses": [200, 200], "persisted": 1, "expectedPersisted": 2 },
+   "correctWhen": "persisted === 2", "evidence": "MCFITUR-33 §11 C4", "removal": "Both changes persist under the barrier."
+  },
+  "KI-08": {
+   "title": "Gmail batch failure fallback amplification",
+   "source": "MCFITUR-33 F9", "ticket": "MCFITUR-37 (technical part) — owner approval pending", "classification": "external API amplification",
+   "reproduction": "Google connected, 27 recipients on 'langsung'; every Gmail request fails.",
+   "correctBehavior": "Bounded attempts on a failing Gmail API (no one-request-per-recipient fallback storm).",
+   "currentBehavior": "1 failed batch + 27 individual sends = 28 Gmail requests and 54 message attempts; in-app notifications unaffected, HTTP 200.",
+   "expected": { "httpStatus": 200, "notifSucceeded": 27, "gmailRequests": 28, "gmailMessagesAttempted": 54 },
+   "correctWhen": "gmailRequests <= 2",
+   "evidence": "MCFITUR-33 §10 F9", "removal": "Bounded Gmail attempts verified by this scenario."
+  },
+  "KI-09": {
+   "title": "Repeated Notion requests without a negative cache",
+   "source": "MCFITUR-33 N2", "ticket": "MCFITUR-36 (Notion client) — not started", "classification": "external API amplification",
+   "reproduction": "Notion answers 429 (no Retry-After) to every query; one forum message (cold access-list cache), then a second one 10 s later.",
+   "correctBehavior": "After a failed lookup the next request within a short window does not repeat the full retry chain.",
+   "currentBehavior": "The first request makes 4 query attempts (1 + 3 bounded retries) and still succeeds via fallback; the second request repeats the full chain.",
+   "expected": { "httpStatus": 200, "notionFirst": 6, "retryDelaysFirst": 3, "notionSecondQueries": 4 },
+   "correctWhen": "notionSecondQueries <= 1",
+   "evidence": "MCFITUR-33 §10 N2", "removal": "Negative caching verified by this scenario."
+  },
+  "CH-01": {
+   "title": "Polling continues in a hidden tab (forum read markers, Hari H)",
+   "source": "MCFITUR-33 §12 frontend simulation", "ticket": "MCFITUR-38 (polling) — not started", "classification": "characterization / inefficiency (not a correctness defect)",
+   "reproduction": "Original app.js functions in the MCFITUR-31 sandbox, virtual timers, tab hidden for 60 minutes.",
+   "correctBehavior": "Polling pauses (or is strongly reduced) while the tab is hidden, as notifications and ping already do.",
+   "currentBehavior": "Forum read-marker polling: 81 requests/h hidden (same as visible); Hari H: 180 requests/h hidden.",
+   "expected": { "forumHidden": 81, "harihHidden": 180, "notifHidden": 1, "pingHidden": 1 },
+   "correctWhen": "forumHidden <= 2 && harihHidden <= 2",
+   "evidence": "MCFITUR-33 §12 (SIMULATED, not browser traffic)", "removal": "Hidden-tab pause verified by this simulation and a browser check."
+  }
+ }
+}
