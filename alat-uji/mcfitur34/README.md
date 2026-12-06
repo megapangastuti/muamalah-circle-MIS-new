@@ -1,0 +1,40 @@
+# alat-uji/mcfitur34 — regresi artefak hasil build (MCFITUR-34)
+
+Harness ini menguji **`dist/worker.js` yang dihasilkan `scripts/build.mjs`**. Semuanya offline: Notion, Google, Gmail, Zoom, Web Push, KV, dan Cache dimock. Hanya modul bawaan Node 24 yang dipakai, tanpa `npm install`.
+
+Penjelasan lengkap, matriks cakupan, dan batasan ada di `docs/MCFITUR-34-GENERATED-ARTIFACT-REGRESSION.md`.
+
+## Perintah
+
+| Tujuan | Perintah (dari `notion-setup/`) |
+|---|---|
+| Gerbang penuh (build sekali + semua langkah) | `node scripts/verify-all.mjs` |
+| Putaran cepat pengembang (bukan gerbang) | `node scripts/verify-all.mjs --quick` |
+| Suite lama, mode historis (7 suite, 666/0/23) | `node alat-uji/mcfitur34/run-legacy.mjs --mode historical` |
+| Suite lama, mode kompatibilitas dist (5 suite, 567/0/20) | `node alat-uji/mcfitur34/run-legacy.mjs --mode dist` |
+| Regresi fungsional | `node alat-uji/mcfitur34/test-regression.mjs` |
+| Regresi sumber daya | `node alat-uji/mcfitur34/test-resources.mjs` |
+| Karakterisasi known issue | `node alat-uji/mcfitur34/test-known-issues.mjs` |
+| Verifikasi jalur negatif | `node alat-uji/mcfitur34/test-negative.mjs` |
+
+Jalankan `node scripts/build.mjs` dulu jika menjalankan satu file secara langsung. Hasil ditulis ke `alat-uji/mcfitur34/work/` (di-ignore Git).
+
+## Berkas
+
+| Berkas | Isi |
+|---|---|
+| `lib.mjs` | Pemuat artefak eksak (salinan byte-identik di temp), instrumentasi berjangkar, runner skenario, dan metrik. Memakai `../mcfitur33/fixtures.mjs` tanpa mengubahnya. |
+| `frontend.mjs` | Dekode `app.js` (aset `Fn`) dari artefak dan simulasi polling dengan sandbox MCFITUR-31. Hasilnya **disimulasikan**, bukan trafik browser. |
+| `dist-provider.mjs` | Shim **transisional** (preload `--import`): `build()` default pada suite lama mengembalikan byte `dist/worker.js`. Varian historis tetap dibangun secara historis. Opsi lain ditolak. Setiap panggilan dicatat (provenance). |
+| `run-legacy.mjs` | Menjalankan suite MCFITUR-31 yang tidak diubah dalam dua mode, lalu memeriksa kode keluar, kesegaran hasil, jumlah, provenance, dan asersi khusus-historis. |
+| `historical-only.json` | Jumlah yang diharapkan per suite/mode, panggilan provider yang diharapkan, dan daftar asersi yang terikat pada pipeline historis. Asersi ini tetap aktif dan **tidak** di-skip. |
+| `test-regression.mjs` | Otorisasi, forum, notifikasi, tugas, email/digest, push, cron, presence, kegagalan, cache isolate (terinstrumentasi), dan polling frontend (disimulasikan). |
+| `test-resources.mjs`, `resource-baseline.json` | Jumlah operasi dibandingkan dengan angka terukur MCFITUR-33. Ada tiga jenis asersi: exact, budget, dan characterized. |
+| `test-known-issues.mjs`, `known-issues.json` | KI-01…KI-09 dan CH-01. Jika masih terjadi, hasilnya `KNOWN ISSUE REPRODUCED`, bukan PASS. Perubahan perilaku menghasilkan `BEHAVIOR CHANGED — REVIEW REQUIRED`. |
+| `test-negative.mjs` | 30 input yang sengaja dirusak (artefak hilang, opsi tak dikenal, shim tidak efektif, jangkar rusak, kenaikan budget, fixture hilang, hasil basi, akses jaringan, dan lain-lain). Semuanya wajib ditolak. |
+
+## Aturan
+
+- Jangan memperbarui `resource-baseline.json`, `known-issues.json`, atau `historical-only.json` secara otomatis. Setiap perubahan harus di-review bersama perubahan kode penyebabnya.
+- Kegagalan hash/stage tidak boleh diubah menjadi skip.
+- Total suite campuran (567) **bukan** cakupan penuh artefak hasil build. Cakupan yang benar-benar khusus artefak dilaporkan terpisah.

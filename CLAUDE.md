@@ -1525,3 +1525,61 @@ The objective is to transform the existing application into a cleaner, more reli
 Never perform an unapproved production deployment.
 
 Never proceed to the next refactoring phase without approval.
+
+## Git Collaboration Rules
+
+This repository is maintained by multiple developers. Always follow these rules to prevent conflicts and outdated implementations.
+
+### Before Starting Any New Task
+
+1. Check the current branch and working tree status.
+2. If there are uncommitted changes, stop and ask for approval before proceeding.
+3. Fetch and pull the latest code from `development`:
+
+```bash
+git status
+git fetch origin --prune
+git switch development
+git pull --ff-only origin development
+```
+
+4. Verify that local `development` matches `origin/development`. Stop if synchronization fails or unexpected local commits exist.
+5. Review the latest codebase, recent commits, and project documentation before making changes.
+6. Create a new branch from the updated `development` branch.
+
+Use branch naming conventions:
+
+- `feature/<task-name>`
+- `fix/<task-name>`
+- `refactor/<task-name>`
+- `perf/<task-name>`
+- `chore/<task-name>`
+
+Never modify code directly on `development` or `main`. Continue using the same task branch for related changes.
+
+### During Development
+
+- Follow the latest architecture and coding conventions.
+- Preserve existing functionality and other developers' changes.
+- Keep modifications within the requested scope.
+- Do not rely on outdated code or previous session assumptions.
+
+### Before Finalizing
+
+- Review all changes using `git diff`.
+- Run relevant tests and build validation.
+- Fetch the latest `origin/development` again and check for potential conflicts.
+- Report implementation changes and testing results.
+
+### Git Restrictions
+
+- Never commit or push directly to `development` or `main`.
+- Always integrate changes through a Pull Request targeting `development`.
+- Never commit, push, merge, rebase, or deploy without explicit approval.
+- Never force push, discard changes, or automatically resolve merge conflicts.
+
+### Mandatory Workflow
+
+Check Status → Fetch → Pull Development → Review Latest Code → Create Branch → Implement → Test → Review → Commit → Push → Pull Request.
+
+Always follow this workflow for every new independent task, without exception.
