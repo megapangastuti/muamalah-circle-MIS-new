@@ -1,0 +1,47 @@
+# MIS Muamalah Circle — notion-setup
+# Deploy is a manual paste of worker-v2-MCFITUR-*.js; nothing here is built by a pipeline.
+# Folder-specific rules stay in their own .gitignore (e.g. alat-uji/mcfitur31/.gitignore → work/).
+
+# --- Secrets and credentials (never commit) ---
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+credentials*.json
+service-account*.json
+client_secret*.json
+
+# --- Dependencies and local tooling ---
+# Deferred T7B.2 local Wrangler test environment: local-only, never pushed.
+alat-uji/local-dev/
+node_modules/
+.wrangler/
+.build/
+.npm/
+.cache/
+
+# --- Logs, temporary and generated files ---
+*.log
+npm-debug.log*
+*.tmp
+*.bak
+*.swp
+tmp/
+temp/
+
+# --- Claude Code local settings (personal) ---
+.claude/settings.local.json
+
+# --- Editor and OS files ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

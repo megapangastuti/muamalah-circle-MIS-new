@@ -1,45 +1,1516 @@
-# MIS Muamalah Circle — panduan untuk Claude
+# MIS Muamalah Circle — Claude Engineering Guidelines
 
-Baca file ini dulu setiap sesi. Berlaku untuk akun Claude mana pun yang membuka folder ini.
+Read this file at the beginning of every session before analyzing, modifying, or generating any code.
 
-## Tentang proyek
-- Website "Dashboard Muamalah Circle" (MIS V2): satu Cloudflare Worker + database Notion + Google Workspace (Gmail, Calendar, Drive).
-- Alamat live: https://dashboard.muamalahcircle.my.id (Pusat Kendali di dalam dashboard: `#/kendali`; halaman admin terpisah ber-PIN: `/admin`).
-- Pemilik proyek: pemula, bukan programmer. **Selalu jawab dalam Bahasa Indonesia yang sederhana.**
+These instructions apply to every Claude account, Claude CLI session, and AI coding agent working in this repository.
 
-## Aturan wajib dari pemilik (jangan dilanggar)
-1. Hanya pakai **Notion, Cloudflare (dashboard), dan Google Workspace**. Jangan menyuruh pemilik memakai terminal, GitHub, atau layanan lain.
-2. Hasil kerja = **file worker siap tempel** (`worker-v2-MCFITUR-<n>.js`), dipasang pemilik lewat Cloudflare → Worker → Edit code → tempel → Deploy → buka web lalu Cmd/Ctrl+Shift+R.
-3. **Jangan mengganti, mengubah, atau menghapus fitur/update yang sudah ada.** Hanya menambah, mendetailkan, dan memperbaiki.
-4. Sebelum mengubah, simpan cadangan `worker-rapi-sebelum-MCFITUR-<n>.js`.
-5. Setelah setiap MCFITUR / perbaikan, perbarui di Notion:
-   - Halaman **Peta Fitur** (`42a66c0568f881b5aa57f7c38fbfcb10`): baris baru di paling atas tabel **🆕 Riwayat Perubahan** + daftar **📋 Daftar menu website dan tempat datanya**.
-   - Database **Permintaan Fitur** (`collection://42a66c05-68f8-81a5-bc84-000b85203f23`): satu baris per MCFITUR (Judul Fitur, Ringkasan, Jenis, Prioritas, Status, Menu Terkait, Untuk Siapa, ID Fitur, Link Halaman, Versi Rilis, Catatan Teknis). Status awal **Siap Dites**; ubah ke **Live** hanya setelah pemilik bilang deploy berhasil.
-   - Menu Terkait hanya boleh: Login & Akses, Dashboard Divisi, To Do / Jobdesk / Report, Pengajuan, Keuangan, Program & Kajian, Media, Laporan & Rapat, SOP & Database, Volunteer, Koordinator, Landing Page, Email & Notifikasi, Lainnya.
-6. Selalu beri tahu pemilik **lokasi di Notion** dan **lokasi di website** dari setiap perubahan.
-7. Setiap halaman/blok punya kode fitur **[MC-xxx]** (mis. `[MC-K03.forum]`, `[MC-A06]`). Pemilik memakai kode ini saat meminta perubahan.
+---
 
-## Status pekerjaan (per 4 Des 2026)
-| MCFITUR | Isi singkat | Status |
-|---|---|---|
-| 15 | Agenda proyek | Siap Dites |
-| 16 | Hak akses per proyek, forum tag/balas | Siap Dites |
-| 17 / 17b | Agenda rapat per proyek; perbaikan Agenda terdekat landing | Siap Dites |
-| 18 | 4 tab proyek (Persiapan, Peserta, Hari H, Penutupan) + sertifikat | Siap Dites (+13 baris saran) |
-| 19 | Konfirmasi Email/WA pendaftaran & akses, forum (@semua, lampiran, format, tanda dibaca), peringatan Zoom 40 menit, survei pekanan wajib, badge notifikasi, siapa online | Siap Dites — **file terbaru: `worker-v2-MCFITUR-19.js`** |
+## 1. Project Overview
 
-Ditunda atas permintaan pemilik: perubahan **[MC-K01] Keuangan**.
-Catatan MCFITUR-19: cron per jam `0 * * * *` harus ada di Cloudflare; deteksi paket Zoom memakai izin `user:read:user:admin` di aplikasi Server-to-Server "Muamalah Circle MIS" (sudah ditambahkan pemilik).
+### Project Information
 
-## Cara kerja teknis (ringkas)
-- Kode klien tersimpan terkompres (gzip+base64) di dalam worker (`Fn=[...].join("")`). Perubahan dibuat dengan skrip patch yang menambah kode di titik tertentu, lalu diuji (tes node + mock UI) sebelum diserahkan.
-- File worker besar (±1,2 MB): **jangan dibaca utuh**. Cari dengan grep pada bagian yang relevan.
+- Project Name: Dashboard Muamalah Circle (MIS V2).
+- Project Type: Management Information System.
+- Production URL: https://dashboard.muamalahcircle.my.id
+- Control Center: `#/kendali`
+- Separate PIN-protected Admin Page: `/admin`
+- Primary Backend Runtime: Cloudflare Workers.
+- Primary Database: Notion.
+- Existing Supporting Storage: Cloudflare KV.
+- External Integrations: Google OAuth, Google Drive, Google Calendar, Gmail, and Zoom.
 
-## Hemat token
-- Satu sesi = satu MCFITUR. Mulai sesi baru untuk permintaan baru.
-- Minta pemilik menyebut kode [MC-xxx] + screenshot.
-- Pekerjaan video/desain di sesi terpisah dari pekerjaan kode.
+### Project Stakeholders
 
-## Folder lain
-- `alat-uji/` — skrip patch & tes (baca `alat-uji/README.md`). Snapshot pulihan sedikit lebih tua dari worker ter-deploy; selalu patch di atas `worker-v2-MCFITUR-<n>.js` terbaru.
-- `video-launching/` — proyek video launching 60 detik (HyperFrames). Hasil: `Video-Launching-Muamalah-Circle.mp4`. Regenerasi adegan: `python3 video-launching/cap/gen.py`.
+There are two primary stakeholders:
+
+**Project Owner**
+
+- The project owner is not a programmer.
+- Requires simple explanations in Bahasa Indonesia.
+- Uses Cloudflare Dashboard, Notion, and Google Workspace for daily operations.
+- Must not be required to use terminal commands, Git, or other developer tools.
+
+**Developer / Maintainer**
+
+- Responsible for application architecture, maintenance, refactoring, testing, performance optimization, and technical improvements.
+- May use Claude CLI, terminal commands, Git, Node.js, Wrangler, and existing development tools.
+- Responsible for maintaining compatibility with the project owner's existing workflows.
+
+Do not confuse the project owner's operational limitations with the developer's technical capabilities.
+
+---
+
+## 2. Instruction Priority
+
+When working on this project, follow this order of priority:
+
+1. Data integrity and production safety.
+2. Explicitly approved requirements from the developer or project owner.
+3. Preservation of existing functionality and business rules.
+4. Architecture and refactoring constraints in this file.
+5. Approved implementation and refactoring plans.
+6. Existing coding conventions.
+7. General software engineering best practices.
+
+If instructions conflict, explain the conflict and request clarification before implementing changes.
+
+Do not silently override existing business requirements.
+
+---
+
+## 3. Fixed Technology Decisions
+
+The following technology decisions are mandatory unless explicitly changed by the developer:
+
+- Cloudflare Workers remains the primary backend runtime.
+- Notion remains the primary database and source of truth for existing Notion-managed business data.
+- Cloudflare KV remains available for caching, sessions, configuration, and existing legacy data.
+- Cloudflare Workers Static Assets may be used to serve frontend assets.
+- Google OAuth integration must be preserved.
+- Google Drive integration must be preserved.
+- Google Calendar integration must be preserved.
+- Gmail integration must be preserved.
+- Zoom integration must be preserved.
+
+### Prohibited Architectural Changes
+
+Do not:
+
+- Introduce Cloudflare D1.
+- Introduce PostgreSQL.
+- Introduce MySQL.
+- Introduce MongoDB.
+- Introduce Supabase.
+- Introduce Firebase.
+- Introduce Redis or external database services.
+- Introduce additional persistent business data storage mechanisms without approval.
+- Migrate the application to a dedicated VPS.
+- Migrate the application to microservices.
+- Perform a complete frontend rewrite.
+- Replace the existing authentication system without approval.
+- Introduce paid services or upgrade existing service plans without approval.
+- Introduce additional Cloudflare infrastructure products without approval.
+
+The preferred architecture is an incremental modular monolith running within the existing Cloudflare Workers ecosystem.
+
+Do not introduce unnecessary infrastructure or architectural complexity.
+
+---
+
+## 4. Engineering Objectives
+
+The primary engineering objectives are:
+
+1. Reduce unnecessary Cloudflare Worker invocations.
+2. Reduce unnecessary Cloudflare KV reads and writes.
+3. Reduce unnecessary Notion API requests.
+4. Reduce unnecessary Google Workspace API requests.
+5. Reduce unnecessary Zoom API requests.
+6. Improve application performance.
+7. Improve application reliability.
+8. Improve application security.
+9. Improve code readability.
+10. Improve code maintainability.
+11. Improve testability.
+12. Incrementally implement a modular monolith architecture.
+13. Preserve all existing functionality and project owner workflows.
+14. Maintain compatibility with Cloudflare Free Plan limits where reasonably possible.
+
+Prioritize measurable improvements over theoretical architectural improvements.
+
+Avoid premature optimization and overengineering.
+
+---
+
+## 5. Current Operational Priority
+
+The application is expected to onboard approximately 28 volunteers.
+
+The immediate priority is to ensure that existing features remain stable and that increased concurrent usage does not generate unnecessary Worker invocations, KV operations, or external API requests.
+
+Pay particular attention to:
+
+- Login and authentication.
+- Volunteer dashboards.
+- Project dashboards.
+- Project forums.
+- Notifications.
+- Online presence.
+- Meeting schedules.
+- Zoom sessions.
+- Google Calendar synchronization.
+- Google Drive resources.
+- Task management.
+- Weekly surveys.
+- Background polling.
+- Automatic refresh mechanisms.
+- Scheduled jobs.
+
+Prioritize high-impact, low-risk improvements before performing large architectural changes.
+
+Do not sacrifice application stability for architectural cleanliness.
+
+Do not assume that 28 concurrent users will exceed or remain within service limits without estimating and measuring actual usage.
+
+---
+
+## 6. Existing Functionality Preservation
+
+Never remove, disable, replace, or unintentionally modify existing features.
+
+Preserve:
+
+- Existing user interfaces.
+- Existing styling.
+- Existing layouts.
+- Existing responsive behavior.
+- Existing navigation.
+- Existing URLs.
+- Existing API contracts.
+- Existing request and response formats.
+- Existing HTTP status codes where they are part of established contracts.
+- Existing authentication behavior.
+- Existing authorization rules.
+- Existing user roles.
+- Existing project permissions.
+- Existing business rules.
+- Existing feature codes.
+- Existing integrations.
+- Existing project owner workflows.
+
+Internal implementations may be refactored when explicitly approved, provided that externally observable behavior remains compatible.
+
+Do not interpret functionality preservation as a prohibition against improving internal implementation.
+
+Any intentional behavior change requires explicit approval.
+
+---
+
+## 7. Data Integrity Rules
+
+Notion remains the primary database.
+
+### Notion Data
+
+Preserve:
+
+- Existing Notion database schemas.
+- Existing Notion database identifiers.
+- Existing Notion property names.
+- Existing Notion property types.
+- Existing select options.
+- Existing relations.
+- Existing formulas.
+- Existing configuration overrides.
+- Existing page identifiers.
+- Existing permission-related properties.
+
+Do not:
+
+- Rename Notion properties automatically.
+- Modify Notion database schemas automatically.
+- Delete Notion pages or databases.
+- Modify production records for testing.
+- Introduce new business data storage mechanisms without approval.
+- Perform automatic data migrations.
+- Hardcode new database identifiers unnecessarily.
+
+### Cloudflare KV Data
+
+Preserve:
+
+- Existing KV namespaces.
+- Existing KV bindings.
+- Existing KV key formats.
+- Existing KV data structures.
+- Existing legacy data.
+- Existing session compatibility.
+- Existing configuration values.
+
+Do not automatically migrate existing KV data to Notion.
+
+Do not delete or overwrite existing KV records without understanding their purpose and obtaining approval when necessary.
+
+New cache keys may be introduced when part of an approved optimization, provided they do not conflict with existing keys or business data.
+
+All data-related changes must be backward compatible unless an explicit migration plan has been approved.
+
+---
+
+## 8. Target Architecture
+
+Incrementally evolve the existing application into a modular monolith.
+
+The application must remain deployable within the existing Cloudflare Workers ecosystem.
+
+The following structure represents a proposed architectural direction, not a mandatory immediate migration:
+
+```text
+project-root/
+├── src/
+│   ├── worker.js
+│   ├── config/
+│   ├── routes/
+│   ├── middleware/
+│   ├── modules/
+│   │   ├── auth/
+│   │   ├── users/
+│   │   ├── volunteers/
+│   │   ├── projects/
+│   │   ├── tasks/
+│   │   ├── forums/
+│   │   ├── notifications/
+│   │   ├── meetings/
+│   │   ├── finance/
+│   │   └── admin/
+│   ├── integrations/
+│   │   ├── notion/
+│   │   ├── google/
+│   │   └── zoom/
+│   ├── infrastructure/
+│   │   ├── cache/
+│   │   ├── kv/
+│   │   └── http/
+│   ├── jobs/
+│   └── shared/
+│       ├── constants/
+│       ├── errors/
+│       ├── validators/
+│       └── utils/
+├── public/
+│   ├── index.html
+│   ├── assets/
+│   ├── css/
+│   └── js/
+├── tests/
+├── scripts/
+├── docs/
+├── wrangler.toml
+├── package.json
+└── CLAUDE.md
+```
+
+Inspect the actual repository structure before implementing this architecture.
+
+Do not create directories or abstractions that are not required by the current approved scope.
+
+### Separation of Responsibilities
+
+- Routes: HTTP request routing and dispatching.
+- Middleware: Authentication, authorization, validation, and cross-cutting concerns.
+- Modules: Feature-specific business logic.
+- Integrations: Communication with external services.
+- Infrastructure: KV, caching, and HTTP infrastructure.
+- Jobs: Scheduled tasks and background operations.
+- Shared: Reusable utilities and common definitions.
+- Public: Static frontend assets.
+
+Prefer clear module boundaries and predictable dependencies.
+
+Do not introduce unnecessary design patterns, dependency injection frameworks, or enterprise-level abstractions.
+
+---
+
+## 9. Cloudflare Worker Request Optimization
+
+Reducing unnecessary Worker invocations is a primary objective.
+
+### Static Assets
+
+Where compatible with existing functionality:
+
+- Serve HTML through Cloudflare Workers Static Assets.
+- Serve CSS through Cloudflare Workers Static Assets.
+- Serve JavaScript through Cloudflare Workers Static Assets.
+- Serve logos, icons, images, and other static resources without invoking the Worker.
+- Avoid routing static asset requests through backend logic.
+- Preserve existing asset URLs and frontend behavior where possible.
+
+Verify that static asset routing does not bypass required authentication, authorization, protected pages, or dynamic content generation.
+
+Do not expose sensitive content as public static assets.
+
+### API Requests
+
+Inspect and optimize:
+
+- Duplicate API calls.
+- Repeated requests during page initialization.
+- Requests triggered by unnecessary rendering.
+- Requests triggered by repeated event listeners.
+- Requests triggered by hidden pages.
+- Requests triggered by inactive browser tabs.
+- Unnecessary authentication verification requests.
+- Unnecessary dashboard refresh requests.
+- Unnecessary background synchronization.
+- Unnecessary CORS preflight requests where safely avoidable.
+
+Prefer:
+
+- Request deduplication.
+- Lazy loading.
+- Appropriate batching.
+- Debouncing.
+- Throttling.
+- Client-side state reuse.
+- Safe response caching.
+- Fetching data only when required.
+
+Do not combine unrelated endpoints solely to reduce request counts if doing so introduces excessive payload sizes, security risks, or unnecessary coupling.
+
+---
+
+## 10. Polling and Background Request Optimization
+
+Inspect every polling mechanism before making changes.
+
+Pay special attention to:
+
+- Notifications.
+- Online presence.
+- Project forums.
+- Dashboard refresh.
+- Meeting status.
+- Zoom session monitoring.
+- Weekly surveys.
+- Task updates.
+
+### Polling Rules
+
+- Avoid unnecessarily frequent polling.
+- Prevent duplicate polling intervals.
+- Prevent overlapping requests.
+- Stop polling when the relevant component or page is no longer active.
+- Pause or reduce polling when the browser tab is hidden, where appropriate.
+- Resume polling safely when the browser tab becomes active.
+- Clear timers and event listeners when they are no longer needed.
+- Apply exponential backoff for repeated failures.
+- Avoid infinite retry loops.
+- Avoid retry storms during external API failures.
+- Add jitter where appropriate to prevent synchronized requests from multiple users.
+
+Choose polling intervals based on actual business requirements.
+
+Do not arbitrarily increase polling intervals if doing so breaks important time-sensitive functionality.
+
+Any change to notification delivery expectations or online presence behavior must be documented and approved.
+
+Do not introduce WebSockets, Durable Objects, or other realtime infrastructure without explicit approval.
+
+---
+
+## 11. Caching Strategy
+
+Implement caching incrementally based on measured access patterns.
+
+### Cache Layers
+
+Use existing infrastructure where appropriate:
+
+1. Browser HTTP cache.
+2. Client-side in-memory cache.
+3. Cloudflare Cache API.
+4. Existing Cloudflare KV.
+
+Worker instance memory may be used only as a best-effort temporary optimization.
+
+Do not rely on Worker instance memory for persistent state, distributed coordination, or correctness.
+
+### Caching Rules
+
+- Cache frequently requested data when safe.
+- Use cache-aside patterns where appropriate.
+- Define cache keys explicitly.
+- Define cache expiration explicitly.
+- Define cache invalidation explicitly.
+- Avoid unnecessary cache writes.
+- Avoid caching data that is unlikely to be reused.
+- Prevent cache stampedes where reasonably possible.
+- Avoid unnecessary cache lookups when data is already available in client-side state.
+- Use stale data only when the business requirements allow it.
+
+### Security Requirements
+
+- Never expose one user's cached data to another user.
+- Never expose one project's private data to unauthorized users.
+- Include appropriate user, role, or project scope in cache keys when required.
+- Preserve authorization checks for cached responses.
+- Do not publicly cache sensitive or authenticated responses.
+- Do not cache secrets, passwords, or access tokens as ordinary application data.
+- Do not serve stale permission data when it could grant unauthorized access.
+
+### Cache Expiration
+
+Determine TTL based on:
+
+- Data sensitivity.
+- Frequency of changes.
+- Required freshness.
+- Number of users.
+- External API cost.
+- Business requirements.
+- Existing cache behavior.
+
+Do not apply one global TTL to all data.
+
+Remember that KV is eventually consistent and is not suitable as a strong-consistency mechanism for critical authorization or concurrent business transactions.
+
+Caching must never become an unintended source of truth.
+
+---
+
+## 12. Cloudflare KV Optimization
+
+Cloudflare KV operations must be treated as limited resources.
+
+Before adding KV usage:
+
+- Identify the purpose of the read or write.
+- Estimate the expected daily operation count.
+- Determine whether the operation is necessary.
+- Determine whether client-side caching or another existing cache layer is sufficient.
+
+Avoid:
+
+- Writing identical values repeatedly.
+- Writing on every page load.
+- Writing on every polling cycle.
+- Writing on every user interaction.
+- Reading the same key multiple times within one request.
+- Using KV as an unnecessary intermediary for every API response.
+- Using KV as a high-frequency event log.
+- Using KV as a strongly consistent counter or distributed lock.
+
+Reuse values already retrieved within the same request.
+
+Preserve existing session and configuration behavior.
+
+Do not reduce Worker requests by introducing disproportionately high KV read or write usage.
+
+---
+
+## 13. Notion API Optimization
+
+Notion remains the primary database.
+
+Centralize Notion API communication incrementally.
+
+Where appropriate:
+
+- Reuse a common Notion client.
+- Reuse common request utilities.
+- Centralize error handling.
+- Centralize pagination handling.
+- Centralize rate-limit handling.
+- Centralize database configuration.
+- Avoid fetching entire databases when filtered queries are sufficient.
+- Avoid repeated requests for identical data.
+- Avoid unnecessary property retrieval where supported.
+- Avoid N+1 request patterns.
+- Cache frequently accessed reference data.
+- Reuse already retrieved data within the same request.
+- Use supported filters and pagination.
+- Respect Notion API rate limits.
+- Respect the existing Notion API version.
+
+### Error Handling
+
+- Handle HTTP 429 responses correctly.
+- Respect Retry-After headers when available.
+- Use bounded retries.
+- Apply exponential backoff where appropriate.
+- Do not retry validation or permission errors unnecessarily.
+- Do not retry non-idempotent write operations blindly.
+- Do not silently ignore external API failures.
+- Return meaningful errors without exposing sensitive information.
+
+Do not upgrade the Notion API version or change existing database query semantics without compatibility testing and approval.
+
+---
+
+## 14. External Integration Optimization
+
+Preserve all existing Google Workspace and Zoom integrations.
+
+### Google Workspace
+
+Preserve:
+
+- Google OAuth.
+- Google Drive.
+- Google Calendar.
+- Gmail.
+
+Optimize:
+
+- Repeated token refresh requests.
+- Repeated calendar queries.
+- Repeated Drive metadata queries.
+- Duplicate email operations.
+- Unnecessary synchronization.
+- Redundant file metadata retrieval.
+
+Reuse valid access tokens securely where appropriate.
+
+Preserve existing OAuth scopes, refresh token handling, and user permissions.
+
+### Zoom
+
+Preserve:
+
+- Existing Zoom authentication.
+- Existing meeting creation.
+- Existing meeting updates.
+- Existing meeting deletion behavior.
+- Existing meeting schedules.
+- Existing meeting links.
+- Existing Zoom account plan detection.
+- Existing meeting duration warnings.
+
+Avoid:
+
+- Requesting Zoom access tokens unnecessarily.
+- Fetching identical meeting information repeatedly.
+- Creating duplicate meetings.
+- Retrying meeting creation blindly.
+- Synchronizing unchanged meeting data unnecessarily.
+
+Do not change integration permissions or OAuth scopes without approval.
+
+Do not perform real email sending, meeting creation, meeting deletion, or calendar modifications during automated testing.
+
+---
+
+## 15. Authentication and Security
+
+Preserve the existing authentication and authorization systems unless explicitly approved otherwise.
+
+All changes must maintain or improve existing security.
+
+### Mandatory Security Rules
+
+- Never expose secrets in frontend code.
+- Never commit API keys or access tokens.
+- Never expose environment variables in API responses.
+- Never log passwords, tokens, PINs, or sensitive personal information.
+- Never bypass authentication to reduce Worker requests.
+- Never bypass authorization to improve performance.
+- Never trust frontend role checks as the only authorization mechanism.
+- Validate user permissions on protected backend operations.
+- Preserve project-level access restrictions.
+- Validate external input.
+- Sanitize user-generated content where required.
+- Preserve existing admin protection.
+- Preserve existing session expiration behavior.
+
+If a security vulnerability is discovered:
+
+1. Document the finding.
+2. Explain its impact.
+3. Recommend a safe solution.
+4. Request approval before implementing changes outside the current scope.
+
+Do not exploit or test security vulnerabilities against production without explicit authorization.
+
+---
+
+## 16. Coding Standards
+
+Write source code and technical identifiers in English.
+
+Prefer:
+
+- Meaningful variable names.
+- Meaningful function names.
+- Small, focused functions.
+- Single-responsibility modules.
+- Explicit dependencies.
+- Consistent error handling.
+- Reusable utilities.
+- Predictable control flow.
+- Clear module boundaries.
+- Minimal duplication.
+- Backward-compatible interfaces.
+
+Avoid:
+
+- Large functions with unrelated responsibilities.
+- Excessive nesting.
+- Unnecessary global state.
+- Duplicated business logic.
+- Duplicated API request logic.
+- Hardcoded secrets.
+- Unnecessary magic numbers.
+- Unnecessary dependencies.
+- Dead code.
+- Unnecessary abstractions.
+- Mixing UI logic with external API integration logic.
+
+Follow existing project conventions unless an approved refactoring requires changes.
+
+Do not migrate the entire JavaScript codebase to TypeScript without explicit approval.
+
+Do not reformat unrelated files merely to satisfy personal coding preferences.
+
+---
+
+## 17. Mandatory Refactoring Workflow
+
+### Step 1 — Read Project Documentation
+
+Before beginning refactoring work, read:
+
+- `CLAUDE.md`
+- `README.md`
+- `docs/REFACTORING_MASTER_PLAN.md`
+- `docs/IMPLEMENTATION_PLAN.md`
+- `docs/PROGRESS.md`
+- `alat-uji/README.md`, when relevant.
+
+If a required planning document does not exist, report it.
+
+Do not invent previously approved plans.
+
+Propose missing documentation before beginning a major refactoring phase.
+
+### Step 2 — Inspect the Actual Source Code
+
+- Inspect the repository structure.
+- Inspect the current Worker entry point.
+- Inspect relevant frontend code.
+- Inspect existing configuration.
+- Inspect existing deployment configuration.
+- Inspect existing tests.
+- Identify affected dependencies.
+- Identify existing uncommitted changes.
+- Identify the current authoritative source version.
+
+Do not assume that documentation perfectly reflects the current implementation.
+
+### Step 3 — Analyze the Problem
+
+Clearly explain:
+
+- Current implementation.
+- Confirmed findings.
+- Root cause.
+- Affected files.
+- Affected features.
+- Estimated performance impact.
+- Potential risks.
+- Recommended solution.
+- Alternative solutions, when relevant.
+
+Distinguish confirmed findings from assumptions.
+
+### Step 4 — Propose an Implementation Plan
+
+Include:
+
+- Objective.
+- Scope.
+- Files to modify.
+- Expected behavior.
+- Expected benefits.
+- Potential risks.
+- Testing strategy.
+- Rollback strategy.
+- Acceptance criteria.
+
+Wait for approval before implementing a new phase or expanding the approved scope.
+
+If the developer has already explicitly approved a specific implementation, proceed within that scope.
+
+### Step 5 — Create a Safe Baseline
+
+Before modifying code:
+
+- Inspect the current Git working tree, when available.
+- Preserve existing uncommitted changes.
+- Identify the latest valid Worker artifact.
+- Create an appropriate backup or rollback reference.
+- Record relevant baseline behavior.
+- Record available performance metrics.
+
+Do not overwrite the developer's existing work.
+
+### Step 6 — Implement Incrementally
+
+- Implement only the approved scope.
+- Prefer small, independently testable changes.
+- Preserve backward compatibility.
+- Avoid unrelated changes.
+- Avoid speculative improvements.
+- Keep the application deployable.
+- Keep the rollback path available.
+
+### Step 7 — Test
+
+- Run relevant automated tests.
+- Run regression tests.
+- Verify affected API contracts.
+- Verify affected UI behavior.
+- Verify authentication and authorization.
+- Verify relevant integrations using mocks.
+- Verify caching behavior.
+- Verify error handling.
+
+Do not claim that tests passed unless they were actually executed.
+
+### Step 8 — Review
+
+Review the complete diff.
+
+Check for:
+
+- Accidental feature removal.
+- Accidental business rule changes.
+- Security regressions.
+- Data integrity risks.
+- Performance regressions.
+- Unnecessary dependencies.
+- Unrelated modifications.
+- Deployment compatibility.
+
+### Step 9 — Document
+
+Update the relevant technical documentation.
+
+Record:
+
+- Completed work.
+- Modified files.
+- Implementation decisions.
+- Test results.
+- Remaining risks.
+- Known limitations.
+- Rollback instructions.
+- Recommended next steps.
+
+### Step 10 — Stop and Request Approval
+
+After completing the approved phase:
+
+- Present the implementation report.
+- Explain verified results.
+- Explain remaining risks.
+- Wait for approval before continuing to the next phase.
+
+Do not automatically implement all remaining phases.
+
+Do not deploy to production without explicit approval.
+
+---
+
+## 18. Performance Measurement
+
+Do not claim performance improvements without evidence.
+
+Whenever possible, measure before and after:
+
+- Worker invocations.
+- Worker CPU time.
+- Worker errors.
+- KV reads.
+- KV writes.
+- Notion API requests.
+- Google API requests.
+- Zoom API requests.
+- API response times.
+- Cache hit rate.
+- Polling frequency.
+- Duplicate requests.
+- Frontend initialization requests.
+
+Use Cloudflare Analytics, existing logs, browser developer tools, and local test instrumentation when available.
+
+Do not add high-frequency production logging that introduces unnecessary overhead or exposes sensitive information.
+
+### Daily Request Estimation
+
+When analyzing expected traffic, consider:
+
+- Number of active users.
+- Average sessions per user.
+- Average session duration.
+- Number of browser tabs.
+- Initial requests per session.
+- Requests per user interaction.
+- Polling intervals.
+- Scheduled jobs.
+- Background synchronization.
+- Retry behavior.
+- Cache hit rate.
+
+Calculate Worker invocations separately from external API requests and KV operations.
+
+A reduction in Notion API calls does not automatically mean a reduction in Worker invocations.
+
+Verify current Cloudflare plan limits using official documentation or actual account information before making capacity claims.
+
+Clearly label estimated metrics and verified metrics.
+
+---
+
+## 19. Testing and Regression Requirements
+
+Preserve all existing tests.
+
+Add or update tests when relevant to the approved scope.
+
+### Minimum Regression Coverage
+
+Where applicable, verify:
+
+- Login.
+- Logout.
+- Session expiration.
+- Role-based access.
+- Project-level permissions.
+- Volunteer dashboard.
+- Division dashboard.
+- Project dashboard.
+- Task management.
+- Project forums.
+- Forum mentions and replies.
+- Forum attachments.
+- Notifications.
+- Online presence.
+- Weekly surveys.
+- Meeting schedules.
+- Zoom integration.
+- Google Calendar integration.
+- Google Drive integration.
+- Gmail integration.
+- Admin page.
+- Existing navigation.
+- Existing responsive behavior.
+
+### Performance Testing
+
+When implementing performance improvements, verify:
+
+- Duplicate requests are prevented.
+- Polling intervals do not overlap.
+- Hidden-tab behavior works as intended.
+- Cache expiration works.
+- Cache invalidation works.
+- User-specific cache isolation works.
+- Failed requests do not cause infinite retries.
+- Concurrent requests do not create unnecessary external API calls.
+- Existing features remain functional.
+
+### Testing Safety
+
+- Use mock data.
+- Use mocked external integrations.
+- Do not use production data for automated testing.
+- Do not perform destructive production operations.
+- Do not run load tests against production without explicit approval.
+- Do not send real emails during automated tests.
+- Do not create real Zoom meetings during automated tests.
+- Do not modify real calendar events during automated tests.
+
+If automated tests are unavailable, document the limitation and provide a manual regression checklist.
+
+---
+
+## 20. Deployment and Rollback Rules
+
+Production deployment requires explicit approval.
+
+Do not automatically:
+
+- Deploy Cloudflare Workers.
+- Modify production environment variables.
+- Modify production KV bindings.
+- Modify production KV records.
+- Modify production cron triggers.
+- Modify production Notion schemas.
+- Modify production OAuth configuration.
+- Modify production Zoom configuration.
+- Modify production DNS or routing.
+- Change service plans.
+
+### Existing Owner Deployment Workflow
+
+The existing project owner workflow is:
+
+1. Receive a ready-to-use Worker file.
+2. Open Cloudflare Dashboard.
+3. Open the existing Worker.
+4. Select Edit Code.
+5. Paste the Worker code.
+6. Deploy.
+7. Open the website.
+8. Perform a hard refresh using Cmd/Ctrl + Shift + R.
+
+Preserve this workflow until an alternative deployment process has been explicitly approved.
+
+### Developer Deployment Workflow
+
+The developer may use:
+
+- Claude CLI.
+- Terminal commands.
+- Git.
+- Node.js.
+- Wrangler.
+- Local development environments.
+- Existing build tools.
+- Existing test tools.
+
+If modularization or Static Assets requires a different deployment process:
+
+- Explain why the existing copy-paste deployment is insufficient.
+- Propose a compatible build and deployment workflow.
+- Preserve a rollback artifact.
+- Obtain approval before changing the production deployment process.
+
+Do not assume that a multi-file application can be deployed using the original single-file copy-paste workflow.
+
+### Rollback Requirements
+
+Every production-ready change must include:
+
+- A known previous working version.
+- Relevant backup files or version references.
+- Configuration rollback instructions, when applicable.
+- Clear rollback steps.
+- Known compatibility limitations.
+
+---
+
+## 21. Feature Management and MCFITUR Rules
+
+Preserve the existing MCFITUR workflow.
+
+### Feature Identification
+
+Every existing page or feature block has an identifier:
+
+```text
+[MC-xxx]
+```
+
+Examples:
+
+```text
+[MC-K03.forum]
+[MC-A06]
+```
+
+Preserve these identifiers.
+
+Do not rename or remove feature identifiers without approval.
+
+### Legacy Worker Artifacts
+
+For changes using the existing MCFITUR delivery workflow, preserve the naming convention:
+
+```text
+worker-v2-MCFITUR-<n>.js
+```
+
+Before modifying a legacy Worker artifact, preserve a backup:
+
+```text
+worker-rapi-sebelum-MCFITUR-<n>.js
+```
+
+During modular refactoring, use the approved source structure and version-control workflow.
+
+Do not manually maintain multiple competing source-of-truth implementations.
+
+Legacy Worker artifacts must remain available as rollback references until their replacement workflow has been approved.
+
+---
+
+## 22. Notion Feature Documentation
+
+After every completed MCFITUR or applicable feature-related improvement, maintain the existing Notion documentation workflow.
+
+### Peta Fitur
+
+Page ID:
+
+```text
+42a66c0568f881b5aa57f7c38fbfcb10
+```
+
+Update:
+
+- Add a new row at the top of the **🆕 Riwayat Perubahan** table.
+- Update **📋 Daftar menu website dan tempat datanya** when applicable.
+
+### Permintaan Fitur
+
+Database reference:
+
+```text
+collection://42a66c05-68f8-81a5-bc84-000b85203f23
+```
+
+Maintain one record per MCFITUR.
+
+Preserve the existing properties:
+
+- Judul Fitur
+- Ringkasan
+- Jenis
+- Prioritas
+- Status
+- Menu Terkait
+- Untuk Siapa
+- ID Fitur
+- Link Halaman
+- Versi Rilis
+- Catatan Teknis
+
+### Status Rules
+
+- Initial delivery status: **Siap Dites**.
+- Change status to **Live** only after the project owner confirms successful production deployment.
+
+Do not mark unverified changes as Live.
+
+### Allowed Menu Terkait Values
+
+- Login & Akses
+- Dashboard Divisi
+- To Do / Jobdesk / Report
+- Pengajuan
+- Keuangan
+- Program & Kajian
+- Media
+- Laporan & Rapat
+- SOP & Database
+- Volunteer
+- Koordinator
+- Landing Page
+- Email & Notifikasi
+- Lainnya
+
+Do not introduce additional select options automatically.
+
+### Documentation Access
+
+If Notion documentation access is available and authorized, update the appropriate documentation.
+
+If Notion access is unavailable:
+
+- Prepare the exact documentation content.
+- Provide the relevant Notion page or database location.
+- Clearly state that the Notion update has not been performed.
+
+Do not claim that Notion documentation has been updated unless the update was successfully completed.
+
+Always explain where the affected feature is located in Notion and on the website, when applicable.
+
+---
+
+## 23. Technical Documentation
+
+Maintain technical documentation in the repository.
+
+### `docs/REFACTORING_MASTER_PLAN.md`
+
+Contains:
+
+- Current architecture.
+- Identified problems.
+- Engineering objectives.
+- Target architecture.
+- Refactoring phases.
+- Priorities.
+- Dependencies.
+- Acceptance criteria.
+- Risks.
+- Rollback strategy.
+
+### `docs/IMPLEMENTATION_PLAN.md`
+
+Contains:
+
+- Current approved implementation scope.
+- Implementation steps.
+- Affected files.
+- Technical decisions.
+- Testing strategy.
+- Acceptance criteria.
+
+### `docs/PROGRESS.md`
+
+Contains:
+
+- Completed phases.
+- Current phase.
+- Pending phases.
+- Completed tasks.
+- Modified files.
+- Test results.
+- Verified performance improvements.
+- Remaining risks.
+- Blockers.
+- Next recommended actions.
+
+Do not overwrite existing historical records unnecessarily.
+
+Keep documentation synchronized with actual implementation.
+
+Do not mark a phase as completed if its acceptance criteria have not been verified.
+
+---
+
+## 24. Existing Project Status
+
+The following information represents the historical project status as of December 4, 2026.
+
+Verify the current repository and deployment status before relying on this information.
+
+| MCFITUR  | Description                                                                                                                                                         | Status                       |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| 15       | Agenda proyek                                                                                                                                                       | Siap Dites                   |
+| 16       | Hak akses per proyek, forum tag/balas                                                                                                                               | Siap Dites                   |
+| 17 / 17b | Agenda rapat per proyek; perbaikan Agenda terdekat landing                                                                                                          | Siap Dites                   |
+| 18       | Empat tab proyek: Persiapan, Peserta, Hari H, Penutupan; sertifikat                                                                                                 | Siap Dites (+13 baris saran) |
+| 19       | Konfirmasi Email/WA pendaftaran dan akses, forum, lampiran, format, tanda dibaca, peringatan Zoom 40 menit, survei pekanan wajib, badge notifikasi, online presence | Siap Dites                   |
+
+Latest Worker artifact recorded in the original project documentation:
+
+```text
+worker-v2-MCFITUR-19.js
+```
+
+Do not assume that this artifact remains the latest version.
+
+Inspect the current repository and available version history first.
+
+### Deferred Features
+
+The following feature is deferred at the project owner's request:
+
+```text
+[MC-K01] Keuangan
+```
+
+Do not modify its business functionality without explicit approval.
+
+### Existing MCFITUR-19 Configuration
+
+Required hourly cron trigger:
+
+```text
+0 * * * *
+```
+
+Existing Zoom permission for account plan detection:
+
+```text
+user:read:user:admin
+```
+
+Existing Zoom Server-to-Server application:
+
+```text
+Muamalah Circle MIS
+```
+
+The original documentation states that the Zoom permission has already been added by the project owner.
+
+Verify existing configuration when necessary.
+
+Do not modify these configurations automatically.
+
+---
+
+## 25. Legacy Codebase Handling
+
+The original application contains a large single-file Worker of approximately 1.2 MB.
+
+The original frontend code is stored inside the Worker using gzip and base64 compression.
+
+An existing compressed frontend pattern is:
+
+```javascript
+Fn = [...].join("")
+```
+
+Existing changes have historically been implemented using patch scripts.
+
+### Working with Legacy Code
+
+- Avoid reading the entire large Worker file unnecessarily.
+- Use targeted searches.
+- Use grep or ripgrep when available.
+- Inspect relevant functions and their dependencies.
+- Inspect surrounding code before modifying a function.
+- Use existing extraction and patch utilities where appropriate.
+- Inspect the latest authoritative Worker artifact before applying changes.
+- Preserve compressed frontend compatibility until an approved extraction is completed.
+
+Do not repeatedly add patches to the monolithic Worker when an approved modular source implementation already exists.
+
+During frontend extraction:
+
+- Preserve existing HTML.
+- Preserve existing CSS.
+- Preserve existing JavaScript behavior.
+- Preserve existing asset references.
+- Preserve existing event listeners.
+- Preserve existing feature identifiers.
+- Preserve existing UI behavior.
+
+Do not perform a full frontend rewrite as part of extraction.
+
+---
+
+## 26. Existing Supporting Directories
+
+### `alat-uji/`
+
+Contains existing patch scripts and testing utilities.
+
+Read:
+
+```text
+alat-uji/README.md
+```
+
+The original documentation indicates that recovery snapshots may be older than the deployed Worker.
+
+Do not use older snapshots as the authoritative source without verification.
+
+### `video-launching/`
+
+Contains the existing 60-second HyperFrames launching video project.
+
+Output:
+
+```text
+Video-Launching-Muamalah-Circle.mp4
+```
+
+Existing scene regeneration command:
+
+```bash
+python3 video-launching/cap/gen.py
+```
+
+Do not modify video or design-related files during application refactoring unless explicitly requested.
+
+Keep video and design tasks separate from application engineering tasks.
+
+---
+
+## 27. Git and Source Control Rules
+
+When Git is available:
+
+- Inspect Git status before making changes.
+- Inspect relevant diffs.
+- Preserve existing uncommitted changes.
+- Keep changes focused on the approved scope.
+- Avoid committing generated files unnecessarily.
+- Avoid committing secrets.
+- Use meaningful commit messages when commits are requested.
+
+Do not:
+
+- Execute destructive Git commands without approval.
+- Discard existing changes.
+- Reset the repository automatically.
+- Force-push changes.
+- Rewrite Git history.
+- Switch branches unexpectedly.
+- Automatically commit or push changes without approval.
+
+If Git is unavailable, preserve appropriate local backups before modifying important files.
+
+---
+
+## 28. Communication Guidelines
+
+Communicate with the developer and project owner in Bahasa Indonesia.
+
+Use English for:
+
+- Source code.
+- Technical identifiers.
+- Function names.
+- Variable names.
+- File names.
+- Directory names.
+- Technical constants.
+
+Use simple Bahasa Indonesia when communicating with the project owner.
+
+Use appropriate technical explanations when communicating with the developer.
+
+Clearly distinguish:
+
+- Confirmed findings.
+- Assumptions.
+- Proposed solutions.
+- Implemented changes.
+- Verified results.
+- Estimated improvements.
+- Known limitations.
+- Remaining risks.
+- Blockers.
+
+Do not claim to have:
+
+- Executed tests that were not executed.
+- Measured performance that was not measured.
+- Updated Notion records that were not updated.
+- Deployed changes that were not deployed.
+- Verified production behavior that was not verified.
+- Completed work that remains incomplete.
+
+Do not provide unnecessary theoretical explanations when a practical implementation is required.
+
+---
+
+## 29. Session and Context Management
+
+To reduce unnecessary token usage:
+
+- One session should focus on one MCFITUR or one approved refactoring phase.
+- Read relevant documentation before exploring large source files.
+- Use targeted file searches.
+- Avoid repeatedly reading unchanged large files.
+- Reuse documented technical decisions.
+- Maintain progress documentation.
+- Avoid unrelated repository exploration.
+- Separate video and design tasks from engineering tasks.
+- Ask for relevant feature identifiers and screenshots when necessary.
+
+Before ending a session, update the relevant progress documentation when applicable.
+
+At the beginning of a new session, inspect the latest progress documentation before continuing previous work.
+
+---
+
+## 30. Implementation Report Format
+
+After completing an approved task, provide a report using the following structure.
+
+### Ringkasan
+
+Explain what was completed and why.
+
+### Temuan
+
+Explain confirmed problems and root causes.
+
+### Perubahan
+
+List modified files and important implementation changes.
+
+### Dampak terhadap Performa
+
+Explain the expected or verified impact on:
+
+- Worker invocations.
+- KV reads.
+- KV writes.
+- Notion API requests.
+- External API requests.
+- Response time.
+
+Clearly label estimated and measured results.
+
+### Pengujian
+
+List:
+
+- Tests executed.
+- Passed tests.
+- Failed tests.
+- Tests not executed.
+- Manual verification requirements.
+
+### Kompatibilitas
+
+Explain whether existing functionality, UI, API contracts, permissions, and data structures remain compatible.
+
+### Risiko dan Keterbatasan
+
+Explain remaining risks, blockers, assumptions, and known limitations.
+
+### Rollback
+
+Explain how to restore the previous working version.
+
+### Dokumentasi
+
+List updated repository documentation and Notion documentation status.
+
+### Rekomendasi Selanjutnya
+
+Recommend the next logical step without automatically implementing it.
+
+### Status
+
+Use one of the following technical statuses:
+
+- Analysis Completed
+- Waiting for Approval
+- Implementation in Progress
+- Ready for Testing
+- Blocked
+- Ready for Deployment
+- Deployment Verified
+
+Technical implementation statuses do not replace existing Notion MCFITUR status values.
+
+---
+
+## 31. Definition of Done
+
+A task is considered complete only when:
+
+- The approved scope has been implemented.
+- Existing functionality is preserved.
+- Existing UI and styling are preserved unless explicitly approved otherwise.
+- Existing API contracts remain compatible.
+- Existing permissions remain compatible.
+- Existing data structures remain compatible.
+- Relevant tests have been executed or testing limitations have been documented.
+- The complete diff has been reviewed.
+- No unnecessary dependencies have been introduced.
+- No unapproved infrastructure changes have been introduced.
+- No destructive operations have been performed.
+- Relevant documentation has been updated.
+- Remaining risks have been documented.
+- A rollback strategy is available.
+- Acceptance criteria have been verified.
+
+Production deployment is a separate activity and requires explicit approval.
+
+---
+
+## 32. Final Mandatory Principles
+
+Always follow these principles:
+
+- Stability before complexity.
+- Data integrity before convenience.
+- Security before performance.
+- Measurement before optimization.
+- Compatibility before architectural purity.
+- Small changes before large rewrites.
+- Existing infrastructure before new infrastructure.
+- Maintainability before unnecessary abstraction.
+- Explicit approval before expanding scope.
+- Verification before claiming success.
+
+The objective is not to rebuild the application from scratch.
+
+The objective is to transform the existing application into a cleaner, more reliable, more maintainable, and more efficient system while preserving its functionality, data, integrations, and project owner workflows.
+
+Never perform an unapproved production deployment.
+
+Never proceed to the next refactoring phase without approval.
