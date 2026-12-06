@@ -1044,3 +1044,88 @@ Di T2c, setiap situs menunjukkan: 0 notifikasi, 0 delete kompensasi, 0 tulis `er
 - ~~Berikutnya: persetujuan untuk membuat lingkungan lokal, lalu uji manual~~ → lingkungan lokal ditunda (rilis dipercepat, 6 Des).
 - **Berikutnya: persetujuan staging/commit (F3) → verifikasi pemilik F2 → go/no-go F4 → deploy oleh pemilik → smoke F5 → pemantauan F7. Menunggu persetujuan eksplisit.**
 - Keputusan terpisah dibutuhkan untuk F16 (urutan penghitung `daftar_ip`) dan F18 (token acara).
+
+## MCFITUR-31 — status produksi (adendum 6 Des 2026)
+- **Ter-deploy menurut laporan pemilik**, dengan smoke test produksi 15 lulus / 0 gagal.
+- Tanggal deploy dan ID deployment/versi Cloudflare **tidak tercatat**.
+- Kesamaan artefak ter-deploy dengan artefak repo belum diverifikasi independen.
+- Notion belum diperbarui.
+- Bagian sebelumnya (termasuk "belum di-deploy") dipertahankan sebagai riwayat.
+
+## MCFITUR-32 / R0 — Sinkronisasi repositori (6 Des 2026) — status **diterima pemilik; checkpoint commit lokal** (belum di-push)
+
+Instruksi: `docs/prompts/MCFITUR-32-ENGINEERING-FOUNDATION.md`. Asesmen: `docs/POST_STABILIZATION_ASSESSMENT.md`.
+
+- **Workspace:** repo `notion-setup/`, branch `refactor/mcfitur-32-identity-build`, HEAD `3e86fa36e81b5a8989497fe70a67c33894088113` (= `main`) sebagai baseline. Disetujui pemilik: satu commit checkpoint lokal dengan path eksplisit; tanpa push atau merge.
+- **Konfigurasi line ending efektif:** `core.autocrlf=true` dari gitconfig sistem (`Program Files/Git/etc/gitconfig`); `core.eol` tidak diset. Ini penyebab salinan kerja CRLF.
+- **Konfigurasi repo-lokal (disetujui pemilik):** `git config --local core.autocrlf false` (sebelumnya efektif `true` dari gitconfig sistem; konfigurasi global/sistem tidak diubah). `.git/config` tidak ikut di-commit; kebijakan bersama tetap `.gitattributes`.
+- **Tiga dokumen baru dinormalisasi ke LF** (hanya pasangan CRLF; tanpa BOM; 0 CR tunggal): asesmen, prompt asesmen, dan instruksi MCFITUR-32. Isi setelah normalisasi identik dengan dokumen asli.
+- **`.gitattributes` (baru):** `* text=auto eol=lf`, plus `binary` untuk `*.png`, `*.jpg`, `*.mp4`. Atribut ini mengalahkan `autocrlf` untuk file teks. Index sudah LF semua, jadi **tidak ada renormalisasi index**.
+- **Normalisasi salinan kerja: 30 file tracked yang CRLF** (CLAUDE.md, README.md, `.gitignore`, 7 dokumen, 18 file `alat-uji/mcfitur31`, `worker-v2-MCFITUR-31.js`):
+  - Skrip Node sementara di luar repo memvalidasi **semua** file sebelum ada yang ditulis. Hanya pasangan CRLF yang diubah ke LF untuk perbandingan (CR tunggal tidak dibuang). Hasilnya dibandingkan dengan blob git kanonik; satu selisih saja membatalkan seluruh proses.
+  - Cadangan byte asli + manifest sha256 disimpan di luar repo. Validasi ulang terhadap cadangan dan blob dilakukan sebelum menulis.
+  - Yang ditulis adalah byte blob kanonik.
+  - Hasil: 30/30 cocok, 0 selisih; 28.752 byte CR dihapus; 0 file CRLF/mixed tersisa dari 44 file tracked.
+  - Isi tracked **tidak berubah** (`git diff` kosong untuk 30 file).
+- **Artefak RC:** salinan kerja = blob = sha256 `6ef747134808b376ea00829387d606205c06d9924267cd8748d8733ff5ac6ab0`, 1.362.976 byte.
+- **Dokumen dipindah (checksum tetap):**
+  - `docs/POST_STABILIZATION_ASSESSMENT.md` (instruksi MCFITUR-32, sha256 `9a04831a…`) → `docs/prompts/MCFITUR-32-ENGINEERING-FOUNDATION.md`;
+  - `docs/hasil_analisa.md` (asesmen, `79eb4944…`) → `docs/POST_STABILIZATION_ASSESSMENT.md`.
+  - `docs/POST_STABILIZATION_ASSESSMENT_PROMPT.md` tidak dipindah. Checksum di atas adalah nilai CRLF sebelum normalisasi LF; nilai LF dicatat di cadangan R0 (`docs-normalized.json`).
+- **Koreksi dokumen:**
+  - README: versi terbaru v31, status git, riwayat MCFITUR-31, alur build/tes MCFITUR-31, kunci strict, tabel isi folder.
+  - CLAUDE.md: catatan status terverifikasi di §17, §24, §26 (aturan tidak diubah).
+  - Adendum produksi di `RELEASE_NOTES_MCFITUR31.md` §9, `IMPLEMENTATION_PLAN.md`, dan `RELEASE_CHECKLIST.md` §G.
+- **Tidak dilakukan:** Stage B (F0), perubahan kode aplikasi atau tes, instalasi dependensi, akses Notion/KV/Cloudflare, deploy, push, merge.
+- **Berikutnya:** menunggu persetujuan eksplisit untuk Stage B (F0 identity build).
+
+## MCFITUR-32 / F0 — Identity build dari fragmen (6 Des 2026) — status **Ready for Review** (belum di-stage/commit)
+
+Disetujui pemilik setelah checkpoint R0 `4e6cf4044a9fdc9fe7c0caf21b17c11b2a714986`. Branch `refactor/mcfitur-32-identity-build`. Tidak ada perubahan logika aplikasi, tes lama, Notion, KV, Cloudflare, atau deploy.
+
+- **Baseline tetap:** commit `3e86fa36e81b5a8989497fe70a67c33894088113`, `worker-v2-MCFITUR-31.js`, blob `32db6869d5b5c465a03dc7da0f9a69a8922a6f64`, sha256 `6ef747134808b376ea00829387d606205c06d9924267cd8748d8733ff5ac6ab0`, 1.362.976 byte, 16.790 baris LF.
+- **File baru:**
+  - `src/legacy/` (36 fragmen + `manifest.json`);
+  - `scripts/extract-artifact.mjs`, `scripts/build.mjs`, `scripts/verify-artifact.mjs`;
+  - `alat-uji/mcfitur31/test-dist.mjs`.
+  - Diubah: `.gitignore` (`dist/`), `README.md` (§7 *Identity build*, §10), dokumen ini.
+- **Fragmen:**
+  - 36 fragmen, dipotong di awal baris top-level yang unik: deklarasi kolom 0 atau komentar bagian `MCFITUR-nn`.
+  - Lima aset (`Jn`, `zn`, `Fn`, `gi`, `Hn`) masing-masing satu fragmen, dipotong di baris pembuka elemennya.
+  - Setiap anchor harus cocok tepat satu baris utuh, urut, tanpa celah atau tumpang tindih. Ukuran total 1.362.976 byte.
+- **Hasil verifikasi** (`node scripts/verify-artifact.mjs --bridge`): **34 lulus / 0 gagal**.
+  - Identitas: `dist/worker.js` = blob baseline byte-per-byte; sha256 dan ukuran sama; LF, tanpa BOM, UTF-8 valid, newline akhir sama.
+  - Sintaks dan ekspor: `node --check` OK; ekspor tepat `default` + `runReminders`.
+  - Aset: `Jn`/`zn`/`Fn`/`Hn` gzip valid; `Fn` ter-compile; `gi` PNG 384×384 dengan CRC valid.
+  - Fragmen dan build: 36/36 fragmen = metadata baseline; 3 build di proses terpisah identik.
+  - Hash bridge: `build.js` lama di folder temp menghasilkan byte yang sama dengan `dist` dan baseline.
+- **Smoke test `test-dist.mjs`:** 31 lulus / 0 gagal / 0 dilewati, terhadap byte `dist/worker.js` langsung.
+  - Rute statis/publik, 401/400/403, `/api/me` ber-sesi (daftar akses dari Notion mock), `/admin`.
+  - `scheduled` jam dan harian; `runReminders` dry-run.
+  - 0 akses jaringan selain Notion mock; guard isolasi 4/4.
+  - Tidak diuji: alur Google/Zoom, penulisan Notion, rendering browser.
+- **8 suite lama** (dijalankan sesudah `dist/` dibuat, tanpa perubahan tes):
+
+  | Suite | Hasil |
+  |---|---|
+  | baseline | 20/20 |
+  | test | 173/0/9 |
+  | t3 | 114/0/3 |
+  | t4 | 80/0/2 |
+  | t5 | 86/0/3 |
+  | t2b | 79/0/3 |
+  | t2c | 114/0/3 |
+  | run-draft-isolated | 37/0 ×2, deterministik |
+
+  - **Total 666 lulus / 0 gagal / 23 dilewati**: jumlah 7 suite bernomor; draf dilaporkan terpisah. Sama dengan baseline historis.
+  - Isolasi 4/4 di 8 suite; `f19-measure` OK; 0 sisa folder temp.
+- **Batas harness lama:** suite membangun ulang dari MCFITUR-30 lewat `build.js`, bukan dari fragmen, dan menambah baris `export` khusus tes saat memuat.
+  - `test-t2b` (varian T2b/T5), `f19-measure` (T5), dan `run-draft-isolated` (draf) tidak memakai byte rilis.
+  - Kesetaraan dengan `dist` hanya terbukti lewat hash bridge selama identitas terjaga.
+  - Migrasi regresi ke artefak hasil build wajib dilakukan sebelum fragmen diubah, sebagai tugas terpisah.
+- **Uji jalur negatif** (fixture temp, skrip di luar repo): **27/27**.
+  - Ekstraksi: anchor hilang, ganda, atau tidak urut; nama fragmen tidak aman atau ganda; ekstraksi menolak menimpa.
+  - Build: fragmen hilang (tanpa artefak parsial); manifest dengan entri ganda atau path tidak valid; `--out` ke `src/` atau nama artefak rilis ditolak.
+  - Verifikasi: edit fragmen yang sah tetap bisa di-build, tetapi identitas gagal dan fragmennya disebut; artefak 1 bit berubah, +1 byte, CRLF, atau hilang semuanya terdeteksi.
+- **Artefak historis tidak berubah:** blob v31 `32db6869…` dan v30 `02b665f4…`.
+- **Berikutnya:** review F0 → (bila disetujui) commit checkpoint lokal. Peralihan sumber kebenaran ke fragmen dan migrasi harness tes adalah keputusan dan tugas terpisah.

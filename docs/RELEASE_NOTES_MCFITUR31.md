@@ -165,3 +165,21 @@ Bagian 📋 Daftar menu website: tidak ada menu baru atau tempat data baru, jadi
   - Tes otomatis 666/0 (T7B). Uji manual dan verifikasi kuota belum dilakukan.
 
 Status diubah menjadi **Live** hanya setelah pemilik mengonfirmasi deploy produksi berhasil.
+
+## 9. Adendum produksi (ditambahkan 6 Des 2026, MCFITUR-32 R0)
+
+Bagian di atas adalah catatan rilis historis dan **tidak diubah**. Adendum ini mencatat fakta sesudahnya.
+
+| | |
+|---|---|
+| Status | **Ter-deploy di production menurut laporan pemilik.** |
+| Smoke test produksi | 15 lulus / 0 gagal (dilaporkan pemilik; rinciannya tidak tersimpan di repo) |
+| Tanggal deploy | **tidak tercatat** |
+| ID deployment / versi Cloudflare | **tidak tercatat** |
+| Artefak di repo | `worker-v2-MCFITUR-31.js`, blob git = sha256 `6ef747134808b376ea00829387d606205c06d9924267cd8748d8733ff5ac6ab0`, 1.362.976 byte (diverifikasi ulang 6 Des 2026) |
+| Kesamaan artefak ter-deploy = artefak repo | **belum diverifikasi independen** (tidak ada akses ke Cloudflare) |
+| Rollback | tetap: `worker-v2-MCFITUR-30.js` (sha256 `40b42e2b…`) atau Cloudflare → Deployments → versi MCFITUR-30 (`c70a08b2`, dicatat sebelum rilis) |
+| Notion (Peta Fitur, Permintaan Fitur) | **belum diperbarui**; draf ada di bagian 8. Perubahan status ke *Live* adalah langkah terpisah. |
+| Pemantauan pasca-deploy | belum ada laporan metrik KV/Worker sesudah deploy di repo |
+
+Catatan line ending: sebelum 6 Des 2026 salinan kerja file ini dan artefak berformat CRLF karena `core.autocrlf=true` (konfigurasi Git sistem), sehingga sha256 di disk berbeda dari nilai di atas walaupun isinya sama. Sejak MCFITUR-32 R0, `.gitattributes` memaksa LF, dan salinan kerja artefak cocok dengan sha256 yang didokumentasikan.

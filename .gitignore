@@ -28,6 +28,8 @@ node_modules/
 .cache/
 
 # --- Logs, temporary and generated files ---
+# MCFITUR-32 F0: generated Worker artifact (node scripts/build.mjs); never committed, never edited by hand.
+dist/
 *.log
 npm-debug.log*
 *.tmp

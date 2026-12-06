@@ -325,3 +325,11 @@ Tes T0 offline sepenuhnya: tanpa `NOTION_TOKEN`, setiap `fetch` dilempar error.
 Tes T1 memakai `NOTION_TOKEN` palsu dan mock `fetch` yang **hanya** menjawab query data source Notion (daftar akses berisi pengguna fiktif `@example.test`), supaya otorisasi berjalan seperti production. Semua host lain ditolak.
 
 KV dan Cache API di-mock. Tidak ada mutasi production.
+
+## Adendum status (6 Des 2026, MCFITUR-32 R0)
+
+| Tugas | Status |
+|---|---|
+| Rilis MCFITUR-31 | ✅ **Ter-deploy menurut laporan pemilik**, smoke test produksi 15 lulus / 0 gagal. Tanggal deploy dan ID deployment Cloudflare **tidak tercatat**. Tabel status di atas dipertahankan sebagai riwayat. |
+| T7B.2 / T7B.3 | Tetap ⏸️ DEFERRED — ACCEPTED RISK. Dilanjutkan sebagai tugas fondasi pengujian terpisah. |
+| Berikutnya | MCFITUR-32 (fondasi engineering): instruksi di `docs/prompts/MCFITUR-32-ENGINEERING-FOUNDATION.md`, asesmen di `docs/POST_STABILIZATION_ASSESSMENT.md`, progres di `docs/PROGRESS.md`. |

@@ -666,7 +666,7 @@ Before beginning refactoring work, read:
 - `docs/REFACTORING_MASTER_PLAN.md`
 - `docs/IMPLEMENTATION_PLAN.md`
 - `docs/PROGRESS.md`
-- `alat-uji/README.md`, when relevant.
+- `alat-uji/README.md`, when relevant. (As of December 6, 2026 this file does not exist; the active test harness is documented in `docs/IMPLEMENTATION_PLAN.md`, section "Harness tes".)
 
 If a required planning document does not exist, report it.
 
@@ -1187,6 +1187,13 @@ Do not assume that this artifact remains the latest version.
 
 Inspect the current repository and available version history first.
 
+**Verified repository status (December 6, 2026, MCFITUR-32 R0):**
+
+- Latest tracked Worker artifact: `worker-v2-MCFITUR-31.js` (sha256 `6ef747134808b376ea00829387d606205c06d9924267cd8748d8733ff5ac6ab0`, 1,362,976 bytes, LF).
+- The owner reported that MCFITUR-31 was deployed to production and that the production smoke test passed (15 PASS, 0 FAIL). The deployment date and the Cloudflare deployment/version ID are not recorded.
+- Rollback reference: `worker-v2-MCFITUR-30.js` (sha256 `40b42e2b1149f002bc14849233206198476524546d08f894232b1ae9930b4dc7`).
+- Details: `docs/RELEASE_NOTES_MCFITUR31.md` (production addendum) and `docs/PROGRESS.md`.
+
 ### Deferred Features
 
 The following feature is deferred at the project owner's request:
@@ -1282,7 +1289,11 @@ The original documentation indicates that recovery snapshots may be older than t
 
 Do not use older snapshots as the authoritative source without verification.
 
+**Verified status (December 6, 2026):** `alat-uji/README.md` and the older patch scripts do not exist in this repository. The active harness is `alat-uji/mcfitur31/` (MCFITUR-31 build script and eight offline test suites). `alat-uji/local-dev/` contains a deferred, unconfigured local Wrangler installation and is git-ignored.
+
 ### `video-launching/`
+
+**Verified status (December 6, 2026):** the `video-launching/` directory is not present in this repository or its parent folder. Only `Video-Launching-Muamalah-Circle.mp4` exists, in the parent folder outside the repository.
 
 Contains the existing 60-second HyperFrames launching video project.
 
