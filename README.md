@@ -239,6 +239,56 @@ Detail lengkap ada di Notion (Peta Fitur → 🆕 Riwayat Perubahan) dan di `CLA
 - Pantau: Cloudflare → Worker → Logs; KV `errors` dan `health`; panel Kondisi Sistem di Pusat Kendali / `/admin`.
 - Setelah deploy, cek minimal: login Google, Beranda, Lembar Kerja, satu halaman proyek, landing publik, `/admin`.
 
+### Identity build dari fragmen (MCFITUR-32 F0)
+
+Fondasi untuk modularisasi bertahap. **Belum menjadi sumber kebenaran:** baseline rilis tetap `worker-v2-MCFITUR-31.js` (sha256 `6ef74713…`, 1.362.976 byte), dan deploy tetap tempel manual. Semua perintah dijalankan dari `notion-setup/`, hanya memakai Node.js bawaan (tanpa dependensi).
+
+| Tujuan | Perintah |
+|---|---|
+| Build Worker dari fragmen | `node scripts/build.mjs` → `dist/worker.js` |
+| Verifikasi identitas (byte, sha256, ukuran, LF/UTF-8, sintaks, ekspor, aset `Jn`/`zn`/`Fn`/`Hn`/`gi`, fragmen, 3 build deterministik) | `node scripts/verify-artifact.mjs` |
+| Verifikasi + hash bridge (`build.js` lama di folder temp = `dist` = baseline) | `node scripts/verify-artifact.mjs --bridge` |
+| Smoke test langsung pada `dist/worker.js` | `node alat-uji/mcfitur31/test-dist.mjs` |
+| 8 suite MCFITUR-31 | `node alat-uji/mcfitur31/<suite>.mjs` untuk `baseline`, `test`, `test-t3`, `test-t4`, `test-t5`, `test-t2b`, `test-t2c`, `run-draft-isolated` (plus `f19-measure`, pengukuran) |
+| Ekstrak ulang dari baseline (hanya bila `src/legacy/` belum ada) | `node scripts/extract-artifact.mjs`; bandingkan tanpa menulis: `--check` |
+| Tes jalur negatif tooling (27 cek, fixture temp, tidak menyentuh `src/legacy`, `dist`, atau artefak rilis; tidak perlu `dist`) | `node scripts/tests/identity-build.test.mjs` |
+
+Jalankan `node scripts/build.mjs` **sebelum** suite, supaya guard isolasi (`rc-guard.mjs`) tidak melihat `dist/` muncul di tengah tes.
+
+**Kebijakan sumber kebenaran (berlaku sampai fondasi regression testing pada artefak hasil build selesai dan disetujui eksplisit):**
+
+| Jenis | Lokasi | Status |
+|---|---|---|
+| Artefak rilis historis | `worker-v2-MCFITUR-31.js` (rollback: `-30.js`) | **Baseline rilis otoritatif.** File inilah yang ditempel ke Cloudflare. Tidak pernah diubah. |
+| Fragmen sumber legacy | `src/legacy/NN-*.js` + `manifest.json` | **Sumber pengembangan eksperimental.** Saat ini identik dengan baseline. Belum boleh dipakai untuk mengubah logika aplikasi. |
+| Artefak deploy hasil build | `dist/worker.js` | Hasil `scripts/build.mjs`, git-ignored, tidak diedit tangan. **Belum menggantikan** alur deploy tempel manual. |
+| Verifikasi identitas | `scripts/verify-artifact.mjs` (+ `--bridge`) | Membuktikan `dist` = baseline byte-per-byte. Gagal begitu fragmen diedit. **Bukan tes perilaku.** |
+| Regression testing | 8 suite `alat-uji/mcfitur31/` + `test-dist.mjs` | Menguji perilaku. Suite lama menguji build `build.js` (dari v30). `test-dist.mjs` menguji `dist` langsung, tetapi hanya sebagai smoke test. |
+
+- **Bisa diedit kelak (setelah disetujui):** `src/legacy/NN-*.js` (36 fragmen berurutan) dan `src/legacy/manifest.json`. Bagian `build` di manifest berisi urutan build. Bagian `baseline` hanya metadata verifikasi identitas (commit `3e86fa3`, blob, sha256 per fragmen), bukan syarat build.
+- **Hasil build (jangan diedit, tidak di-commit):** `dist/worker.js`.
+- **Fragmen belum menjadi modul ES.** Fragmen dipotong di batas baris top-level dan berbagi satu scope modul. Lima fragmen aset (`09`–`13`) adalah elemen dari satu pernyataan `var Jn = [...], zn, Fn, gi, Hn`. Fragmen tidak boleh di-import sendiri-sendiri. Build hanya menggabungkan byte apa adanya.
+- **Batas harness lama:** delapan suite membangun ulang dari `worker-v2-MCFITUR-30.js` lewat `build.js`, dan sebagian menambahkan baris `export {…}` khusus tes. `test-t2b`, `f19-measure`, dan `run-draft-isolated` memakai varian lain (T2b/T5/draf), bukan byte rilis. Hash bridge membuktikan bahwa build bawaan `build.js` = `dist/worker.js` = baseline. Jadi hasil suite berlaku untuk `dist` **hanya selama identitas ini terjaga**.
+- **Syarat sebelum mengubah fragmen pertama kali:** pindahkan regresi agar menguji artefak hasil build (`dist/worker.js`), sebagai tugas fondasi pengujian terpisah. `verify-artifact.mjs` memang akan gagal begitu fragmen diedit, karena tugasnya membuktikan identitas, bukan menggantikan tes regresi.
+
+**Klasifikasi harness lama** (perencanaan saja; suite tidak diubah):
+
+| Suite / grup | Kelas | Artefak yang diuji | Kandidat migrasi ke `dist`? |
+|---|---|---|---|
+| `baseline.mjs` | Baseline historis (karakterisasi v30) + determinisme build + isolasi | v30; build bawaan 2× | Tidak (historis). Cek determinisme sudah tercakup `verify-artifact`. |
+| `test.mjs` | Perilaku rilis bawaan (T1/T2/T3 server) + pembanding v30 + varian T1-saja | build bawaan + `export` uji; v30; T1-saja | **Ya**, sisi rilis bawaan. Pembanding v30 dan T1-saja tetap historis/varian. |
+| `test-t3.mjs` | Perilaku rilis bawaan (frontend T3 + handler) vs v30 | build bawaan + `export` uji; `app.js` dari `Fn` | **Ya**, sisi rilis bawaan. |
+| `test-t4.mjs` | Perilaku rilis bawaan (presence mati) + varian presence-on + v30 | build bawaan; varian `--presence-on` | **Ya** untuk presence-off; presence-on tetap varian. |
+| `test-t5.mjs` | Perilaku rilis bawaan (siklus sesi `app.js`) vs T4 | build bawaan; `app.js` T4 | **Ya**, sisi T5/rilis. Sisi "before" tetap historis. |
+| `test-t2c.mjs` | Perilaku rilis bawaan (8b) + pembanding varian T2b/T5 | build bawaan; varian T2b, T5 | **Ya**, sisi T2c/rilis. Varian tetap. |
+| `test-t2b.mjs` | Khusus varian (T2b diagnostik, T5) | varian `noT2c`, `noT2b` | Tidak (khusus varian). |
+| `run-draft-isolated.mjs` (+ `test.draft.mjs`, `build.draft.js`) | Draf | build draf lama | Tidak (arsip draf). |
+| `rc-guard.mjs` (4 cek per suite) | Isolasi | file repo | Tetap. Kelak perlu aturan eksplisit untuk `dist/`. |
+| `f19-measure.mjs` | Pengukuran tambahan | varian T5 + varian `Ui()` | Tidak. |
+| `test-dist.mjs` (baru) | Smoke test artefak hasil build | `dist/worker.js` apa adanya | Sudah langsung. |
+
+Hambatan utama migrasi: suite lama mengakses fungsi internal (`Vn`, `Qt`, `Ea`, `M`, `Ui`, `mc31IsStrictKey`, `mc31MS`, …) lewat baris `export` yang ditambahkan, jadi byte yang dimuat ≠ `dist`. Pilihannya (diputuskan di tugas terpisah): uji lewat HTTP saja seperti `test-dist.mjs`, tanda tangan sesi di luar worker, atau varian uji turunan `dist` yang terdokumentasi.
+
 ## 8. Jebakan yang sudah diketahui
 
 - **File sangat besar** (±1,3 MB). Editor Cloudflare dan pratinjau chat bisa memotong isi. Selalu cek nomor baris terakhir setelah menempel. Error deploy `SyntaxError` biasanya berarti file terpotong.
@@ -283,10 +333,12 @@ Urutan yang disarankan agar perapian aman dan bisa dibalik:
 | `worker-asli.js`, `worker.js` | Versi awal (referensi) |
 | `peta.md`, `id-map.tsv`, `ganti-id.py` | Peta ID Notion dan skrip migrasi ID |
 | `PANDUAN-PASANG-*.md`, `prototipe-*.html`, `simulasi-sertifikat-*.html` | Panduan pasang pemilik dan prototipe UI |
-| `alat-uji/mcfitur31/` | Build MCFITUR-31 (`build.js`), 8 suite tes offline, guard isolasi `rc-guard.mjs`; `work/` git-ignored |
+| `alat-uji/mcfitur31/` | Build MCFITUR-31 (`build.js`), 8 suite tes offline, guard isolasi `rc-guard.mjs`, smoke test `dist` `test-dist.mjs` (F0); `work/` git-ignored |
 | `alat-uji/local-dev/` | Wrangler 4.171.0 terpasang lokal (T7B.2, ditunda), git-ignored, belum dikonfigurasi |
 | `docs/` | Audit, rencana, progres, runbook, checklist & catatan rilis, asesmen pasca-stabilisasi, `docs/prompts/` (instruksi tugas) |
 | `.gitattributes` | Line ending LF untuk semua file teks |
+| `src/legacy/`, `scripts/` | MCFITUR-32 F0: 36 fragmen berurutan + `manifest.json`; `extract-artifact.mjs`, `build.mjs`, `verify-artifact.mjs`, `tests/identity-build.test.mjs` (lihat §7, *Identity build*) |
+| `dist/` | Hasil build `dist/worker.js` (git-ignored) |
 
 Di luar repo (folder induk, tidak dilacak git): `arsip/` (versi worker lama dan cadangan `worker-rapi-sebelum-MCFITUR-<n>.js`) dan `Video-Launching-Muamalah-Circle.mp4`. Folder `pratinjau-*`, `video-launching/`, dan `alat-uji/README.md` tidak ditemukan.
 

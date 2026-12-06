@@ -1078,3 +1078,54 @@ Instruksi: `docs/prompts/MCFITUR-32-ENGINEERING-FOUNDATION.md`. Asesmen: `docs/P
   - Adendum produksi di `RELEASE_NOTES_MCFITUR31.md` §9, `IMPLEMENTATION_PLAN.md`, dan `RELEASE_CHECKLIST.md` §G.
 - **Tidak dilakukan:** Stage B (F0), perubahan kode aplikasi atau tes, instalasi dependensi, akses Notion/KV/Cloudflare, deploy, push, merge.
 - **Berikutnya:** menunggu persetujuan eksplisit untuk Stage B (F0 identity build).
+
+## MCFITUR-32 / F0 — Identity build dari fragmen (6 Des 2026) — status **Ready for Review** (belum di-stage/commit)
+
+Disetujui pemilik setelah checkpoint R0 `4e6cf4044a9fdc9fe7c0caf21b17c11b2a714986`. Branch `refactor/mcfitur-32-identity-build`. Tidak ada perubahan logika aplikasi, tes lama, Notion, KV, Cloudflare, atau deploy.
+
+- **Baseline tetap:** commit `3e86fa36e81b5a8989497fe70a67c33894088113`, `worker-v2-MCFITUR-31.js`, blob `32db6869d5b5c465a03dc7da0f9a69a8922a6f64`, sha256 `6ef747134808b376ea00829387d606205c06d9924267cd8748d8733ff5ac6ab0`, 1.362.976 byte, 16.790 baris LF.
+- **File baru:**
+  - `src/legacy/` (36 fragmen + `manifest.json`);
+  - `scripts/extract-artifact.mjs`, `scripts/build.mjs`, `scripts/verify-artifact.mjs`;
+  - `alat-uji/mcfitur31/test-dist.mjs`.
+  - Diubah: `.gitignore` (`dist/`), `README.md` (§7 *Identity build*, §10), dokumen ini.
+- **Fragmen:**
+  - 36 fragmen, dipotong di awal baris top-level yang unik: deklarasi kolom 0 atau komentar bagian `MCFITUR-nn`.
+  - Lima aset (`Jn`, `zn`, `Fn`, `gi`, `Hn`) masing-masing satu fragmen, dipotong di baris pembuka elemennya.
+  - Setiap anchor harus cocok tepat satu baris utuh, urut, tanpa celah atau tumpang tindih. Ukuran total 1.362.976 byte.
+- **Hasil verifikasi** (`node scripts/verify-artifact.mjs --bridge`): **34 lulus / 0 gagal**.
+  - Identitas: `dist/worker.js` = blob baseline byte-per-byte; sha256 dan ukuran sama; LF, tanpa BOM, UTF-8 valid, newline akhir sama.
+  - Sintaks dan ekspor: `node --check` OK; ekspor tepat `default` + `runReminders`.
+  - Aset: `Jn`/`zn`/`Fn`/`Hn` gzip valid; `Fn` ter-compile; `gi` PNG 384×384 dengan CRC valid.
+  - Fragmen dan build: 36/36 fragmen = metadata baseline; 3 build di proses terpisah identik.
+  - Hash bridge: `build.js` lama di folder temp menghasilkan byte yang sama dengan `dist` dan baseline.
+- **Smoke test `test-dist.mjs`:** 31 lulus / 0 gagal / 0 dilewati, terhadap byte `dist/worker.js` langsung.
+  - Rute statis/publik, 401/400/403, `/api/me` ber-sesi (daftar akses dari Notion mock), `/admin`.
+  - `scheduled` jam dan harian; `runReminders` dry-run.
+  - 0 akses jaringan selain Notion mock; guard isolasi 4/4.
+  - Tidak diuji: alur Google/Zoom, penulisan Notion, rendering browser.
+- **8 suite lama** (dijalankan sesudah `dist/` dibuat, tanpa perubahan tes):
+
+  | Suite | Hasil |
+  |---|---|
+  | baseline | 20/20 |
+  | test | 173/0/9 |
+  | t3 | 114/0/3 |
+  | t4 | 80/0/2 |
+  | t5 | 86/0/3 |
+  | t2b | 79/0/3 |
+  | t2c | 114/0/3 |
+  | run-draft-isolated | 37/0 ×2, deterministik |
+
+  - **Total 666 lulus / 0 gagal / 23 dilewati**: jumlah 7 suite bernomor; draf dilaporkan terpisah. Sama dengan baseline historis.
+  - Isolasi 4/4 di 8 suite; `f19-measure` OK; 0 sisa folder temp.
+- **Batas harness lama:** suite membangun ulang dari MCFITUR-30 lewat `build.js`, bukan dari fragmen, dan menambah baris `export` khusus tes saat memuat.
+  - `test-t2b` (varian T2b/T5), `f19-measure` (T5), dan `run-draft-isolated` (draf) tidak memakai byte rilis.
+  - Kesetaraan dengan `dist` hanya terbukti lewat hash bridge selama identitas terjaga.
+  - Migrasi regresi ke artefak hasil build wajib dilakukan sebelum fragmen diubah, sebagai tugas terpisah.
+- **Uji jalur negatif** (fixture temp, skrip di luar repo): **27/27**.
+  - Ekstraksi: anchor hilang, ganda, atau tidak urut; nama fragmen tidak aman atau ganda; ekstraksi menolak menimpa.
+  - Build: fragmen hilang (tanpa artefak parsial); manifest dengan entri ganda atau path tidak valid; `--out` ke `src/` atau nama artefak rilis ditolak.
+  - Verifikasi: edit fragmen yang sah tetap bisa di-build, tetapi identitas gagal dan fragmennya disebut; artefak 1 bit berubah, +1 byte, CRLF, atau hilang semuanya terdeteksi.
+- **Artefak historis tidak berubah:** blob v31 `32db6869…` dan v30 `02b665f4…`.
+- **Berikutnya:** review F0 → (bila disetujui) commit checkpoint lokal. Peralihan sumber kebenaran ke fragmen dan migrasi harness tes adalah keputusan dan tugas terpisah.
