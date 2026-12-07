@@ -1170,3 +1170,35 @@ Disetujui pemilik setelah checkpoint R0 `4e6cf4044a9fdc9fe7c0caf21b17c11b2a71498
   - baseline sumber daya dan known issue;
   - hash historis.
 - **Berikutnya:** review owner → staging/commit → PR → run hosted → keputusan G5 terpisah.
+- **Adendum 7 Des 2026 (dicatat di G5):** checkpoint ini di-commit sebagai `8c1b03f`, ditambah koreksi A9 `027ea48` (isolasi adapter gzip di tes transisi), lalu di-merge ke `development` (`847ff5b`, PR #10) dan `main` (`906c2a9`, PR #11). Bukti CI hosted ada di entri G5 di bawah.
+
+## Engineering Gate G5 — Aktivasi sumber kebenaran (7 Des 2026) — status **Ready for Review** (belum di-stage/commit; CI hosted belum berjalan)
+
+- **Persetujuan:** pemilik menyetujui implementasi G5 sesudah laporan preflight (Phase 0/1). Prompt: `docs/prompts/ENGINEERING-GATE-G5-ACTIVATION.md`.
+- **Branch:** `refactor/source-of-truth-activation` (dari `847ff5b`, hanya lokal).
+- **Bukti CI hosted G1–G4** (API publik GitHub, tanpa token):
+  - run 47729132665 (push `development`) dan 47729180341 (PR `development` → `main`) untuk `847ff5b`: **SUCCESS, terverifikasi langsung**;
+  - run 47727745802 dan 47728711054 (`027ea48`): SUCCESS. Run 47721144198 (`8c1b03f`): FAILURE (A9 43/1), sudah dikoreksi;
+  - jumlah per langkah (14/14, 666/0/23, 567/0/20, ekuivalen 8/8, A9 44/44, jaringan 0) **disimpulkan** dari syarat exit runner. Log tidak diperiksa (HTTP 403).
+- **Perubahan:**
+  - `scripts/source-policy.mjs`: `SOURCE_OF_TRUTH.active = true`; `authoritative` diturunkan dari `active`; aturan bersama `evaluateGateSteps()` beserta `STEP_STATUS`, `MANDATORY_STEPS`, `POLICY_STEP`, dan alasan P1.
+  - `scripts/verify-all.mjs`: P1 sesudah aktivasi = `NOT APPLICABLE` dengan alasan, tidak pernah PASS. Ringkasan menghitung NOT APPLICABLE terpisah. JSON mendapat `summary` dan `policyErrors`. `ok` dan exit code memakai `evaluateGateSteps()`. `EXPECT.transition` 44 → 47.
+  - `scripts/release.mjs` (patch diterapkan manual oleh pemilik, karena edit lewat Bash diblokir plugin privasi): kelayakan rilis memakai `evaluateGateSteps()`; kebijakan di bukti harus sama dengan kebijakan sekarang; bukti yang bukan objek JSON, atau `isolationErrors` yang hilang/salah tipe, ditolak; komentar membedakan artefak generated, snapshot, dan versi ter-deploy.
+  - `scripts/tests/transition.test.mjs`: setter kebijakan fixture eksplisit dua arah (tepat satu baris), bukti mengikuti kebijakan, T4.12 tetap menguji penolakan pra-aktivasi (fixture dinonaktifkan eksplisit). Tes baru: T4.13 (19 kasus bukti P1/salah bentuk), T4.14 (7 kasus status langkah), T5.4 (klasifikasi P1 oleh `verify-all`). 44 tes lama tetap ada.
+  - Komentar saja: `scripts/verify-artifact.mjs`, `.github/workflows/regression.yml`.
+  - Dokumentasi: `CLAUDE.md` (§17, §20, §21, §24, §25, §26, §33 baru, aturan Git), `README.md` §7, `docs/ENGINEERING-GATE-SOURCE-OF-TRUTH.md`, `docs/RELEASE_CHECKLIST.md` (§A catatan nama G5, §B koreksi status Wrangler, §H), dan entri ini.
+- **Hasil lokal** (Windows, Node v24.14.0, working tree dengan perubahan G5):
+
+  | Run | Kebijakan | Hasil |
+  |---|---|---|
+  | `verify-all --track all` (Step 3) | pra-aktivasi (`active = false`) | **14 PASS, 0 FAIL, 0 NOT RUN, 0 NOT APPLICABLE**, exit 0; A9 47/47; P1 34/34 |
+  | `verify-all --track all` (Step 5) | aktif (`active = true`) | **13 PASS, 0 FAIL, 0 NOT RUN, 1 NOT APPLICABLE**, exit 0; A9 47/47; P1 NOT APPLICABLE dengan alasan |
+  | Track H (keduanya) | — | H1 17/17, H2 27/27, H3 666/0/23, H4 13/13 |
+  | Track A (keduanya) | — | A1 `6ef74713…` 1.362.976 byte (kanonik); A2 22/22; A3 31/0/0; A4 567 + 0 declared / 0 / 20, ekuivalen 8/8; A5 33/33, 119 cek, jaringan tak terduga 0; A6 101; A7 10/10; A8 30/30 |
+  | `release.mjs --id 32 --check` (repo asli) | aktif | REFUSED hanya karena working tree belum bersih; tidak ada snapshot yang ditulis |
+  | Simulasi header gzip Unix (preload tes yang sama dengan A13: byte OS 3 seperti zlib di Linux; **bukan** runtime Linux) | aktif | `transition.test.mjs` 47/47, T2.1 `OS 3 -> 10`; `verify-all --track historical` 4 PASS, H1 `OS 3 -> 10 (normalized)`, H3 666/0/23 |
+  | Clone lokal bersih di folder temp (checkout `847ff5b` + berkas G5 final; tanpa `dist/`, `work/`, `local-dev/`; tidak ada commit) | aktif | **13 PASS, 0 FAIL, 0 NOT RUN, 1 NOT APPLICABLE**, exit 0; A9 47/47; artefak `6ef74713…` 1.362.976 byte |
+
+- **Tidak diubah:** `src/legacy/`, logika aplikasi, artefak historis `worker-*.js`, suite MCFITUR-31, registri divergensi dan known issue, baseline sumber daya, dan hash historis.
+- **Uji browser lokal: NOT READY.** Wrangler 4.171.0, `workerd`, dan `esbuild` terpasang di `alat-uji/local-dev/`, tetapi konfigurasi, `prepare.mjs`, network guard, entry, dan fixture belum ada. Belum ada uji browser. Lanjutannya task terpisah T7B.2 (opsi A, Wrangler).
+- **Berikutnya:** review pemilik → staging/commit (manual oleh pemilik) → PR ke `development` → run hosted harus SUCCESS dengan 13 PASS + 1 NOT APPLICABLE → keputusan integrasi. G5 belum selesai penuh dan belum siap produksi sebelum CI hosted dan persetujuan integrasi.
