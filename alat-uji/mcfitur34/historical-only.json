@@ -1,9 +1,9 @@
 {
- "about": "MCFITUR-34 registry for the unchanged MCFITUR-31 suites: expected per-suite results in each mode, expected build-provider calls in dist compatibility mode, and the assertions whose meaning is tied to the historical MCFITUR-30 -> MCFITUR-31 pipeline. All listed assertions stay ACTIVE and MANDATORY in MCFITUR-34 (none is skipped or converted). The classification only documents which ones need an explicit, reviewed migration once intentional source changes are approved (Engineering Gate).",
+ "about": "MCFITUR-34 registry for the unchanged MCFITUR-31 suites: expected per-suite results in each mode, expected build-provider calls in dist compatibility mode, and the assertions whose meaning is tied to the historical MCFITUR-30 -> MCFITUR-31 pipeline. All listed assertions stay ACTIVE and MANDATORY (none is skipped or converted). Engineering Gate: every listed assertion executes against the historical fixture in Track H (historical mode, 666/0/23) and against the active artifact in Track A (dist mode, 567/0/20). While the active artifact is canonical every listed assertion must pass in both modes. After an approved application change a pinned-historical-comparison may diverge in dist mode only if it is declared in declaredDivergences (reviewed), re-verified against the historical fixture in the same run, and its activeEquivalent (alat-uji/mcfitur34/active-equivalents.mjs) passes; it is then reported as a DECLARED DIVERGENCE, never as a pass. Variant pins and trivial determinism checks may never diverge. Entries HC01-HC20 (32 checks) are the original MCFITUR-34 registry; HC21-HC23 (3 checks) were identified by the Engineering Gate source-change experiments.",
  "classes": {
-  "pinned-historical-comparison": "Compares the default build (= generated artifact in dist mode) with MCFITUR-30 bytes, the historical patch chain, or the build.js stage header. Passes while the canonical identity holds; is EXPECTED to fail after an intentional source change and must then be migrated in a reviewed change (never auto-skipped).",
-  "historical-variant-pin": "Pins a historical diagnostic variant (T5 52c357dc..., T2b b68a05af...). Built by the historical build.js in both modes; stays valid after source changes.",
-  "trivial-in-dist-mode": "Build determinism (two builds, same hash). In dist mode both 'builds' are copies of the same generated file, so the check passes trivially and is NOT evidence of build determinism; determinism of the generated artifact is proven by scripts/verify-artifact.mjs (three builds in separate processes)."
+  "pinned-historical-comparison": "Compares the default build (= generated artifact in dist mode) with MCFITUR-30 bytes, the historical patch chain, another historical build, or the build stage. Passes while the canonical identity holds; is EXPECTED to fail after an intentional source change. It then stays executed against the historical fixture (Track H) and may be accounted as a declared divergence in Track A only under the rules in 'about' (never auto-skipped, never counted as a pass).",
+  "historical-variant-pin": "Pins a historical diagnostic variant (T5 52c357dc..., T2b b68a05af...). Built by the historical build.js in both modes; stays valid after source changes and may never diverge.",
+  "trivial-in-dist-mode": "Build determinism (two builds, same hash). In dist mode both 'builds' are copies of the same generated file, so the check passes trivially and is NOT evidence of build determinism; determinism of the generated artifact is proven by scripts/verify-artifact.mjs --track active (three builds in separate processes). May never diverge."
  },
  "suites": {
   "baseline": { "file": "baseline.mjs", "result": "baseline-results.json", "modes": ["historical"], "expected": { "historical": [20, 0, 0] }, "why": "characterises worker-v2-MCFITUR-30.js itself (category A); never uses the default build" },
@@ -15,26 +15,32 @@
   "test-t2c": { "file": "test-t2c.mjs", "result": "t2c-results.json", "modes": ["historical", "dist"], "expected": { "historical": [114, 0, 3], "dist": [114, 0, 3] }, "providerCalls": { "generated": 2, "historical": 2 } }
  },
  "totals": { "historical": [666, 0, 23], "dist": [567, 0, 20] },
+ "activeReference": { "file": "worker-v2-MCFITUR-31.js", "sha256": "6ef747134808b376ea00829387d606205c06d9924267cd8748d8733ff5ac6ab0", "note": "last approved immutable release snapshot; the Track A equivalents compare with it. Moves to a newer snapshot only in a reviewed change after that snapshot is approved." },
+ "declaredDivergences": [],
+ "declaredDivergencesFormat": { "suite": "suite name", "pattern": "exact pattern of a pinned-historical-comparison entry", "reason": "approved change and why the historical comparison no longer applies", "approval": "approval reference (ticket / pull request); no personal data", "reviewedAssets": { "Fn": "sha256 of the reviewed decompressed asset (only for an approved frontend change)" } },
  "assertions": [
-  { "suite": "test", "class": "pinned-historical-comparison", "pattern": "^frontend blob (Jn|zn|Hn) byte-identical to MCFITUR-30$", "count": 3 },
-  { "suite": "test", "class": "pinned-historical-comparison", "pattern": "^frontend app\\.js \\(Fn\\) = MCFITUR-30 app\\.js \\+ only the T3, T4 and T5 client patches", "count": 1 },
-  { "suite": "test", "class": "pinned-historical-comparison", "pattern": "^active build is cumulative .*\\(stage T2c\\)$", "count": 1 },
-  { "suite": "test", "class": "pinned-historical-comparison", "pattern": "^T3: apart from the guard, the /s/ page HTML is byte-identical to MCFITUR-30$", "count": 1 },
-  { "suite": "test", "class": "trivial-in-dist-mode", "pattern": "^T1 build is deterministic", "count": 1 },
-  { "suite": "test-t3", "class": "pinned-historical-comparison", "pattern": "^frontend blob (Jn|zn|Hn) byte-identical to MCFITUR-30$", "count": 3 },
-  { "suite": "test-t3", "class": "pinned-historical-comparison", "pattern": "^app\\.js \\(Fn\\) = MCFITUR-30 app\\.js \\+ exactly the T3 patches", "count": 1 },
-  { "suite": "test-t3", "class": "trivial-in-dist-mode", "pattern": "^build is deterministic", "count": 1 },
-  { "suite": "test-t4", "class": "pinned-historical-comparison", "pattern": "^frontend blob (Jn|zn|Hn) byte-identical to MCFITUR-30$", "count": 3 },
-  { "suite": "test-t4", "class": "pinned-historical-comparison", "pattern": "^app\\.js \\(Fn\\) = MCFITUR-30 \\+ T3 patches", "count": 1 },
-  { "suite": "test-t4", "class": "pinned-historical-comparison", "pattern": "^active build stage is T2c", "count": 1 },
-  { "suite": "test-t4", "class": "trivial-in-dist-mode", "pattern": "^26\\. build is deterministic", "count": 1 },
-  { "suite": "test-t5", "class": "pinned-historical-comparison", "pattern": "^frontend blob (Jn|zn|Hn) byte-identical to MCFITUR-30$", "count": 3 },
-  { "suite": "test-t5", "class": "pinned-historical-comparison", "pattern": "^app\\.js = MCFITUR-30 \\+ T3 \\+ T4 \\+ exactly the T5 patches$", "count": 1 },
-  { "suite": "test-t5", "class": "pinned-historical-comparison", "pattern": "^active build stage is T2c", "count": 1 },
-  { "suite": "test-t5", "class": "trivial-in-dist-mode", "pattern": "^42\\. build is deterministic", "count": 1 },
-  { "suite": "test-t2c", "class": "pinned-historical-comparison", "pattern": "^frontend blob (Fn|Jn|zn|Hn) byte-identical to T5 and T2b", "count": 4 },
-  { "suite": "test-t2c", "class": "pinned-historical-comparison", "pattern": "^39\\. T5 session lifecycle: app\\.js byte-identical to T5", "count": 1 },
-  { "suite": "test-t2c", "class": "historical-variant-pin", "pattern": "^build variant \\{ no(T2b|T2c): true \\} = ", "count": 2 },
-  { "suite": "test-t2c", "class": "trivial-in-dist-mode", "pattern": "^44\\. T2c build is deterministic", "count": 1 }
+  { "id": "HC01", "suite": "test", "class": "pinned-historical-comparison", "pattern": "^frontend blob (Jn|zn|Hn) byte-identical to MCFITUR-30$", "count": 3, "activeEquivalent": ["AE-ASSET-$1"] },
+  { "id": "HC02", "suite": "test", "class": "pinned-historical-comparison", "pattern": "^frontend app\\.js \\(Fn\\) = MCFITUR-30 app\\.js \\+ only the T3, T4 and T5 client patches", "count": 1, "activeEquivalent": ["AE-ASSET-Fn", "AE-CLIENT-PATCHES"] },
+  { "id": "HC03", "suite": "test", "class": "pinned-historical-comparison", "pattern": "^active build is cumulative .*\\(stage T2c\\)$", "count": 1, "activeEquivalent": ["AE-LINEAGE"] },
+  { "id": "HC04", "suite": "test", "class": "pinned-historical-comparison", "pattern": "^T3: apart from the guard, the /s/ page HTML is byte-identical to MCFITUR-30$", "count": 1, "activeEquivalent": ["dist:T3: the /s/ form disables its button while sending"] },
+  { "id": "HC05", "suite": "test", "class": "trivial-in-dist-mode", "pattern": "^T1 build is deterministic", "count": 1, "activeEquivalent": [] },
+  { "id": "HC06", "suite": "test-t3", "class": "pinned-historical-comparison", "pattern": "^frontend blob (Jn|zn|Hn) byte-identical to MCFITUR-30$", "count": 3, "activeEquivalent": ["AE-ASSET-$1"] },
+  { "id": "HC07", "suite": "test-t3", "class": "pinned-historical-comparison", "pattern": "^app\\.js \\(Fn\\) = MCFITUR-30 app\\.js \\+ exactly the T3 patches", "count": 1, "activeEquivalent": ["AE-ASSET-Fn", "AE-CLIENT-PATCHES"] },
+  { "id": "HC08", "suite": "test-t3", "class": "trivial-in-dist-mode", "pattern": "^build is deterministic", "count": 1, "activeEquivalent": [] },
+  { "id": "HC09", "suite": "test-t4", "class": "pinned-historical-comparison", "pattern": "^frontend blob (Jn|zn|Hn) byte-identical to MCFITUR-30$", "count": 3, "activeEquivalent": ["AE-ASSET-$1"] },
+  { "id": "HC10", "suite": "test-t4", "class": "pinned-historical-comparison", "pattern": "^app\\.js \\(Fn\\) = MCFITUR-30 \\+ T3 patches", "count": 1, "activeEquivalent": ["AE-ASSET-Fn", "AE-CLIENT-PATCHES"] },
+  { "id": "HC11", "suite": "test-t4", "class": "pinned-historical-comparison", "pattern": "^active build stage is T2c", "count": 1, "activeEquivalent": ["AE-LINEAGE"] },
+  { "id": "HC12", "suite": "test-t4", "class": "trivial-in-dist-mode", "pattern": "^26\\. build is deterministic", "count": 1, "activeEquivalent": [] },
+  { "id": "HC13", "suite": "test-t5", "class": "pinned-historical-comparison", "pattern": "^frontend blob (Jn|zn|Hn) byte-identical to MCFITUR-30$", "count": 3, "activeEquivalent": ["AE-ASSET-$1"] },
+  { "id": "HC14", "suite": "test-t5", "class": "pinned-historical-comparison", "pattern": "^app\\.js = MCFITUR-30 \\+ T3 \\+ T4 \\+ exactly the T5 patches$", "count": 1, "activeEquivalent": ["AE-ASSET-Fn", "AE-CLIENT-PATCHES"] },
+  { "id": "HC15", "suite": "test-t5", "class": "pinned-historical-comparison", "pattern": "^active build stage is T2c", "count": 1, "activeEquivalent": ["AE-LINEAGE"] },
+  { "id": "HC16", "suite": "test-t5", "class": "trivial-in-dist-mode", "pattern": "^42\\. build is deterministic", "count": 1, "activeEquivalent": [] },
+  { "id": "HC17", "suite": "test-t2c", "class": "pinned-historical-comparison", "pattern": "^frontend blob (Fn|Jn|zn|Hn) byte-identical to T5 and T2b", "count": 4, "activeEquivalent": ["AE-ASSET-$1"] },
+  { "id": "HC18", "suite": "test-t2c", "class": "pinned-historical-comparison", "pattern": "^39\\. T5 session lifecycle: app\\.js byte-identical to T5", "count": 1, "activeEquivalent": ["suite:test-t5"] },
+  { "id": "HC19", "suite": "test-t2c", "class": "historical-variant-pin", "pattern": "^build variant \\{ no(T2b|T2c): true \\} = ", "count": 2, "activeEquivalent": [] },
+  { "id": "HC20", "suite": "test-t2c", "class": "trivial-in-dist-mode", "pattern": "^44\\. T2c build is deterministic", "count": 1, "activeEquivalent": [] },
+  { "id": "HC21", "suite": "test-t4", "class": "pinned-historical-comparison", "pattern": "^the two builds differ ONLY in the flag line", "count": 1, "activeEquivalent": ["AE-PRESENCE-FLAG"], "addedBy": "engineering-gate", "note": "compares the default build (= active artifact in dist mode) with the historical presence-ON build" },
+  { "id": "HC22", "suite": "test-t4", "class": "pinned-historical-comparison", "pattern": "^app\\.js identical in both flag positions", "count": 1, "activeEquivalent": ["AE-PRESENCE-FLAG", "AE-ASSET-Fn"], "addedBy": "engineering-gate", "note": "compares app.js of the active artifact with app.js of the historical presence-ON build" },
+  { "id": "HC23", "suite": "test-t2c", "class": "pinned-historical-comparison", "pattern": "^diff T2b → T2c: only the audited read call-sites", "count": 1, "activeEquivalent": ["AE-CRITICAL-READS"], "addedBy": "engineering-gate", "note": "line-multiset diff between the active artifact and the historical T2b build (audit of the historical T2c patch)" }
  ]
 }

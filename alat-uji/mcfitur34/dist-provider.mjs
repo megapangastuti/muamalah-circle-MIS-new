@@ -10,14 +10,19 @@
 //   * historical variants (one flag each)   -> unchanged historical build (noT2b = T5, noT2c = T2b, presence = flag ON);
 //   * anything else (unknown option, combination, unexpected source path) -> throws. There is NO silent fallback to the
 //     historical default build.
-// Metadata (bytes, sha256) is computed from the bytes actually written. `stage` is derived from the artifact's own first
-// line: only the header that build.js writes for its default stage maps to build.js STAGE; any other header -> null.
+// Metadata (bytes, sha256) is computed from the bytes actually written. `stage` (Engineering Gate) is derived ONLY from
+// validated artifact provenance: the record scripts/build.mjs writes next to the artifact (<artifact>.provenance.json)
+// must exist, describe exactly the copied bytes (sha256 + size) and carry the MCFITUR-31 fragment lineage whose stage
+// equals build.js STAGE; otherwise stage = null (never fabricated). The artifact's header text is NOT used any more (the
+// header is application content and may change legitimately). Whether the record also matches the current src/legacy/
+// is verified separately by scripts/verify-artifact.mjs --track active.
 // Every intercepted call is appended to MC34_PROVENANCE (one JSON line). Nothing is written to dist/, src/ or build.js.
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { readProvenance, validateProvenance } from "../../scripts/source-policy.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");
@@ -37,7 +42,6 @@ if (B.__mc34Provider) fail("shim installed twice");
 const historicalBuild = B.build;
 // Inventory of option objects used by the suites (test.mjs, test-t3/t4/t5, test-t2b, test-t2c, baseline):
 const VARIANTS = { noT2b: "historical T5 variant", noT2c: "historical T2b variant", presence: "historical presence-ON variant" };
-const RC_LABEL = "MCFITUR-31 — Release Candidate / Ready for Manual Testing (not production-ready)"; // build.js default-stage header
 const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
 const record = (o) => fs.appendFileSync(LOG, JSON.stringify({ suite: SUITE, pid: process.pid, ...o }) + "\n");
 
@@ -64,10 +68,11 @@ function providedBuild(src = B.SRC, out = B.TMP_OUT, opts) {
   fs.writeFileSync(out, bytes);
   const written = fs.readFileSync(out);
   if (!written.equals(bytes)) fail("copy of the generated artifact is not byte-identical");
-  const first = bytes.subarray(0, Math.min(bytes.length, 4096)).toString("utf8").split("\n")[0];
-  const stage = first.startsWith(`/* ${RC_LABEL}.`) ? B.STAGE : null;
+  const p = readProvenance(DIST);
+  const provenanceErrors = p.error ? [p.error] : validateProvenance(p.record, written);
+  const stage = !provenanceErrors.length && p.record.lineage.stage === B.STAGE ? B.STAGE : null;
   const r = { out, stage, bytes: written.length, sha256: sha(written) };
-  record({ requestedSrc: path.basename(src), requestedOpts: opts ?? null, provider: "generated", artifact: path.relative(ROOT, DIST).split(path.sep).join("/"), bytes: r.bytes, sha256: r.sha256, stageDerivedFromHeader: stage, classification: "generated-artifact (suites append test-only exports when loading: instrumented-derived)" });
+  record({ requestedSrc: path.basename(src), requestedOpts: opts ?? null, provider: "generated", artifact: path.relative(ROOT, DIST).split(path.sep).join("/"), bytes: r.bytes, sha256: r.sha256, stageDerivedFromProvenance: stage, provenanceErrors, classification: "generated-artifact (suites append test-only exports when loading: instrumented-derived)" });
   return r;
 }
 

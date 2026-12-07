@@ -8,8 +8,11 @@ Penjelasan lengkap, matriks cakupan, dan batasan ada di `docs/MCFITUR-34-GENERAT
 
 | Tujuan | Perintah (dari `notion-setup/`) |
 |---|---|
-| Gerbang penuh (build sekali + semua langkah) | `node scripts/verify-all.mjs` |
-| Putaran cepat pengembang (bukan gerbang) | `node scripts/verify-all.mjs --quick` |
+| Gerbang penuh (Track H + Track A + P1, build sekali) | `node scripts/verify-all.mjs` (= `--track all`) |
+| Track H saja: baseline historis MCFITUR-31 | `node scripts/verify-all.mjs --track historical` |
+| Track A saja: artefak aktif + provenance | `node scripts/verify-all.mjs --track active` |
+| Putaran cepat pengembang (bukan gerbang, ditolak `release.mjs`) | `node scripts/verify-all.mjs --quick` |
+| Tes transisi Engineering Gate (fixture temp) | `node scripts/tests/transition.test.mjs` |
 | Suite lama, mode historis (7 suite, 666/0/23) | `node alat-uji/mcfitur34/run-legacy.mjs --mode historical` |
 | Suite lama, mode kompatibilitas dist (5 suite, 567/0/20) | `node alat-uji/mcfitur34/run-legacy.mjs --mode dist` |
 | Regresi fungsional | `node alat-uji/mcfitur34/test-regression.mjs` |
@@ -27,7 +30,8 @@ Jalankan `node scripts/build.mjs` dulu jika menjalankan satu file secara langsun
 | `frontend.mjs` | Dekode `app.js` (aset `Fn`) dari artefak dan simulasi polling dengan sandbox MCFITUR-31. Hasilnya **disimulasikan**, bukan trafik browser. |
 | `dist-provider.mjs` | Shim **transisional** (preload `--import`): `build()` default pada suite lama mengembalikan byte `dist/worker.js`. Varian historis tetap dibangun secara historis. Opsi lain ditolak. Setiap panggilan dicatat (provenance). |
 | `run-legacy.mjs` | Menjalankan suite MCFITUR-31 yang tidak diubah dalam dua mode, lalu memeriksa kode keluar, kesegaran hasil, jumlah, provenance, dan asersi khusus-historis. |
-| `historical-only.json` | Jumlah yang diharapkan per suite/mode, panggilan provider yang diharapkan, dan daftar asersi yang terikat pada pipeline historis. Asersi ini tetap aktif dan **tidak** di-skip. |
+| `historical-only.json` | Isinya:<br>• jumlah yang diharapkan per suite/mode;<br>• panggilan provider yang diharapkan;<br>• registri HC01–HC23 untuk asersi yang terikat pada pipeline historis (35 cek), lengkap dengan ekuivalen Track A-nya;<br>• `activeReference`;<br>• `declaredDivergences` (kosong).<br>Asersi tetap aktif dan **tidak** di-skip. |
+| `active-equivalents.mjs` | 8 ekuivalen Track A (aset, patch klien, lineage, flag presence, baca kritis) dan aturan klasifikasi divergensi yang dideklarasikan. Lihat `docs/ENGINEERING-GATE-SOURCE-OF-TRUTH.md` §6. |
 | `test-regression.mjs` | Otorisasi, forum, notifikasi, tugas, email/digest, push, cron, presence, kegagalan, cache isolate (terinstrumentasi), dan polling frontend (disimulasikan). |
 | `test-resources.mjs`, `resource-baseline.json` | Jumlah operasi dibandingkan dengan angka terukur MCFITUR-33. Ada tiga jenis asersi: exact, budget, dan characterized. |
 | `test-known-issues.mjs`, `known-issues.json` | KI-01…KI-09 dan CH-01. Jika masih terjadi, hasilnya `KNOWN ISSUE REPRODUCED`, bukan PASS. Perubahan perilaku menghasilkan `BEHAVIOR CHANGED — REVIEW REQUIRED`. |

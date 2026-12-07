@@ -488,3 +488,40 @@ Checklist di atas adalah catatan historis dan tidak diubah.
   - verifikasi kuota KV harian sesudah deploy;
   - uji manual penuh (bagian C) dan uji browser/ponsel lokal (T7B.3, tetap DEFERRED);
   - pembaruan Notion.
+
+## H. Rilis berbasis sumber (Engineering Gate G4 — **berlaku hanya sesudah aktivasi G5**)
+
+Bagian A–G di atas tetap menjadi catatan historis MCFITUR-31. Bagian ini menjelaskan alur sesudah `src/legacy/` diaktifkan sebagai sumber otoritatif (`docs/ENGINEERING-GATE-SOURCE-OF-TRUTH.md`). Sebelum G5, `scripts/release.mjs` menolak membuat snapshot.
+
+### H1. Kandidat rilis (developer, tanpa akses produksi)
+
+1. Perubahan sudah di-merge lewat PR ke `development`, dan run hosted `regression` (`--track all`) untuk commit itu SUCCESS.
+2. Checkout bersih di commit tersebut: `git status` kosong, tidak ada berkas untracked.
+3. `node scripts/verify-all.mjs`, yaitu mode penuh `--track all`. Semua 14 langkah (H1–H4, A1–A9, P1) harus PASS. `--quick` atau satu track saja ditolak `release.mjs`.
+4. `node scripts/release.mjs --id <n> --check` harus mencetak `"eligible": true`. Dengan `--check`, tidak ada berkas yang ditulis.
+5. `node scripts/release.mjs --id <n>` membuat `worker-v2-MCFITUR-<n>.js`, menyalin byte per byte lalu memverifikasi ulang, dan mencetak catatan rilis berisi: ID, sha256, ukuran, commit sumber, digest fragmen dan manifest, run verifikasi, dan `rollbackTo`.
+6. Salin catatan itu ke `docs/RELEASE_NOTES_MCFITUR<n>.md`, lalu commit snapshot dan catatan lewat PR yang di-review. Snapshot tidak pernah diubah atau ditimpa sesudahnya.
+
+`release.mjs` menolak rilis dalam keadaan berikut (tidak ada yang ditulis):
+- bukti verifikasi hilang, gagal, `--quick`, atau tidak mencakup `--track all`;
+- bukti dibuat di commit lain atau di tree kotor;
+- `src/legacy/` berubah sesudah verifikasi;
+- `dist/worker.js` atau catatan provenance-nya berbeda dari yang diverifikasi;
+- ID tidak valid atau tidak lebih besar dari snapshot terakhir;
+- target sudah ada.
+
+### H2. Deploy manual ke Cloudflare (pemilik, **hanya dengan persetujuan deploy eksplisit**)
+
+1. Catat versi aktif sekarang dulu, untuk rollback: *Workers & Pages → Worker → Deployments*, salin ID versi aktif.
+2. Buka *Edit Code*, tempel seluruh isi `worker-v2-MCFITUR-<n>.js`, lalu *Deploy*. Tidak ada perubahan secret, binding KV, atau cron kecuali disetujui terpisah.
+3. Buka situs dan lakukan hard refresh (Ctrl/Cmd + Shift + R).
+4. Jalankan smoke test minimal F5. Catat tanggal, ID versi Cloudflare baru, dan hasilnya di catatan rilis.
+
+### H3. Rollback
+
+- **Cepat:** *Deployments → Rollback* ke ID versi yang dicatat di langkah H2.1.
+- **Berbasis berkas:** tempel ulang snapshot `rollbackTo` dari catatan rilis (snapshot sebelumnya, tidak pernah diubah), lalu *Deploy* dan hard refresh.
+- **Sesudah rollback:**
+  - catat kejadiannya di catatan rilis;
+  - jangan menghapus snapshot yang gagal;
+  - perbaikan berikutnya dibuat sebagai rilis baru dengan ID yang lebih besar.

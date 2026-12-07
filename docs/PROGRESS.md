@@ -1129,3 +1129,44 @@ Disetujui pemilik setelah checkpoint R0 `4e6cf4044a9fdc9fe7c0caf21b17c11b2a71498
   - Verifikasi: edit fragmen yang sah tetap bisa di-build, tetapi identitas gagal dan fragmennya disebut; artefak 1 bit berubah, +1 byte, CRLF, atau hilang semuanya terdeteksi.
 - **Artefak historis tidak berubah:** blob v31 `32db6869…` dan v30 `02b665f4…`.
 - **Berikutnya:** review F0 → (bila disetujui) commit checkpoint lokal. Peralihan sumber kebenaran ke fragmen dan migrasi harness tes adalah keputusan dan tugas terpisah.
+
+## Engineering Gate G1–G4 — Transisi sumber kebenaran (7 Des 2026) — status **Waiting for Approval** (checkpoint lokal belum di-stage/commit; G5 belum diotorisasi)
+
+- **Prasyarat diterima:** MCFITUR-34 selesai. Run hosted 47708574921 (`020b754`), 47708767387 dan 47708772642 (`0fe6f3a`) SUCCESS. Batasan bukti dicatat di `docs/ENGINEERING-GATE-SOURCE-OF-TRUTH.md` §1.
+- **Branch:** `refactor/source-of-truth-transition` (dari `0fe6f3a`).
+- **G1:** kebijakan tiga identitas dan kepemilikan sumber dicatat di `docs/ENGINEERING-GATE-SOURCE-OF-TRUTH.md`. Usulan perubahan `CLAUDE.md` ada di lampiran A dan belum diterapkan.
+- **G2:**
+  - Track H dan Track A dipisahkan.
+  - Provenance artefak ditambahkan (`dist/worker.js.provenance.json`).
+  - Pemetaan 32 + 3 asersi historis selesai (HC01–HC23) dengan 8 ekuivalen Track A dan aturan divergensi yang dideklarasikan (saat ini 0).
+  - Validasi deklarasi divergensi ditambahkan (tidak valid, tidak disetujui, atau basi → FAIL).
+  - 44 tes transisi ditambahkan.
+- **G3:** `regression.yml` menjalankan `node scripts/verify-all.mjs --track all` dalam satu job. Pin action, izin, dan `fetch-depth: 0` tetap.
+- **G4:** `scripts/release.mjs` ditambahkan. Utilitas ini menolak rilis sebelum G5, dan prosedur rilis ada di `docs/RELEASE_CHECKLIST.md` §H.
+- **Hasil lokal** (Windows, Node 24.14.0):
+
+  | Track | Langkah | Hasil |
+  |---|---|---|
+  | H | H1 | 17/17 |
+  | H | H2 | 27/27 |
+  | H | H3 | 666/0/23 |
+  | H | H4 | 13/13 |
+  | A | A1 | sha `6ef74713…` (kanonik) |
+  | A | A2 | 22/22 |
+  | A | A3 | 31/0/0 |
+  | A | A4 | 567 + 0 declared / 0 / 20, ekuivalen 8/8 |
+  | A | A5 | 33/33 skenario, 119 cek, jaringan tak terduga 0 |
+  | A | A6 | 101 asersi |
+  | A | A7 | 10/10 |
+  | A | A8 | 30/30 |
+  | A | A9 | 44/44 |
+  | — | P1 (bridge) | 34/34 |
+
+- **Tidak diubah:**
+  - fragmen `src/legacy/` dan logika aplikasi;
+  - artefak historis;
+  - suite MCFITUR-31;
+  - pengukuran MCFITUR-33;
+  - baseline sumber daya dan known issue;
+  - hash historis.
+- **Berikutnya:** review owner → staging/commit → PR → run hosted → keputusan G5 terpisah.
