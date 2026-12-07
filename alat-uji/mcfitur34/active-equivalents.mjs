@@ -15,6 +15,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { readProvenance, validateProvenance, LINEAGE } from "../../scripts/source-policy.mjs";
@@ -36,6 +37,7 @@ export const EQUIVALENTS = {
   "AE-LINEAGE": "validated provenance: record matches the artifact bytes and carries the MCFITUR-31 fragment lineage (stage T2c)",
   "AE-PRESENCE-FLAG": "the presence switch is exactly one server line 'var MC31_PRESENCE = !1;' (OFF) and does not occur in app.js",
   "AE-CRITICAL-READS": "no critical-key read reverted to the non-strict M() fallback (count ≤ reference)",
+  "AE-NOTIF-READS": "MCFITUR-35A (HC24): every raw KV get beyond the reference is the single one inside mc35ReadList; no new delay/retry construct; M(), U(), the strict-key rule and its cache bypass unchanged and mc35Put delegates strict keys to U(); runtime: successful-path KV counts equal the reviewed expectations, failure paths read each key at most once and schedule no retry delay",
 };
 
 // Structural validation of the reviewed divergence declarations. An invalid declaration is never used (neither to accept a
@@ -125,7 +127,70 @@ export function evaluateEquivalents(artifactFile, registry, declarations = []) {
     const a = (artText.match(CRITICAL_NON_STRICT) || []).length, r = (refText.match(CRITICAL_NON_STRICT) || []).length;
     return { ok: a <= r, info: `${a} non-strict critical reads (reference ${r})` };
   });
+  put("AE-NOTIF-READS", () => notifReads(artifactFile, artText, refText));
   return { results: R, reference: { file: ref.file, sha256: ref.sha256 } };
+}
+
+// ---------------------------------------------------------------- AE-NOTIF-READS (MCFITUR-35A, HC24)
+// Source part: attribution of every additional raw KV get, absence of new delay / retry constructs, unchanged helper
+// contracts. Runtime part: alat-uji/mcfitur35a/runtime-reads.mjs on the same artifact (separate process, mock KV/network).
+const RAW_GET = /\.MC_KV\.get\(/g;
+const DELAY = /\b(?:setTimeout|setInterval|scheduler\.wait)\(/g;
+const count = (s, re) => (s.match(re) || []).length;
+// a top-level function of the legacy fragments: from its declaration line to the first line that is exactly "}"
+function fnBody(text, decl) {
+  const i = text.indexOf("\n" + decl);
+  if (i < 0) return null;
+  const j = text.indexOf("\n}\n", i + 1);
+  return j < 0 ? null : text.slice(i + 1, j + 2);
+}
+const STRICT_LINES = [
+  /^ {2}mc31StrictKeyRe = .*$/m,
+  "if (mc31IsStrictKey(e)) return (Ht.miss++, a.get(e));",
+  "if (mc31IsStrictKey(e)) return void (await a.put(e, i, t), Ht.write++);",
+  "if (mc31IsStrictKey(e)) return void (await a.delete(e));",
+];
+export function notifReadsSource(artText, refText) {
+  const errs = [], info = [];
+  const body = fnBody(artText, "async function mc35ReadList(a, e) {");
+  const putBody = fnBody(artText, "async function mc35Put(a, e, i, t) {");
+  const rawA = count(artText, RAW_GET), rawR = count(refText, RAW_GET), inBody = body ? count(body, RAW_GET) : 0;
+  info.push(`raw KV get ${rawA} (reference ${rawR}, in mc35ReadList ${inBody})`);
+  if (body ? !(inBody === 1 && rawA - inBody === rawR) : rawA !== rawR) errs.push(`raw KV get calls not attributable to mc35ReadList: ${rawA} vs reference ${rawR} (+${inBody} in mc35ReadList)`);
+  const dA = count(artText, DELAY), dR = count(refText, DELAY);
+  info.push(`delay constructs ${dA} (reference ${dR})`);
+  if (dA > dR) errs.push(`new delay construct(s): ${dA} > reference ${dR}`);
+  for (const [name, b] of [["mc35ReadList", body], ["mc35Put", putBody]]) if (b && /\b(?:for|while|do)\b|setTimeout|setInterval|retry|attempt/i.test(b)) errs.push(`${name} contains a loop / retry / delay construct`);
+  if (!!body !== !!putBody) errs.push("mc35ReadList and mc35Put must be present together");
+  if (putBody && !putBody.includes("if (mc31IsStrictKey(e)) return (await U(a, e, i, t), !0);")) errs.push("mc35Put does not delegate strict keys to U()");
+  for (const decl of ["async function M(a, e, i) {", "async function U(a, e, i, t) {", "function mc31IsStrictKey(k) {", "async function mc31MS(a, e, i) {"]) {
+    const a = fnBody(artText, decl), r = fnBody(refText, decl);
+    if (!a || a !== r) errs.push(`${decl.replace(/ \{$/, "")} differs from the reference (global contract changed)`);
+  }
+  for (const l of STRICT_LINES) {
+    const pick = (t) => (typeof l === "string" ? (t.includes(l) ? l : null) : (t.match(l) || [null])[0]);
+    const a = pick(artText), r = pick(refText);
+    if (!r || a !== r) errs.push(`strict-key rule or its cache bypass changed: ${String(l).slice(0, 60)}`);
+  }
+  return { ok: !errs.length, info: [...info, ...errs].join("; ") };
+}
+export function notifReadsRuntime(artifactFile) {
+  const script = path.join(ROOT, "alat-uji", "mcfitur35a", "runtime-reads.mjs");
+  if (!fs.existsSync(script)) return { ok: false, info: "runtime check alat-uji/mcfitur35a/runtime-reads.mjs missing" };
+  const env = { ...process.env, MC34_DIST: artifactFile };
+  for (const k of ["MC34_GZIP_LOG", "MC34_GZIP_CONTEXT"]) delete env[k];
+  env.NODE_OPTIONS = (env.NODE_OPTIONS || "").split(/\s+/).filter((o) => o && !o.includes("gzip-os-adapter")).join(" ");
+  const r = spawnSync(process.execPath, [script], { cwd: ROOT, env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 10 * 60e3 });
+  let j = null;
+  try { j = JSON.parse((r.stdout || "").trim().split("\n").pop()); } catch {}
+  if (!j || !Array.isArray(j.checks)) return { ok: false, info: `runtime check produced no result (exit ${r.status}) ${(r.stderr || "").slice(0, 200)}` };
+  const bad = j.checks.filter((c) => !c.ok);
+  return { ok: r.status === 0 && j.ok === true && !bad.length && j.checks.length > 0, info: bad.length ? "runtime: " + bad.map((c) => `${c.label} (${c.info.slice(0, 120)})`).join(" | ") : `runtime ${j.checks.length}/${j.checks.length} checks` };
+}
+function notifReads(artifactFile, artText, refText) {
+  const s = notifReadsSource(artText, refText);
+  const r = notifReadsRuntime(artifactFile);
+  return { ok: s.ok && r.ok, info: `${s.info}; ${r.info}` };
 }
 
 // Pure decision for one failing dist-mode check (exported for the negative-path / transition tests).

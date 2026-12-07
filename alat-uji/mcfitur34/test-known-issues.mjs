@@ -4,6 +4,15 @@
 //   BEHAVIOR CHANGED — REVIEW REQUIRED      any other observation, including the correct behaviour (possible fix) → exit 1
 //   FAIL                                    scenario could not run, precondition failed, or unexpected network access → exit 1
 //
+// Lifecycle (MCFITUR-35A, approval MCFITUR-35A-PHASE-3-OWNER-APPROVAL; see the registry "about"):
+//   canonical artifact (sha256 = activeReference of historical-only.json): the observation is compared with
+//     'historicalExpected' when present (historical reproduction), otherwise with 'expected';
+//   active artifact: the observation is compared with 'expected' and, when the entry has 'mitigationExpected', the
+//     mitigation observation (server-side summary / preservation) must match it too. Entries with lifecycle
+//     'partially-mitigated' stay open: KNOWN ISSUE REPRODUCED (partially mitigated). An entry with lifecycle 'resolved' is
+//     RESOLVED — VERIFIED only when observation and mitigation match AND the correctness rule holds; anything else is
+//     BEHAVIOR CHANGED — REVIEW REQUIRED. Its correctness evidence (mandatory step A10) is listed in the result.
+//
 // usage: node alat-uji/mcfitur34/test-known-issues.mjs
 //   env MC34_DIST=<file> · env MC34_KNOWN_ISSUES=<file> (negative-path tests)
 import fs from "node:fs";
@@ -16,6 +25,14 @@ const regFile = process.env.MC34_KNOWN_ISSUES ? path.resolve(process.env.MC34_KN
 if (!fs.existsSync(regFile)) { console.error("FAIL  known-issue registry missing: " + path.basename(regFile)); process.exit(1); }
 const REG = JSON.parse(fs.readFileSync(regFile, "utf8")).entries;
 const A = await loadArtifact();
+const REFERENCE_SHA = JSON.parse(fs.readFileSync(path.join(HERE, "historical-only.json"), "utf8")).activeReference.sha256;
+const CANONICAL = A.meta.sha256 === REFERENCE_SHA;
+const LIFECYCLES = new Set(["open", "partially-mitigated", "resolved"]);
+const badLife = Object.entries(REG).filter(([, e]) => (e.lifecycle !== undefined && !LIFECYCLES.has(e.lifecycle)) || (e.lifecycle && e.lifecycle !== "open" && (!e.historicalExpected || !e.approval || !Array.isArray(e.correctnessEvidence) || !e.correctnessEvidence.length)) || (e.lifecycle === "resolved" && !e.mitigationExpected)).map(([k]) => k);
+if (badLife.length) { console.error("FAIL  invalid lifecycle record (unknown lifecycle, or mitigated/resolved without historicalExpected, approval, correctnessEvidence; resolved without mitigationExpected): " + badLife.join(", ")); process.exit(1); }
+// MCFITUR-35A aggregate PII-free server-side summary (one log line per notification fan-out)
+const SUM_RE = /^MCFITUR-35A notifikasi tidak lengkap: (\{.*\})$/;
+const summariesOf = (s) => (s.logs || []).map((l) => String(l).match(SUM_RE)).filter(Boolean).map((m) => JSON.parse(m[1]));
 const mod = A.mod, modB = await A.reload("B");
 await warmup(mod);
 
@@ -32,10 +49,11 @@ R["KI-01"] = () => run("KI-01", M28, base(hist30()), async (sc, ck) => {
   const r = await post(sc);
   ck(proj(sc.kv).chat.length === 1, "precondition: primary write succeeded");
   const lens = R27.map((u) => notifs(sc.kv, u).length);
+  sc.mit = { notifWrites: sc.kv.stats.log.filter((l) => l.op === "put" && l.cat === "notif:*").length };
   return { httpStatus: r.status, recipientsWithHistoryLoss: lens.filter((n) => n < 30).length, historyLengthAfter: Math.max(...lens) };
-}, { faults: { get: (k) => /^notif:/.test(k) } });
+}, { faults: { get: (k) => /^notif:/.test(k) } }).then((s) => { const x = summariesOf(s).filter((o) => o.scope === "notif"); s.mitigation = { reportedTotal: x.reduce((a, o) => a + (o.total || 0), 0), reportedReadFail: x.reduce((a, o) => a + (o.readFail || 0), 0), notifWrites: s.mit?.notifWrites ?? null }; return s; });
 R["KI-02"] = async () => {
-  const out = {}, all = [];
+  const out = {}, all = [], mit = {};
   for (const [id, k] of [["F2", 1], ["F3", 14], ["F4", 27]]) {
     const s = await run("KI-02/" + id, M28, base(hist30()), async (sc, ck) => {
       const r = await post(sc);
@@ -44,14 +62,17 @@ R["KI-02"] = async () => {
       return { httpStatus: r.status, notifSucceeded: n.notifSucceeded, notifFailed: n.notifFailed };
     }, failAfter(k));
     out[id] = s.observed; all.push(s);
+    const x = summariesOf(s).filter((o) => o.scope === "notif");
+    mit[id] = { reportedOk: x.length === 1 ? x[0].ok : null, reportedWriteFail: x.length === 1 ? x[0].writeFail : null };
   }
-  return { observed: out, checks: all.flatMap((s) => s.checks), ok: all.every((s) => s.ok) };
+  return { observed: out, mitigation: mit, checks: all.flatMap((s) => s.checks), ok: all.every((s) => s.ok) };
 };
 R["KI-03"] = () => run("KI-03", M28, base({ ...GOOGLE, ...nmail(R27, "harian") }), async (sc, ck) => {
   const r = await post(sc);
   ck(proj(sc.kv).chat.length === 1, "precondition: primary write succeeded");
+  sc.mit = { digestIdxOps: sc.kv.stats.log.filter((l) => l.cat === "digestidx").length };
   return { httpStatus: r.status, notifSucceeded: notifPut(sc.kv).notifSucceeded, digestEntries: R27.filter((u) => (sc.kv.json("digest:" + u.email) || []).length).length, failedDigestPuts: sc.kv.stats.log.filter((l) => l.op === "put" && !l.ok && /^digest/.test(l.cat)).length };
-}, { faults: { put: (k) => /^digest/.test(k) } });
+}, { faults: { put: (k) => /^digest/.test(k) } }).then((s) => { const x = summariesOf(s).filter((o) => o.scope === "notif"); s.mitigation = { reportedDigestWriteFail: x.reduce((a, o) => a + (o.digestWriteFail || 0), 0), digestIdxOps: s.mit?.digestIdxOps ?? null }; return s; });
 
 // controlled concurrency: two module instances (two simulated isolates) + barrier after the shared read
 function barrier(target, n = 2) {
@@ -115,6 +136,13 @@ R["CH-01"] = async () => {
 };
 
 async function run(id, people, seed, body, kvOpts) {
+  let scRef = null;
+  const wrapped = (sc, ck) => { scRef = sc; return body(sc, ck); };
+  const res = await runInner(id, people, seed, wrapped, kvOpts);
+  if (scRef && scRef.mit) res.mit = scRef.mit;
+  return res;
+}
+async function runInner(id, people, seed, body, kvOpts) {
   return scenario(id, people, seed, async (sc, ck) => { sc.metricsNow = () => ({ gmailMessages: sc.net.n["gmail messages"] || 0 }); return body(sc, ck); }, { mod, kvOpts, extraMods: { B: modB } });
 }
 
@@ -135,18 +163,28 @@ const rows = [];
 for (const [id, e] of Object.entries(REG)) {
   let s;
   try { s = await R[id](); } catch (err) { s = { ok: false, checks: [{ ok: false, label: "reproduction ran", info: err.message }], observed: null }; }
+  const lifecycle = e.lifecycle || "open";
+  const historical = CANONICAL && !!e.historicalExpected;
+  const expected = historical ? e.historicalExpected : e.expected;
+  const mitigationRequired = !CANONICAL && !!e.mitigationExpected;
+  const mitigationOk = !mitigationRequired || deepEq(s.mitigation ?? null, e.mitigationExpected);
+  const isCorrect = !!(s.observed && correct[id](s.observed));
   let status;
   if (!s.ok || !s.observed) status = "FAIL";
-  else if (deepEq(s.observed, e.expected)) status = "KNOWN ISSUE REPRODUCED";
-  else status = "BEHAVIOR CHANGED — REVIEW REQUIRED";
-  rows.push({ id, title: e.title, source: e.source, ticket: e.ticket, classification: e.classification, category: s.category || "F (exact artifact)", status, possiblyFixed: !!(s.observed && correct[id](s.observed)), expected: e.expected, observed: s.observed, failedChecks: (s.checks || []).filter((c) => !c.ok) });
+  else if (!deepEq(s.observed, expected) || !mitigationOk) status = "BEHAVIOR CHANGED — REVIEW REQUIRED";
+  else if (!historical && lifecycle === "resolved") status = isCorrect ? "RESOLVED — VERIFIED" : "BEHAVIOR CHANGED — REVIEW REQUIRED";
+  else status = "KNOWN ISSUE REPRODUCED";
+  rows.push({ id, title: e.title, source: e.source, ticket: e.ticket, classification: e.classification, category: s.category || "F (exact artifact)", lifecycle, comparedWith: historical ? "historicalExpected (canonical artifact)" : "expected (active artifact)", status, possiblyFixed: isCorrect, expected, observed: s.observed, historicalExpected: e.historicalExpected, mitigationExpected: mitigationRequired ? e.mitigationExpected : undefined, mitigationObserved: mitigationRequired ? s.mitigation ?? null : undefined, correctnessEvidence: e.correctnessEvidence, failedChecks: (s.checks || []).filter((c) => !c.ok) });
 }
 for (const r of rows) {
-  console.log(fmt(r.status === "KNOWN ISSUE REPRODUCED" ? "KNOWN" : r.status === "FAIL" ? "FAIL" : "REVIEW", `${r.id} ${r.title}  [${r.status}]${r.possiblyFixed ? " (correct behaviour observed — possible fix)" : ""}`));
-  if (r.status !== "KNOWN ISSUE REPRODUCED") console.log(`           expected ${JSON.stringify(r.expected)}\n           observed ${JSON.stringify(r.observed)}`);
+  const tag = r.status === "KNOWN ISSUE REPRODUCED" ? "KNOWN" : r.status === "RESOLVED — VERIFIED" ? "RESOLVED" : r.status === "FAIL" ? "FAIL" : "REVIEW";
+  const note = r.status === "KNOWN ISSUE REPRODUCED" && r.lifecycle === "partially-mitigated" ? " (partially mitigated — still open; mitigation verified)" : r.status === "RESOLVED — VERIFIED" ? ` (correctness evidence: ${(r.correctnessEvidence || []).join("; ")})` : r.possiblyFixed && r.status !== "KNOWN ISSUE REPRODUCED" ? " (correct behaviour observed — possible fix)" : "";
+  console.log(fmt(tag, `${r.id} ${r.title}  [${r.status}]${note}`));
+  if (r.historicalExpected && !CANONICAL) console.log(`           historical (canonical MCFITUR-31) ${JSON.stringify(r.historicalExpected)} — preserved; compared only when this suite runs on the canonical artifact (not in this run)`);
+  if (r.status !== "KNOWN ISSUE REPRODUCED" && r.status !== "RESOLVED — VERIFIED") console.log(`           expected ${JSON.stringify(r.expected)}\n           observed ${JSON.stringify(r.observed)}${r.mitigationExpected ? `\n           mitigation expected ${JSON.stringify(r.mitigationExpected)} observed ${JSON.stringify(r.mitigationObserved)}` : ""}`);
   for (const c of r.failedChecks) console.log("           ✗ " + c.label + (c.info ? "  — " + c.info : ""));
 }
 const cnt = (s) => rows.filter((r) => r.status === s).length;
-const file = writeResult("known-issue-results", { suite: "test-known-issues", artifact: A.meta, registry: path.basename(regFile), summary: { entries: rows.length, reproduced: cnt("KNOWN ISSUE REPRODUCED"), reviewRequired: cnt("BEHAVIOR CHANGED — REVIEW REQUIRED"), failed: cnt("FAIL") }, elapsedMs: Math.round(performance.now() - t0), rows });
-console.log(`\n${cnt("KNOWN ISSUE REPRODUCED")}/${rows.length} KNOWN ISSUE REPRODUCED (not correctness passes), ${cnt("BEHAVIOR CHANGED — REVIEW REQUIRED")} review required, ${cnt("FAIL")} FAIL → ${file}`);
-process.exit(cnt("KNOWN ISSUE REPRODUCED") === rows.length ? 0 : 1);
+const file = writeResult("known-issue-results", { suite: "test-known-issues", artifact: A.meta, registry: path.basename(regFile), canonical: CANONICAL, summary: { entries: rows.length, reproduced: cnt("KNOWN ISSUE REPRODUCED"), partiallyMitigated: rows.filter((r) => r.status === "KNOWN ISSUE REPRODUCED" && r.lifecycle === "partially-mitigated").length, resolvedVerified: cnt("RESOLVED — VERIFIED"), reviewRequired: cnt("BEHAVIOR CHANGED — REVIEW REQUIRED"), failed: cnt("FAIL") }, elapsedMs: Math.round(performance.now() - t0), rows });
+console.log(`\n${cnt("KNOWN ISSUE REPRODUCED")}/${rows.length} KNOWN ISSUE REPRODUCED (not correctness passes), ${cnt("RESOLVED — VERIFIED")} RESOLVED — VERIFIED, ${cnt("BEHAVIOR CHANGED — REVIEW REQUIRED")} review required, ${cnt("FAIL")} FAIL [${CANONICAL ? "canonical artifact: historical expectations" : "active artifact"}] → ${file}`);
+process.exit(cnt("KNOWN ISSUE REPRODUCED") + cnt("RESOLVED — VERIFIED") === rows.length ? 0 : 1);

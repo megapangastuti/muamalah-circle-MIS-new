@@ -48,7 +48,7 @@ Panduan lengkap: `alat-uji/local-dev/README.md`.
 ```
 Jalankan npm --prefix alat-uji/local-dev run smoke, lalu node scripts/verify-all.mjs --track all. Laporkan hasil apa adanya.
 ```
-Hasil wajib `verify-all`: **13 PASS, 0 FAIL, 0 NOT RUN, 1 NOT APPLICABLE**. Tes yang tidak dijalankan jangan ditulis PASS.
+Hasil wajib `verify-all`: **14 PASS, 0 FAIL, 0 NOT RUN, 1 NOT APPLICABLE** (sejak MCFITUR-35A menambah stage wajib A10; sebelumnya 13 PASS). Tes yang tidak dijalankan jangan ditulis PASS.
 
 **7. Periksa file yang berubah**
 ```

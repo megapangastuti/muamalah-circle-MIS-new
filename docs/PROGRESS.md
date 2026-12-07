@@ -1246,3 +1246,44 @@ Disetujui pemilik setelah checkpoint R0 `4e6cf4044a9fdc9fe7c0caf21b17c11b2a71498
 - **Tidak diubah:** sumber aplikasi, `dist/`, artefak historis, baseline, registri, workflow CI, tes, dan pengaturan GitHub.
 - **Backlog opsional:** T7B.3 pratinjau aman lewat ngrok (belum disetujui). MCFITUR-35B dan MCFITUR-37 tetap butuh persetujuan pemilik.
 - **Berikutnya:** pemilik menerapkan ruleset → verifikasi read-only lewat API publik → PR dokumen ini ke `development` sebagai uji pertama ruleset.
+
+## MCFITUR-35A — Integritas riwayat notifikasi dan digest (7 Des 2026) — status **Ready for Testing** (belum di-stage/commit; UAT browser, CI hosted dan produksi belum diverifikasi; MCFITUR-35A belum dinyatakan selesai)
+
+- Branch `fix/mcfitur-35a-notification-history` dari `development` `0ccf38e`. Laporan lengkap: `docs/MCFITUR-35A-NOTIFICATION-INTEGRITY.md`.
+- **Phase 2** (A–E + F1; aplikasi hanya di `src/legacy/14-legacy-t.js`, `19-legacy-ye-mc31-kv.js`, `20-notifications-Q.js`):
+  - Baca KV yang gagal, JSON rusak, atau bentuk data salah tidak lagi menimpa riwayat notifikasi, digest, atau `digestidx`.
+  - Kegagalan diisolasi per penerima.
+  - Server mencatat satu ringkasan agregat tanpa PII.
+  - Kontrak `M()`/`U()`, skema, TTL, status HTTP, dan aset frontend tidak berubah.
+- **Phase 3** (approval `MCFITUR-35A-PHASE-3-OWNER-APPROVAL`, diterima pemilik):
+  - Divergence HC21, HC23, dan HC24 (baru) dideklarasikan.
+  - Equivalent `AE-NOTIF-READS` (source + runtime), dengan negative test T3.16.
+  - KI-01 resolved (RESOLVED — VERIFIED).
+  - KI-02 dan KI-03 partially-mitigated (tetap terbuka).
+  - Stage wajib **A10** di `MANDATORY_STEPS`, dipakai bersama oleh verify-all dan release.mjs.
+  - Validasi evidence A10, dengan negative test T4.14 dan T5.5.
+- **Phase 4:** dokumentasi; `CLAUDE.md` §17 kini menurunkan penerimaan dari kebijakan stage wajib; tinjauan scope; verifikasi final.
+- **Keterbatasan terpisah (C07):**
+  - Gagal hapus digest di cron membuat digest yang sudah terhapus hilang sebelum terkirim (tes: 4 entri).
+  - Ini perilaku lama, bukan regresi. C07 dipertahankan sebagai karakterisasi, bukan bukti kebenaran.
+  - Usulan backlog **MCFITUR-37A — Digest Delivery and Cleanup Reliability** (prioritas Tinggi; belum disetujui atau dikerjakan).
+- **Artifact aktif** `dist/worker.js`: sha256 `87629dca3e52c450b80ef7a18f6e4d78b2947a5ef58d966cea8b447ba68cca89`, 1.367.555 byte, 36 fragmen.
+  - Byte-identik sejak Phase 2. Build deterministik (dua build identik).
+  - Perubahan dokumentasi tidak membutuhkan artifact baru.
+- **verify-all penuh (Phase 3, lokal Windows):** **14 PASS (H1–H4, A1–A10), 0 FAIL, 0 NOT RUN, 1 NOT APPLICABLE (P1)**.
+  - Track H tidak berubah: H1 17/17, H2 27/27, H3 666/0/23, H4 13/13.
+  - A4: 564 PASS + 3 declared divergence / 0 FAIL / 20 skipped, ekuivalen 9/9.
+  - A7: 9 tereproduksi (2 partially mitigated) + 1 RESOLVED — VERIFIED.
+  - A9: 49/49.
+  - A10: 46/46 skenario, 191 cek kebenaran, 63 assertion resource.
+- **Verifikasi final Phase 4 (lokal Windows):**
+  - verify-all penuh: hasilnya sama (**14 PASS, 0 FAIL, 0 NOT RUN, 1 NOT APPLICABLE**; A9 49/49; A10 46/191/63), exit 0.
+  - `verify-artifact --track active`: 22/22 (provenance, freshness, determinism).
+  - Smoke lokal T7B.2 pada artifact `87629dca…`:
+    - Phase 1: 85 PASS / 0 FAIL / 1 NOT VERIFIED (E7).
+    - Phase 2: 60 PASS / 0 FAIL / 1 NOT VERIFIED (A37).
+- **Pending / NOT RUN:**
+  - UAT browser pemilik (checklist di laporan §7).
+  - CI hosted, verifikasi produksi.
+  - Tes terhadap snapshot MCFITUR-31 (diblokir kontrol privasi; tidak diakali).
+- **Berikutnya:** UAT browser pemilik → approval integrasi (commit/push/PR ke `development`, masing-masing dengan approval eksplisit). Tidak ada deploy, snapshot rilis, atau perubahan Notion.

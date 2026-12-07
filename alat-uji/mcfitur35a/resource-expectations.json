@@ -1,0 +1,304 @@
+{
+ "about": "MCFITUR-35A reviewed resource expectations (exact). Mock KV / network, exact generated artifact, step A10 (test-notif-integrity.mjs) and runtime part of AE-NOTIF-READS (runtime-reads.mjs). Values were measured on the Phase 2 artifact 87629dca3e52... and reviewed against the preflight measurements on the canonical artifact (see origin). A change of any value is a reviewed change (never automatic). Approval: MCFITUR-35A-PHASE-3-OWNER-APPROVAL.",
+ "workloads": {
+  "forum28-success": {
+   "origin": "success path; KV map identical to the MCFITUR-35A preflight measurement P0 on the canonical MCFITUR-31 artifact (27 get + 27 put notif:*, 1 proj write) and to the MCFITUR-34 baseline forum1/28 (28 KV writes)",
+   "status": 200,
+   "totals": {
+    "get": 59,
+    "put": 28,
+    "putOk": 28,
+    "delete": 0
+   },
+   "kv": {
+    "get admin_div": 1,
+    "get admin_remind": 1,
+    "get google_refresh_token": 1,
+    "get kendali_db": 1,
+    "get notif:*": 27,
+    "get proj:*": 1,
+    "get push:*": 27,
+    "put notif:*": 27,
+    "put proj:*": 1
+   },
+   "net": {
+    "gmail messages": 0,
+    "google gmail batch": 0,
+    "google gmail send": 0,
+    "google token refresh_token": 0,
+    "push send": 0
+   },
+   "maxGetsPerKey": 1,
+   "retryDelays": 0
+  },
+  "forum28-google-langsung": {
+   "origin": "success path with Google connected; KV writes 28 as MCFITUR-34 forum1/28; 27 emails in one Gmail batch (MCFITUR-34 EMAIL-immediate)",
+   "status": 200,
+   "totals": {
+    "get": 88,
+    "put": 28,
+    "putOk": 28,
+    "delete": 0
+   },
+   "kv": {
+    "get admin_div": 1,
+    "get admin_remind": 1,
+    "get google_account": 1,
+    "get google_refresh_token": 1,
+    "get kendali_db": 1,
+    "get nmail:*": 27,
+    "get notif:*": 27,
+    "get notifcfg": 1,
+    "get proj:*": 1,
+    "get push:*": 27,
+    "put notif:*": 27,
+    "put proj:*": 1
+   },
+   "net": {
+    "gmail messages": 27,
+    "google gmail batch": 1,
+    "google gmail send": 0,
+    "google token refresh_token": 1,
+    "push send": 0
+   },
+   "maxGetsPerKey": 1,
+   "retryDelays": 0
+  },
+  "forum28-digest-harian": {
+   "origin": "success path; KV map identical to the preflight measurement P0b on the canonical artifact (82 writes = MCFITUR-34 digestAll/28)",
+   "status": 200,
+   "totals": {
+    "get": 115,
+    "put": 82,
+    "putOk": 82,
+    "delete": 0
+   },
+   "kv": {
+    "get admin_div": 1,
+    "get admin_remind": 1,
+    "get digest:*": 27,
+    "get digestidx": 1,
+    "get google_refresh_token": 1,
+    "get kendali_db": 1,
+    "get nmail:*": 27,
+    "get notif:*": 27,
+    "get notifcfg": 1,
+    "get proj:*": 1,
+    "get push:*": 27,
+    "put digest:*": 27,
+    "put digestidx": 27,
+    "put notif:*": 27,
+    "put proj:*": 1
+   },
+   "net": {
+    "gmail messages": 0,
+    "google gmail batch": 0,
+    "google gmail send": 0,
+    "google token refresh_token": 0,
+    "push send": 0
+   },
+   "maxGetsPerKey": 1,
+   "retryDelays": 0
+  },
+  "notif-read-failure": {
+   "origin": "failure path (KI-01): no notif:* write after a failed read (canonical: 27 destructive writes, preflight/KI-01)",
+   "status": 200,
+   "totals": {
+    "get": 59,
+    "put": 1,
+    "putOk": 1,
+    "delete": 0
+   },
+   "kv": {
+    "get admin_div": 1,
+    "get admin_remind": 1,
+    "get google_refresh_token": 1,
+    "get kendali_db": 1,
+    "get notif:* FAIL": 27,
+    "get proj:*": 1,
+    "get push:*": 27,
+    "put proj:*": 1
+   },
+   "net": {
+    "gmail messages": 0,
+    "google gmail batch": 0,
+    "google gmail send": 0,
+    "google token refresh_token": 0,
+    "push send": 0
+   },
+   "maxGetsPerKey": 1,
+   "retryDelays": 0
+  },
+  "notif-partial-write-F3": {
+   "origin": "failure path (KI-02 F3): 13 notif writes ok, 14 failed, no retry (same counts as the canonical KI-02 F3 reproduction)",
+   "status": 200,
+   "totals": {
+    "get": 59,
+    "put": 28,
+    "putOk": 14,
+    "delete": 0
+   },
+   "kv": {
+    "get admin_div": 1,
+    "get admin_remind": 1,
+    "get google_refresh_token": 1,
+    "get kendali_db": 1,
+    "get notif:*": 27,
+    "get proj:*": 1,
+    "get push:*": 27,
+    "put notif:* FAIL": 14,
+    "put notif:*": 13,
+    "put proj:*": 1
+   },
+   "net": {
+    "gmail messages": 0,
+    "google gmail batch": 0,
+    "google gmail send": 0,
+    "google token refresh_token": 0,
+    "push send": 0
+   },
+   "maxGetsPerKey": 1,
+   "retryDelays": 0
+  },
+  "digest-read-failure": {
+   "origin": "failure path: no digest:* or digestidx write after failed reads (canonical: 27 digest + 27 digestidx overwrites, preflight P5)",
+   "status": 200,
+   "totals": {
+    "get": 114,
+    "put": 28,
+    "putOk": 28,
+    "delete": 0
+   },
+   "kv": {
+    "get admin_div": 1,
+    "get admin_remind": 1,
+    "get digest:* FAIL": 27,
+    "get google_refresh_token": 1,
+    "get kendali_db": 1,
+    "get nmail:*": 27,
+    "get notif:*": 27,
+    "get notifcfg": 1,
+    "get proj:*": 1,
+    "get push:*": 27,
+    "put notif:*": 27,
+    "put proj:*": 1
+   },
+   "net": {
+    "gmail messages": 0,
+    "google gmail batch": 0,
+    "google gmail send": 0,
+    "google token refresh_token": 0,
+    "push send": 0
+   },
+   "maxGetsPerKey": 1,
+   "retryDelays": 0
+  },
+  "digest-write-failure": {
+   "origin": "failure path (KI-03): 27 failed digest puts, no digestidx read or write (canonical: 54 failed puts)",
+   "status": 200,
+   "totals": {
+    "get": 114,
+    "put": 55,
+    "putOk": 28,
+    "delete": 0
+   },
+   "kv": {
+    "get admin_div": 1,
+    "get admin_remind": 1,
+    "get digest:*": 27,
+    "get google_refresh_token": 1,
+    "get kendali_db": 1,
+    "get nmail:*": 27,
+    "get notif:*": 27,
+    "get notifcfg": 1,
+    "get proj:*": 1,
+    "get push:*": 27,
+    "put digest:* FAIL": 27,
+    "put notif:*": 27,
+    "put proj:*": 1
+   },
+   "net": {
+    "gmail messages": 0,
+    "google gmail batch": 0,
+    "google gmail send": 0,
+    "google token refresh_token": 0,
+    "push send": 0
+   },
+   "maxGetsPerKey": 1,
+   "retryDelays": 0
+  },
+  "cron-digest-14-success": {
+   "origin": "daily cron success: 38 KV reads, 14 deletes, 1 digestidx write (= MCFITUR-34 cronDailyDigest)",
+   "status": null,
+   "totals": {
+    "get": 38,
+    "put": 2,
+    "putOk": 2,
+    "delete": 14
+   },
+   "kv": {
+    "delete digest:*": 14,
+    "get admin_div": 1,
+    "get admin_remind": 1,
+    "get digest:*": 14,
+    "get digestidx": 1,
+    "get div_calendars": 1,
+    "get google_account": 1,
+    "get google_refresh_token": 1,
+    "get kendali_db": 1,
+    "get nmail:*": 14,
+    "get notifcfg": 1,
+    "get proj:*": 1,
+    "get projidx": 1,
+    "put digestidx": 1,
+    "put health": 1
+   },
+   "net": {
+    "gmail messages": 14,
+    "google gmail batch": 1,
+    "google gmail send": 0,
+    "google token refresh_token": 3,
+    "push send": 0
+   },
+   "maxGetsPerKey": 1,
+   "retryDelays": 0
+  },
+  "cron-digest-14-two-read-failures": {
+   "origin": "daily cron, 2 digest reads fail: 12 mailed and deleted, the 2 unreadable digests kept (index write keeps them); canonical behaviour derived from source only (NOT measured: would delete all 14)",
+   "status": null,
+   "totals": {
+    "get": 36,
+    "put": 2,
+    "putOk": 2,
+    "delete": 12
+   },
+   "kv": {
+    "delete digest:*": 12,
+    "get admin_div": 1,
+    "get admin_remind": 1,
+    "get digest:* FAIL": 2,
+    "get digest:*": 12,
+    "get digestidx": 1,
+    "get div_calendars": 1,
+    "get google_account": 1,
+    "get google_refresh_token": 1,
+    "get kendali_db": 1,
+    "get nmail:*": 12,
+    "get notifcfg": 1,
+    "get proj:*": 1,
+    "get projidx": 1,
+    "put digestidx": 1,
+    "put health": 1
+   },
+   "net": {
+    "gmail messages": 12,
+    "google gmail batch": 1,
+    "google gmail send": 0,
+    "google token refresh_token": 3,
+    "push send": 0
+   },
+   "maxGetsPerKey": 1,
+   "retryDelays": 0
+  }
+ }
+}

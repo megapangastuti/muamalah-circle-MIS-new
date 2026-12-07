@@ -1,31 +1,45 @@
 async function Q(a, e, i) {
   if (!a.MC_KV) return;
-  let t = [...new Set((Array.isArray(e) ? e : [e]).map(ye).filter(we))];
+  let t = [...new Set((Array.isArray(e) ? e : [e]).map(ye).filter(we))],
+    /* MCFITUR-35A: per-recipient isolation + internal summary. In-app history counts only; push and email/digest still
+       run for every recipient (as before) and their delivery is not implied by these numbers. */
+    sm = { total: 0, ok: 0, readFail: 0, jsonBad: 0, shapeBad: 0, writeFail: 0, unexpectedError: 0 };
   for (let n of t) {
     if (i.exclude && ye(i.exclude) === n) continue;
-    let s = "notif:" + n,
-      u = await M(a, s, []);
-    (u.unshift({
-      id: crypto.randomUUID().slice(0, 8),
-      t: new Date().toISOString(),
-      kind: i.kind || "info",
-      title: String(i.title || "").slice(0, 200),
-      body: String(i.body || "").slice(0, 400),
-      link: i.link || "",
-      read: !1,
-    }),
-      await U(a, s, u.slice(0, 60), 60 * 86400));
+    sm.total++;
+    try {
+      let s = "notif:" + n,
+        r = await mc35ReadList(a, s);
+      if (!r.ok) {
+        r.why === "read" ? sm.readFail++ : r.why === "json" ? sm.jsonBad++ : sm.shapeBad++;
+        continue;
+      }
+      let u = r.v;
+      (u.unshift({
+        id: crypto.randomUUID().slice(0, 8),
+        t: new Date().toISOString(),
+        kind: i.kind || "info",
+        title: String(i.title || "").slice(0, 200),
+        body: String(i.body || "").slice(0, 400),
+        link: i.link || "",
+        read: !1,
+      }),
+        (await mc35Put(a, s, u.slice(0, 60), 60 * 86400)) ? sm.ok++ : sm.writeFail++);
+    } catch {
+      sm.unexpectedError++;
+    }
   }
-  (await yi(
+  await yi(
     a,
     t.filter((n) => !(i.exclude && ye(i.exclude) === n)),
     i,
-  ).catch(() => {}),
-    await Xn(
-      a,
-      t.filter((n) => !(i.exclude && ye(i.exclude) === n)),
-      i,
-    ).catch(() => {}));
+  ).catch(() => {});
+  let dg = await Xn(
+    a,
+    t.filter((n) => !(i.exclude && ye(i.exclude) === n)),
+    i,
+  ).catch(() => ({ digestError: 1 }));
+  return mc35Report("notif", i.kind, { ...sm, ...(dg || {}) });
 }
 async function ve(a, e, i) {
   let { env: t, google: n, origin: s } = a;

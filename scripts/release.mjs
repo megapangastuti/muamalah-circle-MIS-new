@@ -10,8 +10,9 @@
 //     utility refuses to create a snapshot (--check still reports every other finding);
 //   - evidence: a JSON object; full mode, --track all, ok, harness inputs unchanged, no adapter-isolation error, produced
 //     under the SAME source-of-truth policy as the current one, and step records that satisfy evaluateGateSteps
-//     (scripts/source-policy.mjs, the rule set verify-all.mjs uses): H1–H4 and A1–A9 PASS exactly once; P1 = NOT APPLICABLE
-//     under the activated policy (never PASS; 13 PASS + 1 NOT APPLICABLE) or PASS before activation; no duplicate,
+//     (scripts/source-policy.mjs, the rule set verify-all.mjs uses): every MANDATORY_STEPS entry (H1–H4, A1–A10) PASS exactly
+//     once; P1 = NOT APPLICABLE
+//     under the activated policy (never PASS; all mandatory steps PASS + 1 NOT APPLICABLE) or PASS before activation; no duplicate,
 //     unexpected or invalid step records; NOT APPLICABLE for no other step;
 //   - source state: the evidence was produced on a clean working tree at the CURRENT HEAD, and the working tree is still clean;
 //   - artifact: dist/worker.js is a regular file whose sha256/size equal the evidence; its provenance record is the one the

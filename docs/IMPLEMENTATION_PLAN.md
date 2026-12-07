@@ -333,3 +333,38 @@ KV dan Cache API di-mock. Tidak ada mutasi production.
 | Rilis MCFITUR-31 | ✅ **Ter-deploy menurut laporan pemilik**, smoke test produksi 15 lulus / 0 gagal. Tanggal deploy dan ID deployment Cloudflare **tidak tercatat**. Tabel status di atas dipertahankan sebagai riwayat. |
 | T7B.2 / T7B.3 | Tetap ⏸️ DEFERRED — ACCEPTED RISK. Dilanjutkan sebagai tugas fondasi pengujian terpisah. |
 | Berikutnya | MCFITUR-32 (fondasi engineering): instruksi di `docs/prompts/MCFITUR-32-ENGINEERING-FOUNDATION.md`, asesmen di `docs/POST_STABILIZATION_ASSESSMENT.md`, progres di `docs/PROGRESS.md`. |
+
+## Adendum MCFITUR-35A (7 Des 2026) — integritas riwayat notifikasi dan digest
+
+**Lingkup disetujui**
+
+| Phase | Isi |
+|---|---|
+| 2 | A safe list reader (`mc35ReadList`), B observable KV write (`mc35Put`), C isolasi kegagalan per penerima di `Q`, D preservasi digest di `Xn`, E preservasi terbatas di cron `Qn`, F1 ringkasan kegagalan server tanpa PII (`mc35Report`) |
+| 3 | `MCFITUR-35A-PHASE-3-OWNER-APPROVAL`: divergence HC21/HC23/HC24, equivalent `AE-NOTIF-READS`, lifecycle KI-01..03, stage wajib A10 dan validasi evidence-nya |
+| 4 | dokumentasi, `CLAUDE.md` §17, tinjauan scope, verifikasi final, persiapan UAT |
+
+**Tidak disetujui:** F2 (warning yang terlihat pengguna), retry, kunci KV baru, perubahan kebijakan, urutan, atau penjadwalan email/digest, perubahan penerima atau skema, MCFITUR-37A.
+
+**File**
+- Aplikasi: `src/legacy/14-legacy-t.js`, `19-legacy-ye-mc31-kv.js`, `20-notifications-Q.js`.
+- Harness: `alat-uji/mcfitur35a/`; registry dan runner di `alat-uji/mcfitur34/`; `scripts/verify-all.mjs`, `source-policy.mjs`, `release.mjs` (komentar), `tests/transition.test.mjs`.
+
+**Gerbang wajib:** penerimaan diturunkan dari `MANDATORY_STEPS` (sekarang H1–H4, A1–A10 → **14 PASS + P1 NOT APPLICABLE**).
+
+**Strategi tes**
+- A10 menjalankan 46 skenario / 191 cek kebenaran dan 63 assertion resource eksak dalam satu proses.
+- A7 memakai lifecycle known issue.
+- A4 menerima tepat 3 divergence yang dideklarasikan.
+- A9 berisi 49 transition/negative test.
+
+**Kriteria penerimaan**
+- verify-all penuh: 14 PASS, 0 FAIL, 0 NOT RUN, 1 NOT APPLICABLE.
+- Artifact byte-identik dengan artifact Phase 2 (`87629dca…`, 1.367.555 byte).
+- Smoke lokal T7B.2 lulus.
+- UAT browser pemilik lulus.
+- CI hosted SUCCESS.
+
+**Keterbatasan:** C07 (gagal hapus digest di cron, perilaku lama) → usulan MCFITUR-37A (prioritas Tinggi, belum disetujui).
+
+**Status:** Ready for Testing. Detail: `docs/MCFITUR-35A-NOTIFICATION-INTEGRITY.md`.
