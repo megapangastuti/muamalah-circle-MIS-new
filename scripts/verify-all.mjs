@@ -35,8 +35,10 @@
 //
 // Gzip adapter isolation: H1 and P1 run with the gzip OS-byte compatibility adapter in NODE_OPTIONS (their bridge spawns the
 // unchanged historical build.js); H3, H4, A4 and A8 load it explicitly only for processes that run the historical build.js.
-// A1, A2, A3, A5, A6, A7 and A9 never load it. The adapter only rewrites the gzip OS byte of the pinned historical
-// build.js and never touches the active artifact (alat-uji/mcfitur34/gzip-os-adapter.mjs).
+// A1, A2, A3, A5, A6, A7 and A9 never load it in their own process (an active step with the adapter in NODE_OPTIONS fails
+// the run). A9 passes it explicitly, with its own provenance log, only to the historical Track H subprocesses of T2.1/T2.2
+// and to the isolation experiment T5.3, and verifies that provenance. The adapter only rewrites the gzip OS byte of the
+// pinned historical build.js and never touches the active artifact (alat-uji/mcfitur34/gzip-os-adapter.mjs).
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -105,6 +107,21 @@ const artifactNow = () => {
   return { sha256: sha(fs.readFileSync(DIST)), bytes: fs.statSync(DIST).size, provenanceSha256: fs.existsSync(prov) ? sha(fs.readFileSync(prov)) : null };
 };
 const steps = [];
+// Diagnostics only (no effect on pass/fail): the top-level failed assertions of a failing subprocess, i.e. lines that START
+// with "FAIL" (every harness prints its own verdicts at column 0). Indented FAIL lines (nested output of intentional
+// negative-path experiments, per-suite detail) are counted, not listed. Bounded to 50 lines of 300 characters.
+const FAIL_LINES_MAX = 50;
+function failureLines(out) {
+  const all = out.split(/\r?\n/);
+  const top = all.filter((l) => /^FAIL\b/.test(l));
+  const nested = all.filter((l) => /^\s+FAIL\b/.test(l)).length;
+  const lines = top.slice(0, FAIL_LINES_MAX).map((l) => {
+    const m = l.match(/^FAIL\s+(\[[^\]]+\]\s+\S+|T\d+\.\d+|[A-Z]{1,2}\d{2}\b)/);
+    const text = l.length > 300 ? l.slice(0, 300) + " …" : l;
+    return m ? `[${m[1]}] ${text}` : text;
+  });
+  return { total: top.length, lines, omitted: Math.max(0, top.length - FAIL_LINES_MAX), nested };
+}
 function step(id, track, name, args, check, { skip, extraEnv, readsArtifact = false } = {}) {
   if (skip) { steps.push({ id, track, name, status: "NOT RUN", reason: skip }); console.log(`NOT RUN  ${id.padEnd(3)} ${name} — ${skip}`); return; }
   const startedAt = Date.now() - 1, t = performance.now();
@@ -118,11 +135,17 @@ function step(id, track, name, args, check, { skip, extraEnv, readsArtifact = fa
   try { Object.assign(rec, check(out, startedAt) || {}); } catch (e) { rec.errors.push(e.message); }
   if (readsArtifact && ART && !sameArtifact()) rec.errors.push("artifact or provenance changed during the step");
   rec.status = rec.errors.length ? "FAIL" : "PASS";
-  if (rec.errors.length) rec.outputTail = out.trim().split("\n").slice(-15).join("\n");
+  if (rec.errors.length) { rec.failedAssertions = failureLines(out); rec.outputTail = out.trim().split("\n").slice(-15).join("\n"); }
   steps.push(rec);
   console.log(`${rec.status.padEnd(8)} ${id.padEnd(3)} ${name}  (${(rec.durationMs / 1000).toFixed(1)} s)${rec.detail ? "  " + rec.detail : ""}`);
   for (const e of rec.errors) console.log("            ✗ " + e);
-  if (rec.errors.length) console.log(rec.outputTail.split("\n").map((l) => "            | " + l).join("\n"));
+  if (rec.errors.length) {
+    const fa = rec.failedAssertions;
+    console.log(`            failed assertions reported by the subprocess (top-level FAIL lines): ${fa.total}${fa.omitted ? ` — showing ${fa.lines.length}, ${fa.omitted} more omitted` : ""}${fa.nested ? `; ${fa.nested} indented/nested FAIL line(s) not listed` : ""}`);
+    for (const l of fa.lines) console.log("            ! " + l);
+    console.log("            output tail (last 15 lines):");
+    console.log(rec.outputTail.split("\n").map((l) => "            | " + l).join("\n"));
+  }
 }
 const lastLine = (out, re) => { const m = out.split("\n").map((l) => l.trim()).filter((l) => re.test(l)).pop(); if (!m) throw new Error("final summary line not found"); return m.match(re); };
 function freshJson(file, startedAt, needRunId = true) {

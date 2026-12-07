@@ -102,8 +102,21 @@ Akuntansi jumlah lama tetap terjaga:
 
 **Isolasi adapter gzip:**
 - H1 dan P1 memuat adapter lewat `NODE_OPTIONS`. H3, H4, A4 dan A8 memuatnya secara eksplisit, hanya untuk proses yang menjalankan `build.js` historis.
-- A1, A2, A3, A5, A6, A7 dan A9 tidak pernah memuatnya. `verify-all` gagal jika langkah aktif berjalan dengan adapter.
-- Adapter hanya menormalkan kompresi `Fn` dari `writeBlob` di `build.js` yang sha-nya dipin. T5.3 membuktikan bahwa build aktif tidak tersentuh walaupun adapter dimuat.
+- Proses verifikasi aktif (A1, A2, A3, A5, A6, A7, A9) **tidak pernah memuat adapter secara global**. `verify-all` gagal jika langkah aktif berjalan dengan adapter di `NODE_OPTIONS`. `transition.test.mjs` juga menolak berjalan dalam keadaan itu.
+- Tes transisi boleh memanggil **subprocess historis yang diidentifikasi eksplisit** dengan adapter. Saat ini ada tiga:
+  - T2.1 dan T2.2: menjalankan Track H di fixture, dan bridge-nya memanggil `build.js` historis;
+  - T5.3: eksperimen isolasi.
+
+  Masing-masing mendapat `NODE_OPTIONS`, `MC34_GZIP_LOG` (log temp tersendiri), `MC34_GZIP_CONTEXT` dan `MC34_RUN_ID` yang hanya berlaku untuk subprocess itu. Lingkungan proses induk tidak diubah.
+- Subprocess historis wajib memvalidasi provenance normalisasinya, sama seperti H1:
+  - adapter terpasang;
+  - tepat satu kompresi `Fn` historis dari `build.js` yang dipin;
+  - run id milik run tersebut;
+  - byte OS keluaran = 10. Di Windows tercatat 10 → 10, di Linux 3 → 10.
+
+  Provenance yang hilang, berasal dari run lain, atau tidak sah membuat tes gagal (T5.3).
+- **Pembuatan artefak aktif tidak bergantung pada normalisasi gzip historis.** `scripts/build.mjs` tidak melakukan kompresi gzip. Adapter hanya menormalkan kompresi `Fn` dari `writeBlob` di `build.js` yang sha-nya dipin. T5.3 membuktikan build aktif tidak tersentuh walaupun adapter dimuat. T2.1 membuktikan sumber fixture dan artefak aktif tidak berubah oleh run historis.
+- **Riwayat:** run hosted pertama Engineering Gate gagal di A9 dengan 43/1. Penyebabnya, T2.1 menjalankan Track H tanpa adapter. Di Linux, bridge lalu menghasilkan `6879bd61…`. Kegagalan ini direproduksi lokal dengan simulasi header gzip Linux, lalu dikoreksi dengan mekanisme di atas.
 
 ## 5. Provenance artefak
 
@@ -249,7 +262,7 @@ Deploy tetap manual (tempel di Cloudflare). Rollback memakai `worker-v2-MCFITUR-
 | Kelompok | Cakupan |
 |---|---|
 | T1 (9) | sumber tak berubah → kanonik dan provenance valid; perubahan tidak berbahaya → hash baru, lulus Track A, tetap ditolak P1; artefak basi, provenance hilang atau dipalsukan, artefak disubstitusi → semua ditolak |
-| T2 (4) | Track H lulus pada fixture yang sumber aktifnya diubah; metadata baseline yang diedit → Track H gagal; nama snapshot dan `--out` ke `src/` ditolak |
+| T2 (4) | Track H lulus pada fixture yang sumber aktifnya diubah, dengan identitas kanonik dan provenance gzip historis valid; metadata baseline yang diedit → Track H gagal tepat dengan dua kegagalan imutabilitas, tanpa kegagalan lain; nama snapshot dan `--out` ke `src/` ditolak |
 | T3 (15) | HC21 tanpa deklarasi → FAIL; dengan deklarasi → diverifikasi ulang secara historis (80/0/2) lalu diterima sebagai `79 + 1 DECLARED`; aturan klasifikasi; validasi deklarasi (11 bentuk tidak valid ditolak) dan deklarasi tidak disetujui atau basi → run FAIL; 8 ekuivalen mendeteksi perubahan Fn tanpa review, patch klien yang dibatalkan, saklar presence, baca kritis non-strict, dan provenance hilang; regresi fungsional (presence ON), otorisasi (cek keanggotaan proyek dihapus → `AUTHZ-matrix` FAIL) dan sumber daya (kontrak `poll-ping`) dari perubahan **sumber** gagal; perubahan known issue butuh review |
 | T4 (12) | kelayakan `release.mjs` di repositori fixture: layak, snapshot byte-identik + catatan, tidak ada penimpaan, ID tidak valid, bukti basi, tree kotor, substitusi, bukti tidak lengkap atau gagal, provenance diganti, bukti hilang, dan penolakan pra-aktivasi |
 | T5 (3) | track tidak dikenal → exit 2; build gagal → langkah lain NOT RUN → exit 1; isolasi adapter |
@@ -257,7 +270,7 @@ Deploy tetap manual (tempel di Cloudflare). Rollback memakai `worker-v2-MCFITUR-
 
 ## 10. Batasan
 
-- Run hosted Engineering Gate belum ada. Verifikasi baru lokal (Windows, Node 24.14.0).
+- Run hosted Engineering Gate pertama gagal di A9 (43/1, T2.1, lihat §4) dan sudah dikoreksi. Verifikasi koreksi baru lokal: Windows native dan simulasi header gzip Linux. Verifikasi Linux sungguhan menunggu CI hosted.
 - Kesetaraan repositori dengan produksi tidak terverifikasi, karena ID versi Cloudflare untuk MCFITUR-31 tidak tercatat.
 - Ekuivalen Track A untuk HC23 (audit diff T2b→T2c) hanya menjaga bahwa baca kritis tidak kembali ke non-strict. Ekuivalen itu tidak mereproduksi asersi audited-diff lengkap, dan kesetaraan penuh tidak diklaim. Audit lengkap diff historis tetap hanya ada di Track H (§6).
 - Inventaris cek lintas-build berasal dari eksperimen mutasi: server, header, keempat aset gzip. Mutasi yang belum dicoba bisa saja mengungkap cek lintas-build lain. Cek seperti itu akan GAGAL (tidak terdaftar) dan harus didaftarkan lewat review, tidak pernah lolos diam-diam.

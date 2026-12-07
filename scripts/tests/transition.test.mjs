@@ -9,6 +9,12 @@
 // Groups: T1 source/provenance · T2 Track H independence · T3 Track A acceptance and rejection (dist compatibility,
 // equivalents, functional / authorization / resource regressions) · T4 release eligibility · T5 failure propagation and
 // gzip-adapter isolation.
+//
+// Gzip adapter: this process is an ACTIVE verification process and never loads the historical gzip OS-byte adapter. Only
+// explicitly identified historical subprocesses receive it, exactly like verify-all.mjs H1: the Track H runs of T2.1/T2.2
+// (their hash bridge spawns the pinned historical build.js, whose gzip header OS byte is 10 on Windows and 3 on Linux) and
+// T5.3. Each gets a subprocess-only NODE_OPTIONS preload, its own temporary provenance log and context, and its provenance
+// is verified (pinned build module, exactly one historical Fn compression, output OS byte 10).
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -22,6 +28,7 @@ const GIT_DIR = execFileSync("git", ["-C", ROOT, "rev-parse", "--absolute-git-di
 const P = await import(pathToFileURL(path.join(ROOT, "scripts", "source-policy.mjs")).href);
 const X = await import(pathToFileURL(path.join(ROOT, "scripts", "extract-artifact.mjs")).href);
 const AE = await import(pathToFileURL(path.join(ROOT, "alat-uji", "mcfitur34", "active-equivalents.mjs")).href);
+const GZ = await import(pathToFileURL(path.join(ROOT, "alat-uji", "mcfitur34", "gzip-os-adapter.mjs")).href); // helpers only (no ?install)
 const B = createRequire(import.meta.url)(path.join(ROOT, "alat-uji", "mcfitur31", "build.js"));
 const REG = JSON.parse(fs.readFileSync(path.join(ROOT, "alat-uji", "mcfitur34", "historical-only.json"), "utf8"));
 const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
@@ -37,6 +44,16 @@ const gitIn = (F, a) => execFileSync("git", ["-C", F, ...a], { env: GIT_ENV, enc
 const last = (s, re) => (s.split("\n").filter((l) => re.test(l)).pop() || s.trim().split("\n").pop() || "").trim();
 const replaceOnce = (s, a, b) => { if (s.split(a).length !== 2) throw new Error("fixture anchor not unique: " + a.slice(0, 60)); return s.replace(a, b); };
 for (const k of ["MC34_DIST", "MC34_RESOURCE_BASELINE", "MC34_KNOWN_ISSUES", "MC34_LEGACY_REGISTRY", "MC34_PROVENANCE", "MC34_SUITE", "MC34_GZIP_LOG", "MC34_GZIP_CONTEXT"]) delete process.env[k];
+// the parent stays an active process: refuse to run with the historical adapter preloaded globally
+if ((process.env.NODE_OPTIONS || "").includes("gzip-os-adapter")) { console.error("FAIL  NODE_OPTIONS loads the historical gzip adapter: transition tests are an active verification process"); process.exit(2); }
+const PARENT_NODE_OPTIONS = process.env.NODE_OPTIONS || "";
+const GZIP_IMPORT = "--import=" + pathToFileURL(path.join(ROOT, "alat-uji", "mcfitur34", "gzip-os-adapter.mjs")).href + "?install";
+const GZ_RUN = `transition-${process.pid}-${Date.now()}`;
+// subprocess-only adapter environment (same pattern as verify-all.mjs withGzipAdapter); the parent environment is untouched
+const historicalGzipEnv = (context) => {
+  const log = path.join(TMP, `gzip-${context}.jsonl`);
+  return { log, env: { NODE_OPTIONS: [PARENT_NODE_OPTIONS.trim(), GZIP_IMPORT].filter(Boolean).join(" "), MC34_GZIP_LOG: log, MC34_GZIP_CONTEXT: "transition:" + context, MC34_RUN_ID: GZ_RUN } };
+};
 
 // what must never change
 const realState = () => {
@@ -66,6 +83,16 @@ const build = (F, out) => node([path.join(F, "scripts", "build.mjs"), ...(out ? 
 const distOf = (F) => path.join(F, "dist", "worker.js");
 const verify = (F, track) => node([path.join(F, "scripts", "verify-artifact.mjs"), "--track", track, "--git-dir", GIT_DIR], { cwd: F });
 const summaryOf = (out) => (out.match(/(\d+) passed, (\d+) failed/g) || [""]).pop();
+// Track H in a fixture = an explicitly identified historical subprocess: runs with the adapter; provenance is verified
+const verifyHistorical = (F, context) => {
+  const g = historicalGzipEnv(context);
+  const r = node([path.join(F, "scripts", "verify-artifact.mjs"), "--track", "historical", "--git-dir", GIT_DIR], { cwd: F, env: g.env });
+  const entries = GZ.readGzipLog(g.log);
+  const gz = GZ.verifyGzipProvenance(entries, { expected: 1, runId: GZ_RUN });
+  const events = entries.filter((e) => e.event === "historical-gzip");
+  return { ...r, gz, events, failLines: r.out.split("\n").filter((l) => /^FAIL {2}/.test(l)).map((l) => l.replace(/ {2}— .*$/, "").slice(6).trim()), gzInfo: `gzip ${gz.summary.events} event(s), OS ${gz.summary.originalOs.join("/") || "-"} -> ${[...new Set(events.map((e) => e.resultOs))].join("/") || "-"}${gz.errs.length ? " ✗ " + gz.errs.join("; ") : ""}` };
+};
+const gzipProvenanceOk = (h) => h.gz.errs.length === 0 && h.events.length === 1 && h.events.every((e) => e.resultOs === 10 && e.context === h.events[0].context);
 
 try {
   // ======================================================================= T1
@@ -109,12 +136,21 @@ try {
 
   // ======================================================================= T2
   section("T2 Track H independence and historical protection");
-  r = verify(F1, "historical");
-  ok(r.code === 0 && /17 passed, 0 failed/.test(r.out), "T2.1 Track H passes unchanged on a fixture whose active source was changed (reconstruction from the pinned Git tree)", summaryOf(r.out));
+  const f1Before = [sha(fs.readFileSync(distOf(F1))), sha(fs.readFileSync(P.provenancePath(distOf(F1)))), P.sourceIdentity(path.join(F1, "src", "legacy")).fragmentsDigest].join();
+  const h1 = verifyHistorical(F1, "t2.1-track-h");
+  const f1After = [sha(fs.readFileSync(distOf(F1))), sha(fs.readFileSync(P.provenancePath(distOf(F1)))), P.sourceIdentity(path.join(F1, "src", "legacy")).fragmentsDigest].join();
+  ok(h1.code === 0 && /^17 passed, 0 failed/m.test(h1.out) && h1.failLines.length === 0
+    && /^PASS {2}reconstructed artifact == canonical baseline blob \(byte-for-byte\)/m.test(h1.out) && /^PASS {2}harness artifact == canonical baseline \(byte-for-byte\)/m.test(h1.out)
+    && new RegExp(`^PASS {2}harness artifact sha256 and size equal the baseline {2}— ${X.BASELINE.sha256} / ${X.BASELINE.size}`, "m").test(h1.out)
+    && gzipProvenanceOk(h1) && f1Before === f1After,
+    "T2.1 Track H passes unchanged on a fixture whose active source was changed (pinned Git tree; canonical identity; historical gzip provenance valid, 1 event, output OS 10; fixture source and active artifact untouched)", `${summaryOf(h1.out)}; ${h1.gzInfo}`);
   const F6 = fixture();
   { const p = frag(F6, "manifest.json"); const m = JSON.parse(fs.readFileSync(p, "utf8")); m.baseline.sha256 = sha(Buffer.from("other")); fs.writeFileSync(p, JSON.stringify(m, null, 2) + "\n"); }
-  r = verify(F6, "historical");
-  ok(r.code === 1 && /FAIL {2}immutable: working-tree manifest baseline section is unchanged/.test(r.out) && /FAIL {2}manifest baseline metadata equals the fixed baseline constants/.test(r.out), "T2.2 edited historical baseline metadata → Track H fails (identity A is immutable)", summaryOf(r.out));
+  const h2 = verifyHistorical(F6, "t2.2-track-h");
+  const T22_EXPECTED = ["immutable: working-tree manifest baseline section is unchanged from the pinned historical manifest", "manifest baseline metadata equals the fixed baseline constants"];
+  ok(h2.code === 1 && /^15 passed, 2 failed/m.test(h2.out) && JSON.stringify([...h2.failLines].sort()) === JSON.stringify([...T22_EXPECTED].sort())
+    && /^PASS {2}harness artifact == canonical baseline \(byte-for-byte\)/m.test(h2.out) && gzipProvenanceOk(h2),
+    "T2.2 edited historical baseline metadata → Track H fails with exactly the two immutability failures (no other failure accepted; bridge still canonical; historical gzip provenance valid)", `${summaryOf(h2.out)}; failed: ${h2.failLines.join(" | ")}; ${h2.gzInfo}`);
   r = build(F0, path.join(F0, "worker-v2-MCFITUR-32.js"));
   ok(r.code === 1 && !fs.existsSync(path.join(F0, "worker-v2-MCFITUR-32.js")), "T2.3 the build refuses release-snapshot names (snapshots only via release.mjs)");
   r = build(F0, frag(F0, "01-header.js"));
@@ -262,7 +298,21 @@ try {
   const outIso = path.join(TMP, "iso", "worker.js");
   r = node(["--import", adapter, path.join(F0, "scripts", "build.mjs"), "--out", outIso], { cwd: F0, env: { MC34_GZIP_LOG: gzLog, MC34_GZIP_CONTEXT: "transition:isolation" } });
   const iso = fs.existsSync(gzLog) ? fs.readFileSync(gzLog, "utf8").trim().split("\n").map((l) => JSON.parse(l)) : [];
-  ok(r.code === 0 && sha(fs.readFileSync(outIso)) === X.BASELINE.sha256 && iso.some((e) => e.event === "installed") && !iso.some((e) => e.event === "historical-gzip"), "T5.3 gzip adapter isolation: even when loaded, it never touches the active build (0 historical-gzip events, identical artifact)", `${iso.length} log events`);
+  // only the explicitly identified historical subprocesses (T2.1, T2.2) wrote adapter provenance; the parent never loaded it
+  const gzLogs = fs.readdirSync(TMP).filter((f) => /^gzip-.*\.jsonl$/.test(f)).sort();
+  const parentClean = !(process.env.NODE_OPTIONS || "").includes("gzip-os-adapter") && process.env.NODE_OPTIONS === (PARENT_NODE_OPTIONS || undefined) && !process.env.MC34_GZIP_LOG;
+  // missing or invalid historical provenance is rejected (no log, foreign run, unauthorized output OS byte)
+  const h1Entries = GZ.readGzipLog(path.join(TMP, "gzip-t2.1-track-h.jsonl"));
+  const provRejects = [
+    GZ.verifyGzipProvenance([], { expected: 1, runId: GZ_RUN }).errs.length > 0,
+    GZ.verifyGzipProvenance(h1Entries, { expected: 1, runId: "another-run" }).errs.length > 0,
+    GZ.verifyGzipProvenance(h1Entries.map((e) => (e.event === "historical-gzip" ? { ...e, resultOs: 3 } : e)), { expected: 1, runId: GZ_RUN }).errs.length > 0,
+    GZ.verifyGzipProvenance(h1Entries, { expected: 2, runId: GZ_RUN }).errs.length > 0,
+  ];
+  ok(r.code === 0 && sha(fs.readFileSync(outIso)) === X.BASELINE.sha256 && iso.some((e) => e.event === "installed") && !iso.some((e) => e.event === "historical-gzip")
+    && parentClean && JSON.stringify(gzLogs) === JSON.stringify(["gzip-t2.1-track-h.jsonl", "gzip-t2.2-track-h.jsonl"]) && provRejects.every(Boolean),
+    "T5.3 gzip adapter isolation: never touches the active build even when loaded (0 historical-gzip events, identical artifact); parent process never loaded it; only the identified historical subprocesses (T2.1, T2.2) wrote provenance; missing/foreign/invalid provenance rejected",
+    `${iso.length} log events; adapter logs: ${gzLogs.join(", ")}; provenance rejections ${JSON.stringify(provRejects)}`);
 } catch (e) {
   ok(false, "transition test aborted", e.stack || e.message);
 } finally {
