@@ -368,3 +368,46 @@ KV dan Cache API di-mock. Tidak ada mutasi production.
 **Keterbatasan:** C07 (gagal hapus digest di cron, perilaku lama) → usulan MCFITUR-37A (prioritas Tinggi, belum disetujui).
 
 **Status:** Ready for Testing. Detail: `docs/MCFITUR-35A-NOTIFICATION-INTEGRITY.md`.
+
+## Adendum MCFITUR-36-P0A (7 Des 2026) — konfigurasi runtime penerima peringatan (`MC_ALERT_EMAILS`)
+
+Prasyarat MCFITUR-36. Polling MCFITUR-36 dijeda sampai P0A dan P0B selesai. Tujuannya menghapus penerima pribadi yang di-hardcode (`Tt`) dari sumber aktif. Pemicunya: kontrol privasi memblokir build, dekode aset, dan verifikasi karena artifact memuat alamat itu.
+
+**Disetujui:**
+- binding `MC_ALERT_EMAILS`;
+- pemisah koma, titik koma, dan spasi, sama dengan `EMAIL_KOORDINATOR`;
+- `Tt` dihapus;
+- normalisasi, validasi, dan dedup yang sudah ada dipakai ulang;
+- tanpa fallback hardcode;
+- stage wajib **A11**;
+- `MC_ALERT_EMAILS` masuk `PRODUCTION_BINDING_NAMES` local-dev;
+- dokumentasi dan checklist rilis.
+
+**Tidak disetujui:**
+- perubahan perilaku lain, termasuk `Q()`, pengiriman email, penjadwalan health alert, dan kebijakan penerima;
+- otorisasi;
+- aset frontend;
+- deploy dan konfigurasi Cloudflare;
+- P0B dan polling MCFITUR-36.
+
+**File**
+- Aplikasi: `src/legacy/03-notion-database-ids.js` (hapus `Tt`, tambah `mcAlertEmails(env)`), `22-legacy-ms.js`, `26-legacy-Ss.js` (masing-masing 1 baris).
+- Harness: `alat-uji/mcfitur36p0a/` (`test-alert-recipients.mjs`, `evidence.mjs`, `.gitignore`); `scripts/source-policy.mjs` (`MANDATORY_STEPS` + A11); `scripts/verify-all.mjs` (step A11, `EXPECT.runtimeConfig`, fingerprint, `TRANSITION_PASS` 50); `scripts/release.mjs` (komentar); `scripts/tests/transition.test.mjs` (T4.14 + 5 kasus A11, T5.6 baru, fixture harness).
+- Local-dev: `alat-uji/local-dev/dev.mjs` (`PRODUCTION_BINDING_NAMES`), `smoke.mjs` (2 kasus tolak di cek A46 yang sudah ada).
+
+**Gerbang wajib:** diturunkan dari `MANDATORY_STEPS` (sekarang H1–H4, A1–A11) → **15 PASS + P1 NOT APPLICABLE**.
+
+**Strategi tes A11**, satu proses, evidence terikat pada run ID dan sha256 artifact, divalidasi `alat-uji/mcfitur36p0a/evidence.mjs`:
+- 32 skenario / 172 cek semantik: penerima, health alert, kanal lain, otorisasi, sumber daya, statis;
+- 9 skenario / 36 cek kesetaraan dengan daftar hardcode lama. Referensinya salinan sementara dengan konstanta sintetis;
+- 4 mutan wajib terbunuh.
+
+**Kriteria penerimaan**
+- verify-all penuh 15 PASS, 0 FAIL, 0 NOT RUN, 1 NOT APPLICABLE.
+- Artifact byte-identik `62b20468…acfa`, 1.368.011 byte.
+- Smoke T7B.2 lulus.
+- CI hosted SUCCESS.
+- UAT browser.
+- Konfirmasi pemilik soal secret sebelum aktivasi (`RELEASE_CHECKLIST.md` H4).
+
+**Status:** Ready for Testing. Detail: `docs/MCFITUR-36-P0A-RUNTIME-CONFIG.md`.

@@ -8,8 +8,8 @@
 //
 // Groups: T1 source/provenance · T2 Track H independence · T3 Track A acceptance and rejection (dist compatibility,
 // equivalents, functional / authorization / resource regressions) · T4 release eligibility (incl. T4.13/T4.14: P1 policy,
-// malformed evidence, NOT APPLICABLE only for P1) · T5 failure propagation, gzip-adapter isolation and (T5.4) P1
-// classification by verify-all. Fixtures set their source-of-truth policy explicitly where a test depends on it, so the
+// malformed evidence, NOT APPLICABLE only for P1; mandatory A10 and A11) · T5 failure propagation, gzip-adapter isolation,
+// (T5.4) P1 classification by verify-all, (T5.5) A10 and (T5.6) A11 evidence validation. Fixtures set their source-of-truth policy explicitly where a test depends on it, so the
 // tests hold before and after the G5 activation of the real scripts/source-policy.mjs.
 //
 // Gzip adapter: this process is an ACTIVE verification process and never loads the historical gzip OS-byte adapter. Only
@@ -89,9 +89,9 @@ function fixture({ harness = false, policy, repo = false } = {}) {
   fs.cpSync(path.join(ROOT, "scripts"), path.join(F, "scripts"), { recursive: true });
   P.exportHistoricalSource(F, ["--git-dir=" + GIT_DIR]);
   for (const f of HIST_INPUTS) { fs.mkdirSync(path.dirname(path.join(F, f)), { recursive: true }); fs.copyFileSync(path.join(ROOT, f), path.join(F, f)); }
-  if (harness) for (const h of ["mcfitur34", "mcfitur35a"]) fs.cpSync(path.join(ROOT, "alat-uji", h), path.join(F, "alat-uji", h), { recursive: true, filter: (s) => !/[\\/]work([\\/]|$)/.test(path.relative(path.join(ROOT, "alat-uji", h), s)) });
+  if (harness) for (const h of ["mcfitur34", "mcfitur35a", "mcfitur36p0a"]) fs.cpSync(path.join(ROOT, "alat-uji", h), path.join(F, "alat-uji", h), { recursive: true, filter: (s) => !/[\\/]work([\\/]|$)/.test(path.relative(path.join(ROOT, "alat-uji", h), s)) });
   if (policy !== undefined) setFixturePolicy(F, policy === "active");
-  fs.writeFileSync(path.join(F, ".gitignore"), "dist/\nalat-uji/mcfitur34/work/\nalat-uji/mcfitur35a/work/\n");
+  fs.writeFileSync(path.join(F, ".gitignore"), "dist/\nalat-uji/mcfitur34/work/\nalat-uji/mcfitur35a/work/\nalat-uji/mcfitur36p0a/work/\n");
   if (repo) { gitIn(F, ["init", "-q"]); gitIn(F, ["add", "-A"]); gitIn(F, ["commit", "-q", "--no-verify", "-m", "fixture"]); }
   return F;
 }
@@ -303,7 +303,7 @@ try {
 
   // ======================================================================= T4
   section("T4 release eligibility (scripts/release.mjs, fixture repositories only)");
-  // Evidence as verify-all.mjs --track all records it under the fixture's policy: every MANDATORY_STEPS entry (H1–H4, A1–A10) PASS; P1 PASS before
+  // Evidence as verify-all.mjs --track all records it under the fixture's policy: every MANDATORY_STEPS entry (H1–H4, A1–A11) PASS; P1 PASS before
   // activation, NOT APPLICABLE (with reason, never PASS) after activation; sourceOfTruth.active = the policy.
   const evidenceFile = (F) => path.join(F, "alat-uji", "mcfitur34", "work", "verify-all.json");
   const writeEvidence = (F, value) => { const f = evidenceFile(F); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(value)); };
@@ -396,6 +396,12 @@ try {
     x13("MCFITUR-35A stage A10 FAIL", () => evidence(RX, withSteps((s) => s.map((x) => (x.id === "A10" ? { id: "A10", status: "FAIL" } : x)))), /missing or not passing: A10/),
     x13("MCFITUR-35A stage A10 NOT RUN", () => evidence(RX, withSteps((s) => s.map((x) => (x.id === "A10" ? { id: "A10", status: "NOT RUN" } : x)))), /missing or not passing: A10/),
     x13("MCFITUR-35A stage A10 NOT APPLICABLE", () => evidence(RX, withSteps((s) => s.map((x) => (x.id === "A10" ? { id: "A10", status: "NOT APPLICABLE", reason: "fixture" } : x)))), /not for mandatory step\(s\): A10/),
+    // MCFITUR-36-P0A: the runtime-configuration-integrity stage A11 is mandatory for release eligibility
+    x13("MCFITUR-36-P0A stage A11 missing", () => evidence(RX, withSteps((s) => s.filter((x) => x.id !== "A11"))), /mandatory verification steps missing or not passing: A11/),
+    x13("MCFITUR-36-P0A stage A11 FAIL", () => evidence(RX, withSteps((s) => s.map((x) => (x.id === "A11" ? { id: "A11", status: "FAIL" } : x)))), /missing or not passing: A11/),
+    x13("MCFITUR-36-P0A stage A11 NOT RUN", () => evidence(RX, withSteps((s) => s.map((x) => (x.id === "A11" ? { id: "A11", status: "NOT RUN" } : x)))), /missing or not passing: A11/),
+    x13("MCFITUR-36-P0A stage A11 NOT APPLICABLE", () => evidence(RX, withSteps((s) => s.map((x) => (x.id === "A11" ? { id: "A11", status: "NOT APPLICABLE", reason: "fixture" } : x)))), /not for mandatory step\(s\): A11/),
+    x13("MCFITUR-36-P0A stage A11 duplicated", () => evidence(RX, withSteps((s) => [...s, { id: "A11", status: "PASS" }])), /duplicate verification step id\(s\): A11/),
   ];
   evidence(RX); const pos14 = release(RX, ["--id", "33", "--check"]);
   const bad14 = c14.filter((c) => !c.ok);
@@ -479,6 +485,37 @@ try {
     const accepted = Object.entries(cases).filter(([, e]) => !e.length).map(([k]) => k);
     ok(v(good()).length === 0 && accepted.length === 0,
       `T5.5 MCFITUR-35A evidence (A10): complete passing evidence accepted; missing, failed, stale, foreign, incomplete, skipped or resource-less evidence rejected (${Object.keys(cases).length} cases)`,
+      accepted.length ? "accepted: " + accepted.join(", ") : `${Object.keys(cases).length}/${Object.keys(cases).length} rejected; valid: ${JSON.stringify(v(good()))}`);
+  }
+  // T5.6 — A11 evidence validation (alat-uji/mcfitur36p0a/evidence.mjs, used by verify-all): missing, malformed, failed,
+  // stale, foreign or incomplete MCFITUR-36-P0A evidence is rejected; skipped scenarios and surviving or missing mutants
+  // never count as PASS
+  {
+    const EV = await import(pathToFileURL(path.join(ROOT, "alat-uji", "mcfitur36p0a", "evidence.mjs")).href);
+    const exp = { scenarios: 2, checks: 3, mutants: 2 };
+    const good = () => ({ suite: EV.RUNTIME_CONFIG_SUITE, runId: "run-1", artifact: { sha256: "a".repeat(64) }, ok: true, summary: { scenarios: 2, pass: 2, fail: 0, checks: 3, failedChecks: 0 }, mutation: { total: 2, killed: 2, rows: [{ id: "MU1", ok: true }, { id: "MU2", ok: true }] }, results: [{ id: "FB01", ok: true, checks: [{ ok: true }, { ok: true }] }, { id: "HA01", ok: true, checks: [{ ok: true }] }] });
+    const v = (j) => EV.runtimeConfigEvidenceErrors(j, { runId: "run-1", artifactSha256: "a".repeat(64), expect: exp });
+    const mut = (f) => { const j = good(); f(j); return j; };
+    const cases = {
+      missing: v(null), array: v([good()]), primitive: v("PASS"),
+      otherSuite: v(mut((j) => { j.suite = "mcfitur35a/test-notif-integrity"; })),
+      failedRun: v(mut((j) => { j.ok = false; j.summary.pass = 1; j.summary.fail = 1; j.results[1].ok = false; })),
+      failedCheckOnly: v(mut((j) => { j.results[0].checks[1].ok = false; })),
+      stale: v(mut((j) => { j.runId = "run-0"; })), noRunId: v(mut((j) => { delete j.runId; })),
+      otherArtifact: v(mut((j) => { j.artifact.sha256 = "b".repeat(64); })), noArtifact: v(mut((j) => { delete j.artifact; })),
+      fewerScenarios: v(mut((j) => { j.results.pop(); j.summary.scenarios = 1; j.summary.pass = 1; j.summary.checks = 2; })),
+      summaryMissing: v(mut((j) => { delete j.summary; })), resultsMissing: v(mut((j) => { delete j.results; })),
+      skippedScenario: v(mut((j) => { j.results[1] = { id: "HA01", ok: true, skipped: true, checks: [{ ok: true }] }; })),
+      emptyChecks: v(mut((j) => { j.results[1] = { id: "HA01", ok: true, checks: [] }; })),
+      duplicateIds: v(mut((j) => { j.results[1].id = "FB01"; })),
+      mutationMissing: v(mut((j) => { delete j.mutation; })),
+      mutantSurvived: v(mut((j) => { j.mutation.killed = 1; j.mutation.rows[1].ok = false; })),
+      mutantRowsMissing: v(mut((j) => { j.mutation.rows = []; })),
+      fewerMutants: v(mut((j) => { j.mutation.total = 1; j.mutation.killed = 1; j.mutation.rows.pop(); })),
+    };
+    const accepted = Object.entries(cases).filter(([, e]) => !e.length).map(([k]) => k);
+    ok(v(good()).length === 0 && accepted.length === 0,
+      `T5.6 MCFITUR-36-P0A evidence (A11): complete passing evidence accepted; missing, malformed, failed, stale, foreign, incomplete, skipped or mutation-less evidence rejected (${Object.keys(cases).length} cases)`,
       accepted.length ? "accepted: " + accepted.join(", ") : `${Object.keys(cases).length}/${Object.keys(cases).length} rejected; valid: ${JSON.stringify(v(good()))}`);
   }
 } catch (e) {

@@ -511,7 +511,7 @@ Tiga hal selalu dibedakan:
 
 1. Perubahan sudah di-merge lewat PR ke `development`, dan run hosted `regression` (`--track all`) untuk commit itu SUCCESS.
 2. Checkout bersih di commit tersebut: `git status` kosong, tidak ada berkas untracked.
-3. `node scripts/verify-all.mjs`, yaitu mode penuh `--track all`. Hasil wajib: **14 PASS (H1–H4, A1–A10), 0 FAIL, 0 NOT RUN, 1 NOT APPLICABLE (P1)** (sejak MCFITUR-35A; sebelumnya 13 PASS, H1–H4 + A1–A9). P1 tidak pernah dihitung PASS sesudah G5, dan tidak ada langkah lain yang boleh NOT APPLICABLE. `--quick` atau satu track saja ditolak `release.mjs`.
+3. `node scripts/verify-all.mjs`, yaitu mode penuh `--track all`. Hasil wajib: **15 PASS (H1–H4, A1–A11), 0 FAIL, 0 NOT RUN, 1 NOT APPLICABLE (P1)** (sejak MCFITUR-36-P0A; sebelumnya 14 PASS sejak MCFITUR-35A, dan 13 PASS untuk H1–H4 + A1–A9). Angka ini selalu diturunkan dari `MANDATORY_STEPS` di `scripts/source-policy.mjs`. P1 tidak pernah dihitung PASS sesudah G5, dan tidak ada langkah lain yang boleh NOT APPLICABLE. `--quick` atau satu track saja ditolak `release.mjs`.
 4. `node scripts/release.mjs --id <n> --check` harus mencetak `"eligible": true`. Dengan `--check`, tidak ada berkas yang ditulis.
 5. `node scripts/release.mjs --id <n>` membuat `worker-v2-MCFITUR-<n>.js`, menyalin byte per byte lalu memverifikasi ulang, dan mencetak catatan rilis berisi: ID, sha256, ukuran, commit sumber, digest fragmen dan manifest, run verifikasi, dan `rollbackTo`.
 6. Salin catatan itu ke `docs/RELEASE_NOTES_MCFITUR<n>.md`, lalu commit snapshot dan catatan lewat PR yang di-review. Snapshot tidak pernah diubah atau ditimpa sesudahnya.
@@ -530,7 +530,7 @@ Tiga hal selalu dibedakan:
 ### H2. Deploy manual ke Cloudflare (pemilik, **hanya dengan persetujuan deploy eksplisit**)
 
 1. Catat versi aktif sekarang dulu, untuk rollback: *Workers & Pages → Worker → Deployments*, salin ID versi aktif.
-2. Buka *Edit Code*, tempel seluruh isi `worker-v2-MCFITUR-<n>.js`, lalu *Deploy*. Tidak ada perubahan secret, binding KV, atau cron kecuali disetujui terpisah.
+2. Buka *Edit Code*, tempel seluruh isi `worker-v2-MCFITUR-<n>.js`, lalu *Deploy*. Tidak ada perubahan secret, binding KV, atau cron kecuali disetujui terpisah. **Rilis pertama yang memuat MCFITUR-36-P0A wajib menyelesaikan H4 lebih dulu.**
 3. Buka situs dan lakukan hard refresh (Ctrl/Cmd + Shift + R).
 4. Jalankan smoke test minimal F5. Catat tanggal, ID versi Cloudflare baru, dan hasilnya di catatan rilis.
 
@@ -542,3 +542,26 @@ Tiga hal selalu dibedakan:
   - catat kejadiannya di catatan rilis;
   - jangan menghapus snapshot yang gagal;
   - perbaikan berikutnya dibuat sebagai rilis baru dengan ID yang lebih besar.
+
+### H4. Prasyarat konfigurasi runtime MCFITUR-36-P0A (`MC_ALERT_EMAILS`) — wajib sebelum versi aplikasi P0A diaktifkan
+
+Mulai MCFITUR-36-P0A, penerima tambahan email feedback website dan peringatan kesehatan dibaca dari secret `MC_ALERT_EMAILS`. Daftar ini dulu di-hardcode. Tanpa secret ini, aplikasi tetap berjalan, tetapi penerima tersebut **berhenti menerima** kedua email itu tanpa ada error yang terlihat. Rincian: `docs/MCFITUR-36-P0A-RUNTIME-CONFIG.md`.
+
+Lima tahap berikut dibedakan:
+
+1. **Konfigurasi secret (pemilik).** *Worker → Settings → Variables and Secrets → Add*, tipe **Secret**, nama `MC_ALERT_EMAILS`. Isinya daftar penerima yang **sudah disetujui**, yaitu sama dengan penerima tetap sebelumnya, dipisah koma. Developer tidak pernah melihat atau menyimpan nilainya.
+2. **Pembuatan versi Worker.** Menurut dokumentasi Cloudflare, setiap perubahan setting atau secret **membuat versi Worker baru**. Jadi konfigurasi secret **bukan** langkah yang netral terhadap deploy.
+3. **Aktivasi versi.** Di dashboard, versi berisi secret baru aktif setelah tombol *Deploy* ditekan. `wrangler secret put` langsung men-deploy. Versi ini masih berisi **kode lama**, yang tidak membaca `MC_ALERT_EMAILS`, jadi perilakunya tidak berubah. **Catat ID versinya.**
+4. **Deploy aplikasi (H2).** Lakukan hanya setelah:
+   - pemilik **mengonfirmasi tertulis** bahwa `MC_ALERT_EMAILS` terpasang dengan daftar penerima yang disetujui;
+   - snapshot rilis disetujui;
+   - bukti verifikasi H1 lengkap (15 PASS, termasuk A11);
+   - CI hosted SUCCESS.
+
+   Konfirmasi pemilik dicatat di catatan rilis, tanpa menulis alamatnya.
+5. **Verifikasi pasca-deploy.** Kirim satu feedback uji dari akun relawan. Pastikan email "Feedback baru untuk Website MIS" diterima oleh Koordinator dan oleh setiap alamat di `MC_ALERT_EMAILS`. Catat hasilnya (diterima / tidak) tanpa menulis alamat.
+
+**Rollback:**
+- Rollback ke versi tahap 3 (kode lama + secret) aman.
+- **Jangan menghapus** `MC_ALERT_EMAILS` saat rollback: kode lama tidak terpengaruh, kode baru membutuhkannya.
+- Dokumentasi Cloudflare tidak menyatakan secara eksplisit apakah rollback memulihkan atau mempertahankan secret. Status ini **belum terverifikasi**. Sesudah rollback ke versi yang lebih lama dari tahap 3, periksa *Variables and Secrets*. Bila maju lagi ke kode P0A, ulangi tahap 1–3 bila secret tidak ada.
