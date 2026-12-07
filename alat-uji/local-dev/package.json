@@ -1,0 +1,15 @@
+{
+  "name": "mc-local-dev-do-not-deploy",
+  "private": true,
+  "description": "T7B.2: local-only development runtime (Miniflare + workerd from the pinned Wrangler install) with a fail-closed Network Guard Worker, synthetic data and mocked integrations. Never deployed; not part of the release artifact.",
+  "type": "module",
+  "scripts": {
+    "prepare-local": "node prepare.mjs",
+    "dev": "node dev.mjs",
+    "smoke": "node smoke.mjs",
+    "reset": "node reset.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.171.0"
+  }
+}

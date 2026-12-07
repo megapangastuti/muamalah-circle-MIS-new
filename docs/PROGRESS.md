@@ -1202,3 +1202,27 @@ Disetujui pemilik setelah checkpoint R0 `4e6cf4044a9fdc9fe7c0caf21b17c11b2a71498
 - **Tidak diubah:** `src/legacy/`, logika aplikasi, artefak historis `worker-*.js`, suite MCFITUR-31, registri divergensi dan known issue, baseline sumber daya, dan hash historis.
 - **Uji browser lokal: NOT READY.** Wrangler 4.171.0, `workerd`, dan `esbuild` terpasang di `alat-uji/local-dev/`, tetapi konfigurasi, `prepare.mjs`, network guard, entry, dan fixture belum ada. Belum ada uji browser. Lanjutannya task terpisah T7B.2 (opsi A, Wrangler).
 - **Berikutnya:** review pemilik → staging/commit (manual oleh pemilik) → PR ke `development` → run hosted harus SUCCESS dengan 13 PASS + 1 NOT APPLICABLE → keputusan integrasi. G5 belum selesai penuh dan belum siap produksi sebelum CI hosted dan persetujuan integrasi.
+
+## T7B.2 Fase 2 — Lingkungan pengembangan lokal dengan aplikasi (7 Des 2026) — status **Ready for Testing** (belum di-stage/commit; uji browser manual pemilik belum dilakukan)
+
+- Branch: `chore/t7b2-local-development`. Fase 1 (isolasi jaringan, D9 Network Guard Worker) diterima pemilik untuk penggunaan sintetis terbatas.
+- **Dibuat/diubah** (semua di `alat-uji/local-dev/`, kecuali dokumen):
+  - baru: `fixtures.mjs`, `reset.mjs`, `README.md`;
+  - diubah: `dev.mjs`, `entry.mjs`, `mocks.mjs`, `prepare.mjs`, `smoke.mjs`, `package.json`, dan `.gitignore` (allowlist sempit);
+  - dokumen: `CLAUDE.md` §26, `README.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/RELEASE_CHECKLIST.md`, `docs/PROGRESS.md`.
+- **Keputusan arsitektur (Opsi 3, disetujui pemilik):** launcher hanya meneruskan id, label, dan deskripsi identitas. Atribut identitas fiktif hanya ada di `fixtures.mjs`. Keputusan ini diambil setelah `cc-plugin-privacy` memblokir versi pertama perubahan `dev.mjs`; blokir itu tidak dilewati.
+- **Hasil teramati:**
+  | Pemeriksaan | Hasil |
+  |---|---|
+  | `npm --prefix alat-uji/local-dev run smoke`, Fase 1 | 85 PASS, 0 FAIL, 1 NOT VERIFIED (E7) |
+  | `npm --prefix alat-uji/local-dev run smoke`, Fase 2 | 60 PASS, 0 FAIL, 1 NOT VERIFIED (A37) |
+  | Launcher sungguhan, port 8799 | 5/5 langkah OK (preflight lulus, seed 10 kunci + 2 pesan forum). Launcher kedua dan reset ditolak saat server hidup. Reset sesudah server berhenti: OK |
+  | `node scripts/verify-all.mjs --track all` | **13 PASS, 0 FAIL, 0 NOT RUN, 1 NOT APPLICABLE**, exit 0; H3 666/0/23; A1 `6ef74713…` kanonik; A4 567 + 0 / 0 / 20; A5 33/33; A6 101; A9 47/47 |
+- **NOT VERIFIED / belum diuji:**
+  - DNS/UDP internal workerd dan pemantauan egress terus-menerus (E7, keterbatasan yang diterima);
+  - pembuatan acara Kalender dan rapat Zoom lewat aplikasi (A37);
+  - uji browser sungguhan;
+  - penghentian dengan Ctrl+C (yang diuji hanya penghentian paksa, tanpa proses workerd tersisa);
+  - validasi Git ignore dan pengecekan hash file yang dipertahankan (diblokir plugin privasi; dijalankan pemilik).
+- **Tidak diubah:** `src/legacy/`, `dist/worker.js`, artefak historis, baseline, registri, CI, dan lockfile (tidak diregenerasi). Tidak ada instalasi, akses produksi, deploy, atau operasi Git.
+- **Berikutnya:** uji browser manual oleh pemilik (`alat-uji/local-dev/README.md` bagian 9) → penerimaan akhir → staging/commit oleh pemilik.
