@@ -7,8 +7,10 @@
 // isolated Git configuration (no user configuration is read). No network.
 //
 // Groups: T1 source/provenance · T2 Track H independence · T3 Track A acceptance and rejection (dist compatibility,
-// equivalents, functional / authorization / resource regressions) · T4 release eligibility · T5 failure propagation and
-// gzip-adapter isolation.
+// equivalents, functional / authorization / resource regressions) · T4 release eligibility (incl. T4.13/T4.14: P1 policy,
+// malformed evidence, NOT APPLICABLE only for P1) · T5 failure propagation, gzip-adapter isolation and (T5.4) P1
+// classification by verify-all. Fixtures set their source-of-truth policy explicitly where a test depends on it, so the
+// tests hold before and after the G5 activation of the real scripts/source-policy.mjs.
 //
 // Gzip adapter: this process is an ACTIVE verification process and never loads the historical gzip OS-byte adapter. Only
 // explicitly identified historical subprocesses receive it, exactly like verify-all.mjs H1: the Track H runs of T2.1/T2.2
@@ -65,14 +67,30 @@ const before = realState();
 
 let n = 0;
 const HIST_INPUTS = ["worker-v2-MCFITUR-30.js", "worker-v2-MCFITUR-31.js", "alat-uji/mcfitur31/build.js", "alat-uji/mcfitur31/t3-client.patch.txt", "alat-uji/mcfitur31/t4-client.patch.txt", "alat-uji/mcfitur31/t5-client.patch.txt"];
-// fixture: scripts/ + pinned historical src/legacy/ + historical build inputs (+ optional harness, activation, git repo)
-function fixture({ harness = false, activate = false, repo = false } = {}) {
+// Fixture source-of-truth policy setter: sets SOURCE_OF_TRUTH.active in the FIXTURE copy of scripts/source-policy.mjs only
+// (never the real file), in either direction. Exactly one policy line must match before and after the replacement.
+const POLICY_LINE = /^ {2}active: (?:true|false),.*$/gm;
+function setFixturePolicy(F, active) {
+  if (typeof active !== "boolean") throw new Error("fixture policy must be a boolean");
+  const p = path.join(F, "scripts", "source-policy.mjs");
+  const s = fs.readFileSync(p, "utf8");
+  const n = (s.match(POLICY_LINE) || []).length;
+  if (n !== 1) throw new Error(`fixture policy anchor matched ${n} line(s), expected exactly 1`);
+  const want = `  active: ${active}, // FIXTURE ONLY (transition test)`;
+  const out = s.replace(POLICY_LINE, want);
+  if ((out.match(POLICY_LINE) || []).length !== 1 || out.split(want).length !== 2) throw new Error("fixture policy replacement not applied exactly once");
+  fs.writeFileSync(p, out);
+}
+// fixture: scripts/ + pinned historical src/legacy/ + historical build inputs (+ optional harness, explicit policy, git repo)
+// policy: "active" | "inactive" | undefined (= the policy of the real scripts/source-policy.mjs, for policy-independent tests)
+function fixture({ harness = false, policy, repo = false } = {}) {
+  if (policy !== undefined && policy !== "active" && policy !== "inactive") throw new Error(`unknown fixture policy ${JSON.stringify(policy)}`);
   const F = path.join(TMP, `fx-${++n}`);
   fs.cpSync(path.join(ROOT, "scripts"), path.join(F, "scripts"), { recursive: true });
   P.exportHistoricalSource(F, ["--git-dir=" + GIT_DIR]);
   for (const f of HIST_INPUTS) { fs.mkdirSync(path.dirname(path.join(F, f)), { recursive: true }); fs.copyFileSync(path.join(ROOT, f), path.join(F, f)); }
   if (harness) fs.cpSync(path.join(ROOT, "alat-uji", "mcfitur34"), path.join(F, "alat-uji", "mcfitur34"), { recursive: true, filter: (s) => !/[\\/]work([\\/]|$)/.test(path.relative(path.join(ROOT, "alat-uji", "mcfitur34"), s)) });
-  if (activate) { const p = path.join(F, "scripts", "source-policy.mjs"); fs.writeFileSync(p, replaceOnce(fs.readFileSync(p, "utf8"), "  active: false,", "  active: true, // FIXTURE ONLY (transition test)")); }
+  if (policy !== undefined) setFixturePolicy(F, policy === "active");
   fs.writeFileSync(path.join(F, ".gitignore"), "dist/\nalat-uji/mcfitur34/work/\n");
   if (repo) { gitIn(F, ["init", "-q"]); gitIn(F, ["add", "-A"]); gitIn(F, ["commit", "-q", "--no-verify", "-m", "fixture"]); }
   return F;
@@ -251,15 +269,21 @@ try {
 
   // ======================================================================= T4
   section("T4 release eligibility (scripts/release.mjs, fixture repositories only)");
-  const REQUIRED = ["H1", "H2", "H3", "H4", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "P1"];
-  const evidence = (F, over = {}) => {
+  // Evidence as verify-all.mjs --track all records it under the fixture's policy: H1–H4 + A1–A9 PASS; P1 PASS before
+  // activation, NOT APPLICABLE (with reason, never PASS) after activation; sourceOfTruth.active = the policy.
+  const evidenceFile = (F) => path.join(F, "alat-uji", "mcfitur34", "work", "verify-all.json");
+  const writeEvidence = (F, value) => { const f = evidenceFile(F); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(value)); };
+  const evidence = (F, over = {}, { active = true } = {}) => {
     const d = distOf(F), b = fs.readFileSync(d);
-    const ev = { runId: "fixture", track: "all", mode: "full", ok: true, inputsUnchanged: true, isolationErrors: [], sourceState: { commit: gitIn(F, ["rev-parse", "HEAD"]), tree: gitIn(F, ["rev-parse", "HEAD^{tree}"]), clean: true, changes: 0 }, artifact: { sha256: sha(b), bytes: b.length, provenanceSha256: sha(fs.readFileSync(P.provenancePath(d))), source: P.sourceIdentity(path.join(F, "src", "legacy")) }, steps: REQUIRED.map((id) => ({ id, status: "PASS" })) };
+    const p1 = active ? { id: P.POLICY_STEP, status: P.STEP_STATUS.NOT_APPLICABLE, reason: P.POLICY_STEP_NOT_APPLICABLE_REASON } : { id: P.POLICY_STEP, status: P.STEP_STATUS.PASS };
+    const ev = { runId: "fixture", track: "all", mode: "full", ok: true, inputsUnchanged: true, isolationErrors: [], sourceOfTruth: { active }, sourceState: { commit: gitIn(F, ["rev-parse", "HEAD"]), tree: gitIn(F, ["rev-parse", "HEAD^{tree}"]), clean: true, changes: 0 }, artifact: { sha256: sha(b), bytes: b.length, provenanceSha256: sha(fs.readFileSync(P.provenancePath(d))), source: P.sourceIdentity(path.join(F, "src", "legacy")) }, steps: [...P.MANDATORY_STEPS.map((id) => ({ id, status: P.STEP_STATUS.PASS })), p1] };
     const out = typeof over === "function" ? over(ev) || ev : { ...ev, ...over };
-    const f = path.join(F, "alat-uji", "mcfitur34", "work", "verify-all.json"); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(out));
+    writeEvidence(F, out);
   };
   const release = (F, args) => node([path.join(F, "scripts", "release.mjs"), ...args], { cwd: F, env: GIT_ENV });
-  const R = fixture({ activate: true, repo: true });
+  // a refusal must be a controlled REFUSED report (exit 1, nothing written), never an uncaught exception
+  const controlledRefusal = (x, re) => x.code === 1 && /release: REFUSED — nothing was written/.test(x.out) && re.test(x.out) && !/TypeError|ReferenceError|SyntaxError|\n\s+at /.test(x.out);
+  const R = fixture({ policy: "active", repo: true });
   editFrag(R, "22-legacy-ms.js", (s) => s + "// approved fixture change\n"); gitIn(R, ["commit", "-qam", "fixture change"]); build(R); evidence(R);
   r = release(R, ["--id", "32", "--check"]);
   ok(r.code === 0 && /"eligible": true/.test(r.out), "T4.1 verified, clean, matching evidence → eligible (--check writes nothing)", last(r.out, /eligible|REFUSED|-/));
@@ -274,7 +298,7 @@ try {
   const bad = ["../32", "032", "abc", "32.js", "-5", "31", ""];
   const badRes = bad.map((id) => release(R, ["--id", id, "--check"])).map((x) => x.code === 1 && /invalid release id|not greater than|already exists/.test(x.out));
   ok(badRes.every(Boolean) && !fs.readdirSync(R).some((f) => /^worker-v2-MCFITUR-(?!30|31|32)/.test(f)), "T4.4 invalid or unsafe release ids (path, leading zero, text, extension, sign, not newer, empty) → refused", JSON.stringify(badRes));
-  const refused = (label, prep, re) => { const F = fixture({ activate: true, repo: true }); build(F); evidence(F); prep(F); const x = release(F, ["--id", "33", "--check"]); ok(x.code === 1 && re.test(x.out) && !fs.existsSync(path.join(F, "worker-v2-MCFITUR-33.js")), label, last(x.out, re)); };
+  const refused = (label, prep, re) => { const F = fixture({ policy: "active", repo: true }); build(F); evidence(F); prep(F); const x = release(F, ["--id", "33", "--check"]); ok(x.code === 1 && re.test(x.out) && !fs.existsSync(path.join(F, "worker-v2-MCFITUR-33.js")), label, last(x.out, re)); };
   refused("T4.5 stale evidence (new commit after verification) → refused", (F) => { fs.appendFileSync(path.join(F, "scripts", "README.txt"), "x\n"); gitIn(F, ["add", "-A"]); gitIn(F, ["commit", "-qm", "later"]); }, /stale verification evidence: produced at commit/);
   refused("T4.6 dirty working tree → refused", (F) => fs.appendFileSync(frag(F, "22-legacy-ms.js"), "// uncommitted\n"), /working tree is not clean/);
   refused("T4.7 artifact substitution after verification → refused", (F) => { const d = distOf(F); const b = fs.readFileSync(d); b[1000] ^= 1; fs.writeFileSync(d, b); }, /artifact substitution/);
@@ -282,9 +306,63 @@ try {
   refused("T4.9 failed verification or changed harness inputs → refused", (F) => evidence(F, { ok: false, inputsUnchanged: false }), /not a successful run[\s\S]*changed harness inputs/);
   refused("T4.10 provenance record replaced after verification → refused", (F) => { const p = P.provenancePath(distOf(F)); fs.writeFileSync(p, fs.readFileSync(p, "utf8").replace('"builder"', '"builder" ')); }, /provenance record differs from the one the evidence recorded/);
   refused("T4.11 missing evidence → refused", (F) => fs.rmSync(path.join(F, "alat-uji", "mcfitur34", "work", "verify-all.json")), /verification evidence missing/);
-  const Rp = fixture({ repo: true }); build(Rp); evidence(Rp);
+  // pre-activation refusal stays tested after G5: the fixture policy is set to inactive explicitly (never inherited)
+  const Rp = fixture({ repo: true, policy: "inactive" }); build(Rp); evidence(Rp, {}, { active: false });
   r = release(Rp, ["--id", "32"]);
   ok(r.code === 1 && /source-of-truth transition not activated/.test(r.out) && !fs.existsSync(path.join(Rp, "worker-v2-MCFITUR-32.js")), "T4.12 before G5 activation the real policy refuses every release snapshot", last(r.out, /not activated/));
+
+  // T4.13 — P1 policy and malformed evidence: every case is a controlled refusal (exit 1, nothing written, no exception);
+  // valid evidence on the same fixture is eligible before and after the cases (each refusal is caused by its own defect)
+  const RX = fixture({ policy: "active", repo: true }); build(RX);
+  const x13 = (label, write, re) => { write(); const x = release(RX, ["--id", "33", "--check"]); return { label, ok: controlledRefusal(x, re) && !fs.existsSync(path.join(RX, "worker-v2-MCFITUR-33.js")), info: last(x.out, re) }; };
+  const withSteps = (f) => (ev) => { ev.steps = f(ev.steps); return ev; };
+  evidence(RX); const pos13a = release(RX, ["--id", "33", "--check"]);
+  const c13 = [
+    x13("P1 PASS after activation", () => evidence(RX, withSteps((s) => s.map((x) => (x.id === "P1" ? { id: "P1", status: "PASS" } : x)))), /P1 recorded as PASS under the activated policy/),
+    x13("P1 missing", () => evidence(RX, withSteps((s) => s.filter((x) => x.id !== "P1"))), /P1 \(pre-activation identity gate\) missing from the evidence/),
+    x13("P1 FAIL after activation", () => evidence(RX, withSteps((s) => s.map((x) => (x.id === "P1" ? { id: "P1", status: "FAIL" } : x)))), /P1 status "FAIL" under the activated policy, expected NOT APPLICABLE/),
+    x13("policy evidence active=false", () => evidence(RX, (ev) => { ev.sourceOfTruth = { active: false }; }), /inconsistent source-of-truth policy evidence/),
+    x13("policy evidence missing", () => evidence(RX, (ev) => { delete ev.sourceOfTruth; }), /inconsistent source-of-truth policy evidence/),
+    x13("policy evidence mistyped (\"true\")", () => evidence(RX, (ev) => { ev.sourceOfTruth = { active: "true" }; }), /inconsistent source-of-truth policy evidence/),
+    x13("null evidence", () => writeEvidence(RX, null), /verification evidence is not a JSON object/),
+    x13("array evidence", () => writeEvidence(RX, [{ ok: true }]), /verification evidence is not a JSON object/),
+    x13("number evidence", () => writeEvidence(RX, 42), /verification evidence is not a JSON object/),
+    x13("string evidence", () => writeEvidence(RX, "ok"), /verification evidence is not a JSON object/),
+    x13("boolean evidence", () => writeEvidence(RX, true), /verification evidence is not a JSON object/),
+    x13("isolationErrors missing", () => evidence(RX, (ev) => { delete ev.isolationErrors; }), /isolation errors \(or the record is missing or malformed\)/),
+    x13("isolationErrors number", () => evidence(RX, { isolationErrors: 1 }), /isolation errors \(or the record is missing or malformed\)/),
+    x13("isolationErrors string", () => evidence(RX, { isolationErrors: "none" }), /isolation errors \(or the record is missing or malformed\)/),
+    x13("steps missing", () => evidence(RX, (ev) => { delete ev.steps; }), /verification evidence steps missing or not an array/),
+    x13("steps object", () => evidence(RX, { steps: { H1: "PASS" } }), /verification evidence steps missing or not an array/),
+    x13("steps string", () => evidence(RX, { steps: "all PASS" }), /verification evidence steps missing or not an array/),
+    x13("step entries null/primitive", () => evidence(RX, withSteps((s) => [...s, null, 7, "PASS"])), /invalid step status value\(s\)/),
+  ];
+  evidence(RX); const pos13b = release(RX, ["--id", "33", "--check"]);
+  // pre-activation counterpart: P1 recorded as NOT APPLICABLE before activation is rejected for its own reason
+  const RpNa = fixture({ policy: "inactive", repo: true }); build(RpNa);
+  evidence(RpNa, withSteps((s) => s.map((x) => (x.id === "P1" ? { id: "P1", status: "NOT APPLICABLE", reason: "fixture" } : x))), { active: false });
+  const xPre = release(RpNa, ["--id", "33", "--check"]);
+  c13.push({ label: "P1 NOT APPLICABLE before activation", ok: controlledRefusal(xPre, /P1 recorded as NOT APPLICABLE before activation/) && /source-of-truth transition not activated/.test(xPre.out), info: last(xPre.out, /NOT APPLICABLE before activation/) });
+  const bad13 = c13.filter((c) => !c.ok);
+  ok(pos13a.code === 0 && pos13b.code === 0 && /"eligible": true/.test(pos13b.out) && bad13.length === 0,
+    `T4.13 P1 policy and malformed evidence → refused (${c13.length} cases: P1 PASS / missing / FAIL after activation, P1 NOT APPLICABLE before activation, inconsistent / missing / mistyped policy evidence, null / array / primitive evidence, missing or mistyped isolationErrors, missing or mistyped steps, null or primitive step entries); valid evidence stays eligible`,
+    bad13.length ? "failed: " + bad13.map((c) => `${c.label} (${c.info})`).join("; ") : `${c13.length}/${c13.length} refused`);
+
+  // T4.14 — no other stage may be NOT APPLICABLE; malformed stage records are refused
+  const c14 = [
+    x13("A5 NOT APPLICABLE", () => evidence(RX, withSteps((s) => s.map((x) => (x.id === "A5" ? { id: "A5", status: "NOT APPLICABLE", reason: "fixture" } : x)))), /NOT APPLICABLE is allowed only for P1 under the activated policy, not for mandatory step\(s\): A5/),
+    x13("H2 NOT APPLICABLE", () => evidence(RX, withSteps((s) => s.map((x) => (x.id === "H2" ? { id: "H2", status: "NOT APPLICABLE", reason: "fixture" } : x)))), /not for mandatory step\(s\): H2/),
+    x13("mandatory stage A7 missing", () => evidence(RX, withSteps((s) => s.filter((x) => x.id !== "A7"))), /mandatory verification steps missing or not passing: A7/),
+    x13("duplicate stage H1", () => evidence(RX, withSteps((s) => [...s, { id: "H1", status: "PASS" }])), /duplicate verification step id\(s\): H1/),
+    x13("unexpected stage X9", () => evidence(RX, withSteps((s) => [...s, { id: "X9", status: "PASS" }])), /unexpected verification step id\(s\): X9/),
+    x13("invalid status value", () => evidence(RX, withSteps((s) => s.map((x) => (x.id === "A2" ? { id: "A2", status: "OK" } : x)))), /invalid step status value\(s\): A2="OK"/),
+    x13("stage NOT RUN", () => evidence(RX, withSteps((s) => s.map((x) => (x.id === "A9" ? { id: "A9", status: "NOT RUN" } : x)))), /missing or not passing: A9[\s\S]*failed or not-run steps/),
+  ];
+  evidence(RX); const pos14 = release(RX, ["--id", "33", "--check"]);
+  const bad14 = c14.filter((c) => !c.ok);
+  ok(pos14.code === 0 && bad14.length === 0,
+    `T4.14 NOT APPLICABLE only for P1: any other mandatory stage marked NOT APPLICABLE, a missing, duplicate, unexpected, invalid-status or NOT RUN stage → refused (${c14.length} cases); valid evidence stays eligible`,
+    bad14.length ? "failed: " + bad14.map((c) => `${c.label} (${c.info})`).join("; ") : `${c14.length}/${c14.length} refused`);
 
   // ======================================================================= T5
   section("T5 failure propagation and adapter isolation");
@@ -313,6 +391,30 @@ try {
     && parentClean && JSON.stringify(gzLogs) === JSON.stringify(["gzip-t2.1-track-h.jsonl", "gzip-t2.2-track-h.jsonl"]) && provRejects.every(Boolean),
     "T5.3 gzip adapter isolation: never touches the active build even when loaded (0 historical-gzip events, identical artifact); parent process never loaded it; only the identified historical subprocesses (T2.1, T2.2) wrote provenance; missing/foreign/invalid provenance rejected",
     `${iso.length} log events; adapter logs: ${gzLogs.join(", ")}; provenance rejections ${JSON.stringify(provRejects)}`);
+
+  // T5.4 — verify-all --track all classifies P1 by policy in its output, JSON evidence and exit code (fixtures with a
+  // failing build, so the run is short and must fail): activated → P1 NOT APPLICABLE with reason, never PASS, not counted
+  // as PASS; inactive → P1 is a real step (here NOT RUN after the failed build), never NOT APPLICABLE.
+  const runGate = (policy) => {
+    const F = fixture({ harness: true, policy }); fs.rmSync(frag(F, "20-notifications-Q.js"));
+    const x = node([path.join(F, "scripts", "verify-all.mjs"), "--track", "all"], { cwd: F });
+    let j = null; try { j = JSON.parse(fs.readFileSync(path.join(F, "alat-uji", "mcfitur34", "work", "verify-all.json"), "utf8")); } catch {}
+    const m = x.out.match(/^(PASS|FAIL) {2}track all: (\d+) PASS, (\d+) FAIL, (\d+) NOT RUN, (\d+) NOT APPLICABLE/m);
+    const p1 = j?.steps?.filter((s) => s.id === "P1") || [];
+    const passCount = j?.steps?.filter((s) => s.status === "PASS").length;
+    return { x, j, m, p1, passCount };
+  };
+  const ga = runGate("active"), gi = runGate("inactive");
+  const activeOk = ga.x.code === 1 && /^NOT APPLICABLE {2}P1 {2}pre-activation identity gate — source-of-truth transition activated \(G5\)/m.test(ga.x.out) && !/^PASS +P1 /m.test(ga.x.out)
+    && ga.m && ga.m[1] === "FAIL" && ga.m[5] === "1" && ga.j && ga.j.ok === false && ga.j.sourceOfTruth?.active === true
+    && ga.p1.length === 1 && ga.p1[0].status === "NOT APPLICABLE" && typeof ga.p1[0].reason === "string" && ga.p1[0].reason.length > 0
+    && ga.j.summary?.notApplicable === 1 && ga.j.summary?.pass === ga.passCount && +ga.m[2] === ga.passCount
+    && Array.isArray(ga.j.policyErrors) && ga.j.policyErrors.some((e) => /mandatory verification steps missing or not passing/.test(e)) && !ga.j.policyErrors.some((e) => /P1/.test(e));
+  const inactiveOk = gi.x.code === 1 && !/^NOT APPLICABLE /m.test(gi.x.out) && gi.m && gi.m[1] === "FAIL" && gi.m[5] === "0"
+    && gi.j && gi.j.ok === false && gi.j.sourceOfTruth?.active === false && gi.p1.length === 1 && gi.p1[0].status === "NOT RUN" && gi.j.summary?.notApplicable === 0;
+  ok(activeOk && inactiveOk,
+    "T5.4 verify-all --track all: activated policy → P1 NOT APPLICABLE with reason in output and JSON, never PASS, counted separately (summary and JSON agree), failures still exit non-zero; inactive policy → P1 is a real step, never NOT APPLICABLE",
+    `active: ${ga.m ? ga.m[0] : "no summary"} (P1 ${ga.p1.map((s) => s.status).join("/")}); inactive: ${gi.m ? gi.m[0] : "no summary"} (P1 ${gi.p1.map((s) => s.status).join("/")})`);
 } catch (e) {
   ok(false, "transition test aborted", e.stack || e.message);
 } finally {

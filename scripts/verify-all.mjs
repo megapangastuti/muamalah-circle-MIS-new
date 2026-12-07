@@ -1,7 +1,7 @@
 // MCFITUR-34 — unified verification runner (Node built-ins only). Engineering Gate: two separated tracks + release policy.
 //
 //   node scripts/verify-all.mjs                      = --track all: the mandatory gate (CI). Track H, Track A and the
-//                                                     pre-activation release policy, in one run with one run id.
+//                                                     release policy (P1), in one run with one run id.
 //   node scripts/verify-all.mjs --track historical   Track H only (immutable MCFITUR-31 baseline; never reads dist/ or the
 //                                                     working-tree src/legacy/ fragments)
 //   node scripts/verify-all.mjs --track active       Track A only (the CURRENT generated artifact; no MCFITUR-31 hash required)
@@ -27,7 +27,11 @@
 // Release policy (--track all only)
 //   P1 pre-activation identity gate: while SOURCE_OF_TRUTH.active is false (scripts/source-policy.mjs) the generated
 //      artifact must still equal the MCFITUR-31 canonical identity (verify-artifact.mjs --bridge, MCFITUR-32 identity mode,
-//      34 checks). Changing this is the explicit G5 activation; it is never automatic.
+//      34 checks). After the G5 activation P1 is recorded as NOT APPLICABLE with its reason: never run, never counted as
+//      PASS. The canonical identity stays enforced by Track H. Pre-activation gate: 14 PASS. Activated gate: 13 PASS
+//      (H1–H4, A1–A9) + P1 NOT APPLICABLE. NOT APPLICABLE is allowed for P1 only (evaluateGateSteps in source-policy.mjs,
+//      shared with scripts/release.mjs).
+// A full --track all run is successful only if its step records satisfy evaluateGateSteps for the current policy.
 // A step FAILS on a non-zero exit, a missing/stale/invalid result file (run id or mtime), counts different from EXPECT,
 // unexpected network access, or an artifact sha256 that differs from the one recorded in A1. Repository inputs of the
 // harness are fingerprinted before and after (no hash printed). The summary records commit and working-tree state, so
@@ -45,7 +49,7 @@ import crypto from "node:crypto";
 import { spawnSync, execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { verifyGzipProvenance, readGzipLog } from "../alat-uji/mcfitur34/gzip-os-adapter.mjs";
-import { SOURCE_OF_TRUTH, sourceIdentity, provenancePath } from "./source-policy.mjs";
+import { SOURCE_OF_TRUTH, sourceIdentity, provenancePath, STEP_STATUS, POLICY_STEP, POLICY_STEP_NOT_APPLICABLE_REASON, evaluateGateSteps } from "./source-policy.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const W34 = path.join(ROOT, "alat-uji", "mcfitur34", "work");
@@ -64,7 +68,7 @@ const EXPECT = {
   resources: { scenarios: 31, assertions: 101, exact: 14, budget: 58, characterized: 29, failed: 0, reviewRequired: 0 },
   knownIssues: { entries: 10, reproduced: 10, reviewRequired: 0, failed: 0 },
   negative: { cases: 30, failed: 0, adapterCases: 0, adapterFailed: 0 },
-  transition: [44, 0],
+  transition: [47, 0],
   policyIdentity: [34, 0],
   bridgeHistoricalGzip: 1, // build.js runs once per bridge -> exactly one historical Fn compression through the adapter
 };
@@ -261,8 +265,9 @@ if (RUN_A) {
 if (RUN_P) {
   console.log("-- Release policy");
   if (SOURCE_OF_TRUTH.active) {
-    steps.push({ id: "P1", track: "policy", name: "pre-activation identity gate", status: "PASS", detail: "not applicable: source-of-truth transition activated (G5)" });
-    console.log("PASS     P1  pre-activation identity gate — not applicable: transition activated (G5)");
+    // explicit classification, never a PASS: P1 is not run and is not counted as a passed step
+    steps.push({ id: POLICY_STEP, track: "policy", name: "pre-activation identity gate", status: STEP_STATUS.NOT_APPLICABLE, reason: POLICY_STEP_NOT_APPLICABLE_REASON });
+    console.log(`NOT APPLICABLE  ${POLICY_STEP}  pre-activation identity gate — ${POLICY_STEP_NOT_APPLICABLE_REASON}`);
   } else {
     const g = withGzipAdapter("policy-bridge");
     step("P1", "policy", "pre-activation identity gate (generated artifact == MCFITUR-31; MCFITUR-32 identity mode + bridge)", [path.join(ROOT, "scripts", "verify-artifact.mjs"), "--bridge"], (out) => {
@@ -279,17 +284,31 @@ const inputsUnchanged = before.digest === after.digest && before.count === after
 if (!inputsUnchanged) console.log("FAIL     harness inputs changed during the run (historical artifacts, src/, scripts/ or alat-uji sources)");
 const isolationErrors = steps.filter((s) => s.track === "active" && s.gzipAdapter).map((s) => `${s.id} ran with the gzip adapter in NODE_OPTIONS`);
 for (const e of isolationErrors) console.log("FAIL     " + e);
-const failed = steps.filter((s) => s.status === "FAIL");
-const notRun = steps.filter((s) => s.status === "NOT RUN");
+const failed = steps.filter((s) => s.status === STEP_STATUS.FAIL);
+const notRun = steps.filter((s) => s.status === STEP_STATUS.NOT_RUN);
+const passed = steps.filter((s) => s.status === STEP_STATUS.PASS);
+const notApplicable = steps.filter((s) => s.status === STEP_STATUS.NOT_APPLICABLE);
+// policy check: the full gate is evaluated by the shared rule set; partial runs (one track or --quick) may never mark a
+// step NOT APPLICABLE except P1 under the activated policy, and never record P1 as PASS under the activated policy
+const policyErrors = (() => {
+  if (RUN_P && !QUICK) return evaluateGateSteps(steps, { active: SOURCE_OF_TRUTH.active });
+  const errs = [];
+  const badNa = notApplicable.filter((s) => !(s.id === POLICY_STEP && SOURCE_OF_TRUTH.active)).map((s) => s.id);
+  if (badNa.length) errs.push(`NOT APPLICABLE is allowed only for ${POLICY_STEP} under the activated policy: ${badNa.join(", ")}`);
+  if (SOURCE_OF_TRUTH.active && steps.some((s) => s.id === POLICY_STEP && s.status === STEP_STATUS.PASS)) errs.push(`${POLICY_STEP} recorded as PASS under the activated policy`);
+  return errs;
+})();
+for (const e of policyErrors) console.log("FAIL     policy: " + e);
 const endState = sourceState();
 const report = {
   runId: RUN_ID, track: TRACK, mode: QUICK ? "quick" : "full", node: process.version, platform: process.platform, wallClock: new Date().toISOString(), durationMs: Math.round(performance.now() - t0),
-  sourceOfTruth: { active: SOURCE_OF_TRUTH.active, authoritative: SOURCE_OF_TRUTH.active ? "src/legacy/" : SOURCE_OF_TRUTH.authoritative },
+  sourceOfTruth: { active: SOURCE_OF_TRUTH.active, authoritative: SOURCE_OF_TRUTH.authoritative },
   sourceState: state, artifact: ART, inputsUnchanged, inputFiles: before.count, isolationErrors, steps,
-  ok: failed.length === 0 && inputsUnchanged && !isolationErrors.length && (QUICK || notRun.length === 0) && endState.commit === state.commit,
+  summary: { pass: passed.length, fail: failed.length, notRun: notRun.length, notApplicable: notApplicable.length }, policyErrors,
+  ok: failed.length === 0 && inputsUnchanged && !isolationErrors.length && (QUICK || notRun.length === 0) && endState.commit === state.commit && policyErrors.length === 0,
 };
 if (endState.commit !== state.commit) console.log("FAIL     HEAD changed during the run");
 fs.mkdirSync(W34, { recursive: true });
 fs.writeFileSync(path.join(W34, "verify-all.json"), JSON.stringify(report, null, 1));
-console.log(`\n${report.ok ? "PASS" : "FAIL"}  track ${TRACK}: ${steps.filter((s) => s.status === "PASS").length} PASS, ${failed.length} FAIL, ${notRun.length} NOT RUN — ${(report.durationMs / 1000).toFixed(1)} s${QUICK ? "  [QUICK MODE: not a gate]" : ""} → alat-uji/mcfitur34/work/verify-all.json`);
+console.log(`\n${report.ok ? "PASS" : "FAIL"}  track ${TRACK}: ${passed.length} PASS, ${failed.length} FAIL, ${notRun.length} NOT RUN, ${notApplicable.length} NOT APPLICABLE —${(report.durationMs / 1000).toFixed(1)} s${QUICK ? "  [QUICK MODE: not a gate]" : ""} → alat-uji/mcfitur34/work/verify-all.json`);
 process.exit(report.ok ? 0 : 1);

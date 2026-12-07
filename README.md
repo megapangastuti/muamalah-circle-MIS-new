@@ -239,14 +239,18 @@ Detail lengkap ada di Notion (Peta Fitur → 🆕 Riwayat Perubahan) dan di `CLA
 - Pantau: Cloudflare → Worker → Logs; KV `errors` dan `health`; panel Kondisi Sistem di Pusat Kendali / `/admin`.
 - Setelah deploy, cek minimal: login Google, Beranda, Lembar Kerja, satu halaman proyek, landing publik, `/admin`.
 
-### Transisi sumber kebenaran (Engineering Gate G1–G4) — disiapkan, **belum diaktifkan**
+### Sumber kebenaran (Engineering Gate G1–G5) — **G5 diaktifkan di branch `refactor/source-of-truth-activation`** (menunggu CI hosted dan integrasi)
 
-- `worker-v2-MCFITUR-31.js` tetap menjadi referensi rilis otoritatif sampai pemilik mengaktifkan G5 secara eksplisit. Kebijakan ini dikunci oleh `SOURCE_OF_TRUTH.active = false` di `scripts/source-policy.mjs`.
+- Sejak G5, sumber pengembangan otoritatif adalah `src/legacy/` (`SOURCE_OF_TRUTH.active = true` di `scripts/source-policy.mjs`). Aplikasi diubah lewat fragmen ini, lewat branch dan PR ke `development`.
+- `dist/worker.js` adalah hasil build (`node scripts/build.mjs`), di-ignore Git, dan tidak pernah diedit tangan.
+- Baseline historis MCFITUR-31 (`worker-v2-MCFITUR-31.js`, `6ef74713…`, 1.362.976 byte) tetap immutable dan dikunci oleh Track H.
 - Gerbang wajib: `node scripts/verify-all.mjs`, sama dengan `--track all`:
-  - **Track H** (`--track historical`): baseline MCFITUR-31 yang immutable, direkonstruksi dari tree Git tersemat;
-  - **Track A** (`--track active`): artefak `dist/worker.js` saat ini beserta catatan provenance-nya, tanpa syarat hash MCFITUR-31;
-  - **P1**: selama pra-aktivasi, artefak tetap harus identik dengan MCFITUR-31.
-- Snapshot rilis hanya dibuat oleh `node scripts/release.mjs --id <n>` sesudah G5. Deploy tetap manual: `docs/RELEASE_CHECKLIST.md` §H.
+  - **Track H** (`--track historical`, H1–H4): baseline MCFITUR-31 yang immutable, direkonstruksi dari tree Git tersemat;
+  - **Track A** (`--track active`, A1–A9): artefak `dist/worker.js` saat ini beserta catatan provenance-nya, tanpa syarat hash MCFITUR-31;
+  - **P1** (gerbang identitas pra-aktivasi): sesudah G5 dicatat **NOT APPLICABLE**, tidak pernah dihitung PASS.
+  - Hasil wajib sesudah G5: **13 PASS, 0 FAIL, 0 NOT RUN, 1 NOT APPLICABLE**. Sebelum G5: 14 PASS.
+- Setiap perubahan sumber membuat cek historis lintas-build (minimal HC21) divergen. Perubahan itu hanya lulus dengan entri `declaredDivergences` yang punya alasan, scope sempit, dan referensi persetujuan manusia.
+- Snapshot rilis hanya dibuat oleh `node scripts/release.mjs --id <n>`. Snapshot **bukan** bukti deploy; deploy tetap manual dan butuh persetujuan: `docs/RELEASE_CHECKLIST.md` §H.
 - Rincian lengkap (tiga identitas, pemetaan asersi historis, provenance, checklist G5) ada di `docs/ENGINEERING-GATE-SOURCE-OF-TRUTH.md`.
 
 ### Identity build dari fragmen (MCFITUR-32 F0)

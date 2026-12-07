@@ -20,8 +20,9 @@
 //   node scripts/verify-artifact.mjs --git-dir DIR      read the baseline blob / pinned tree from another .git directory (test fixtures)
 //
 // The identity mode is expected to FAIL as soon as a fragment is legitimately edited; that is the point: it proves whether a
-// build is still byte-identical to the release baseline. Until the owner activates the source-of-truth transition (G5),
-// scripts/verify-all.mjs keeps the identity mode as the pre-activation release-policy gate.
+// build is still byte-identical to the release baseline. Before the source-of-truth activation (G5) scripts/verify-all.mjs
+// used the identity mode as the pre-activation release-policy gate P1; since G5 P1 is NOT APPLICABLE (never PASS) and the
+// canonical identity is enforced by Track H (--track historical).
 // The hash bridge is an identity-build verification mechanism only. It is NOT a permanent replacement for regression
 // testing on the generated artifact.
 // Writes only to the OS temp folder (removed afterwards). No network. Node.js built-in modules only.

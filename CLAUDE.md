@@ -755,6 +755,7 @@ Do not overwrite the developer's existing work.
 - Verify relevant integrations using mocks.
 - Verify caching behavior.
 - Verify error handling.
+- Run `node scripts/verify-all.mjs` (= `--track all`, full mode). A change is not complete until Track H and Track A pass: 13 PASS, with P1 reported NOT APPLICABLE after the Engineering Gate G5 activation (14 PASS before it). Historical-assertion divergences are accepted only through a reviewed `declaredDivergences` entry (see §33).
 
 Do not claim that tests passed unless they were actually executed.
 
@@ -980,6 +981,8 @@ Every production-ready change must include:
 - Clear rollback steps.
 - Known compatibility limitations.
 
+For source-based releases (after G5), rollback = the previous release snapshot recorded as `rollbackTo` in `docs/RELEASE_NOTES_MCFITUR<n>.md`, or Cloudflare *Deployments → Rollback* to the version ID recorded before the deployment.
+
 ---
 
 ## 21. Feature Management and MCFITUR Rules
@@ -1024,6 +1027,13 @@ During modular refactoring, use the approved source structure and version-contro
 Do not manually maintain multiple competing source-of-truth implementations.
 
 Legacy Worker artifacts must remain available as rollback references until their replacement workflow has been approved.
+
+**Since the Engineering Gate G5 activation** (`SOURCE_OF_TRUTH.active = true` in `scripts/source-policy.mjs`):
+
+- The authoritative development source is `src/legacy/` (the `build` section of `src/legacy/manifest.json` and its ordered fragments).
+- `worker-v2-MCFITUR-<n>.js` files are immutable release snapshots. New snapshots are created only by `node scripts/release.mjs --id <n>` from a verified `dist/worker.js`. Never patch `worker-v2-*` artifacts directly.
+- The `worker-rapi-sebelum-MCFITUR-<n>.js` backup is no longer required for new snapshots created by `release.mjs`, because earlier snapshots are never modified. Existing historical backups and artifacts are preserved.
+- Never delete, overwrite, or modify an existing release snapshot or historical backup.
 
 ---
 
@@ -1194,6 +1204,11 @@ Inspect the current repository and available version history first.
 - Rollback reference: `worker-v2-MCFITUR-30.js` (sha256 `40b42e2b1149f002bc14849233206198476524546d08f894232b1ae9930b4dc7`).
 - Details: `docs/RELEASE_NOTES_MCFITUR31.md` (production addendum) and `docs/PROGRESS.md`.
 
+**Since G5 (December 7, 2026):**
+
+- Three identities are kept apart: the latest generated artifact (`dist/worker.js`, git-ignored, rebuilt by every build), the latest immutable release snapshot (newest `worker-v2-MCFITUR-<n>.js`), and the version actually deployed on Cloudflare (recorded by the owner in the release notes after an approved deployment). A release snapshot is never assumed to be the deployed version.
+- The historical MCFITUR-31 baseline (`6ef74713…`, 1,362,976 bytes) remains locked by Track H.
+
 ### Deferred Features
 
 The following feature is deferred at the project owner's request:
@@ -1259,6 +1274,8 @@ Existing changes have historically been implemented using patch scripts.
 
 Do not repeatedly add patches to the monolithic Worker when an approved modular source implementation already exists.
 
+Since G5, application changes are made in the `src/legacy/` fragments. Compressed frontend assets (`Fn`, etc.) change only through their asset fragments, and every asset change requires a human-reviewed digest (`reviewedAssets` in an approved declaration).
+
 During frontend extraction:
 
 - Preserve existing HTML.
@@ -1290,6 +1307,8 @@ The original documentation indicates that recovery snapshots may be older than t
 Do not use older snapshots as the authoritative source without verification.
 
 **Verified status (December 6, 2026):** `alat-uji/README.md` and the older patch scripts do not exist in this repository. The active harness is `alat-uji/mcfitur31/` (MCFITUR-31 build script and eight offline test suites). `alat-uji/local-dev/` contains a deferred, unconfigured local Wrangler installation and is git-ignored.
+
+**Local browser development status (December 7, 2026): NOT READY.** Wrangler 4.171.0 and its runtime dependencies (`workerd`, `esbuild`) are installed in `alat-uji/local-dev/`, but the required configuration, preparation script, network guard, entry point and fixtures do not exist. No real local browser test has been run. The follow-up task is T7B.2 — Safe Local Development Environment using Wrangler (separate approval): it must use the active generated artifact and its provenance, isolated local bindings, mocked integrations and a fail-closed network guard, and must never connect to production Notion, KV, Google or Zoom.
 
 ### `video-launching/`
 
@@ -1526,6 +1545,69 @@ Never perform an unapproved production deployment.
 
 Never proceed to the next refactoring phase without approval.
 
+---
+
+## 33. Source Ownership and AI Change Workflow (Engineering Gate G5)
+
+Details: `docs/ENGINEERING-GATE-SOURCE-OF-TRUTH.md`. Release procedure: `docs/RELEASE_CHECKLIST.md` §H.
+
+### Source Ownership
+
+- Edit authoritative source only: `src/legacy/` fragments and the `build` section of `src/legacy/manifest.json`; build, verification and test scripts only through a reviewed change.
+- Never edit `dist/worker.js` or its provenance record (generated, git-ignored).
+- Never edit historical artifacts (`worker-v2-MCFITUR-*.js`, `worker-asli.js`, `worker-rapi-sebelum-*`), the `baseline` section of the manifest, or the pinned historical constants.
+- Never overwrite an existing release snapshot.
+- Never regenerate historical fragments over `src/legacy/`.
+- Build: `node scripts/build.mjs`. Verify: `node scripts/verify-all.mjs`. Release snapshot (only with approval): `node scripts/release.mjs --id <n> --check`, then `--id <n>`.
+
+### Development Workflow
+
+For every feature, bug fix, optimization, or refactoring request:
+
+1. Read the current project instructions.
+2. Inspect Git status and the current branch (read-only).
+3. Understand the existing implementation.
+4. Identify affected modules.
+5. Assess functional and security risks.
+6. Assess the impact on Worker requests, KV reads, KV writes, and Notion API requests.
+7. Prepare a scoped implementation plan.
+8. Obtain owner approval where required.
+9. Implement the smallest appropriate change.
+10. Build the generated artifact.
+11. Run mandatory verification.
+12. Report changed files, test results, limitations, and deployment impact.
+13. Wait for approval before any Git operation or deployment.
+
+### Declared Divergences
+
+A pinned historical assertion may diverge on a non-canonical artifact only through a `declaredDivergences` entry in `alat-uji/mcfitur34/historical-only.json`. Every divergence requires:
+
+- a specific technical reason;
+- a narrowly defined scope (the exact suite and assertion pattern);
+- an explicit human approval reference (ticket or PR), written by the approving person;
+- successful mandatory historical verification (Track H) in the same run;
+- successful applicable Track A equivalents.
+
+Claude must never approve its own divergence. Never use wildcard, blanket, fabricated, or automatically generated approval references. Never modify divergence registries, resource baselines, or known-issue registries merely to make verification pass.
+
+### Regression Safety
+
+- Never weaken or remove tests or historical assertions to make a change pass.
+- Never update resource baselines automatically.
+- A reproduced known issue is not correctness.
+- Never bypass security or privacy restrictions, and never expose credentials or personal data.
+
+### Approval Boundaries (unchanged)
+
+- MCFITUR-35B: DEFERRED — PENDING OWNER APPROVAL.
+- MCFITUR-37 business-rule changes require separate owner approval.
+- Database schema changes, notification-delivery policy changes, permission and access-control policy changes, and production deployment each require separate owner approval.
+
+### Non-Technical Contributor Safety
+
+- Explain technical findings, risks, acceptance criteria, and required owner decisions in simple Indonesian.
+- A general feature request is not permission to deploy, modify databases, change access-control policies, or bypass mandatory review.
+
 ## Git Collaboration Rules
 
 This repository is maintained by multiple developers. Always follow these rules to prevent conflicts and outdated implementations.
@@ -1534,7 +1616,7 @@ This repository is maintained by multiple developers. Always follow these rules 
 
 1. Check the current branch and working tree status.
 2. If there are uncommitted changes, stop and ask for approval before proceeding.
-3. Fetch and pull the latest code from `development`:
+3. Synchronize with the latest `development`. The fetch, switch and pull commands below change repository state: Claude runs them only with explicit approval for the current task; otherwise the developer or project owner runs them (see "Read-only and state-changing Git commands" below):
 
 ```bash
 git status
@@ -1543,9 +1625,9 @@ git switch development
 git pull --ff-only origin development
 ```
 
-4. Verify that local `development` matches `origin/development`. Stop if synchronization fails or unexpected local commits exist.
+4. Verify that local `development` matches `origin/development` (without approval, compare against `git ls-remote origin` read-only). Stop if synchronization fails or unexpected local commits exist.
 5. Review the latest codebase, recent commits, and project documentation before making changes.
-6. Create a new branch from the updated `development` branch.
+6. Create a new branch from the updated `development` branch (branch creation requires explicit approval).
 
 Use branch naming conventions:
 
@@ -1568,8 +1650,14 @@ Never modify code directly on `development` or `main`. Continue using the same t
 
 - Review all changes using `git diff`.
 - Run relevant tests and build validation.
-- Fetch the latest `origin/development` again and check for potential conflicts.
+- Check the latest `origin/development` again for potential conflicts (read-only `git ls-remote`, or `git fetch` with approval).
 - Report implementation changes and testing results.
+
+### Read-only and state-changing Git commands
+
+- Read-only inspection is always allowed: `git status`, `git log`, `git diff`, `git branch` (listing only), `git show`, `git ls-remote`.
+- Commands that change local repository state or remote state require explicit approval for the current task: `git fetch`, `git pull`, `git switch` or any branch creation, `git add`, `git commit`, `git push`, `git merge`, `git rebase`. Approval for one operation does not extend to the next.
+- Never perform destructive Git operations (`reset --hard`, `checkout --`/`restore` of others' changes, `clean`, force push, history rewriting) as part of normal development.
 
 ### Git Restrictions
 
@@ -1577,9 +1665,11 @@ Never modify code directly on `development` or `main`. Continue using the same t
 - Always integrate changes through a Pull Request targeting `development`.
 - Never commit, push, merge, rebase, or deploy without explicit approval.
 - Never force push, discard changes, or automatically resolve merge conflicts.
+- Never merge a pull request automatically, and never merge with failing mandatory verification.
+- Keep an existing pull request open while fixing CI failures; push corrections to the same feature branch.
 
 ### Mandatory Workflow
 
 Check Status → Fetch → Pull Development → Review Latest Code → Create Branch → Implement → Test → Review → Commit → Push → Pull Request.
 
-Always follow this workflow for every new independent task, without exception.
+Always follow this workflow for every new independent task, without exception. Every state-changing step in it (Fetch, Pull, Create Branch, Commit, Push, Pull Request) is performed only with explicit approval or by the developer/project owner.

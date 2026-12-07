@@ -8,8 +8,11 @@
 // Release eligibility is bound to the verification evidence alat-uji/mcfitur34/work/verify-all.json:
 //   - the source-of-truth transition is activated (scripts/source-policy.mjs SOURCE_OF_TRUTH.active; G5). Before that the
 //     utility refuses to create a snapshot (--check still reports every other finding);
-//   - evidence: full mode, --track all, ok, every mandatory step (H1–H4, A1–A9, P1) PASS, harness inputs unchanged,
-//     no adapter-isolation error;
+//   - evidence: a JSON object; full mode, --track all, ok, harness inputs unchanged, no adapter-isolation error, produced
+//     under the SAME source-of-truth policy as the current one, and step records that satisfy evaluateGateSteps
+//     (scripts/source-policy.mjs, the rule set verify-all.mjs uses): H1–H4 and A1–A9 PASS exactly once; P1 = NOT APPLICABLE
+//     under the activated policy (never PASS; 13 PASS + 1 NOT APPLICABLE) or PASS before activation; no duplicate,
+//     unexpected or invalid step records; NOT APPLICABLE for no other step;
 //   - source state: the evidence was produced on a clean working tree at the CURRENT HEAD, and the working tree is still clean;
 //   - artifact: dist/worker.js is a regular file whose sha256/size equal the evidence; its provenance record is the one the
 //     evidence recorded and it matches the current src/legacy/ (no stale or substituted artifact);
@@ -17,18 +20,19 @@
 // The snapshot is written to a temporary file, verified byte-for-byte, then linked into place without overwriting
 // (fails if the target appeared meanwhile) and verified again. Historical artifacts and the MCFITUR-31 baseline metadata
 // are never modified. This utility never deploys: deployment stays the manual Cloudflare procedure
-// (docs/RELEASE_CHECKLIST.md, section H).
+// (docs/RELEASE_CHECKLIST.md, section H). Three things are kept apart: the latest generated artifact (dist/worker.js),
+// the latest immutable release snapshot (worker-v2-MCFITUR-<n>.js) and the version actually deployed on Cloudflare
+// (recorded by the owner in the release notes after an approved deployment). A snapshot is never assumed to be deployed.
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { SOURCE_OF_TRUTH, sourceIdentity, readProvenance, validateProvenance, provenancePath } from "./source-policy.mjs";
+import { SOURCE_OF_TRUTH, sourceIdentity, readProvenance, validateProvenance, provenancePath, evaluateGateSteps } from "./source-policy.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = path.join(ROOT, "dist", "worker.js");
 const EVIDENCE = path.join(ROOT, "alat-uji", "mcfitur34", "work", "verify-all.json");
-const REQUIRED_STEPS = ["H1", "H2", "H3", "H4", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "P1"];
 const SNAPSHOT = /^worker-v2-MCFITUR-(\d+)\.js$/;
 const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
 
@@ -57,18 +61,16 @@ export function eligibility(id) {
   // evidence
   let ev = null;
   if (!fs.existsSync(EVIDENCE)) errors.push("verification evidence missing: run node scripts/verify-all.mjs");
-  else { try { ev = JSON.parse(fs.readFileSync(EVIDENCE, "utf8")); } catch (e) { errors.push("verification evidence unreadable: " + e.message); } }
+  else { try { ev = JSON.parse(fs.readFileSync(EVIDENCE, "utf8")); if (!ev || typeof ev !== "object" || Array.isArray(ev)) { errors.push("verification evidence is not a JSON object"); ev = null; } } catch (e) { errors.push("verification evidence unreadable: " + e.message); } }
   if (ev) {
     facts.evidence = { runId: ev.runId, wallClock: ev.wallClock, node: ev.node, platform: ev.platform, track: ev.track, mode: ev.mode };
     if (ev.ok !== true) errors.push("verification evidence is not a successful run");
     if (ev.track !== "all") errors.push(`verification evidence covers --track ${ev.track}, not the full mandatory gate (--track all)`);
     if (ev.mode !== "full") errors.push(`verification evidence is a ${ev.mode} run (incomplete), not a full run`);
-    const steps = Object.fromEntries((ev.steps || []).map((s) => [s.id, s]));
-    const missing = REQUIRED_STEPS.filter((s) => !steps[s] || steps[s].status !== "PASS");
-    if (missing.length) errors.push(`mandatory verification steps missing or not passing: ${missing.join(", ")}`);
-    if ((ev.steps || []).some((s) => s.status !== "PASS")) errors.push("verification evidence contains failed or not-run steps");
+    if (typeof ev.sourceOfTruth?.active !== "boolean" || ev.sourceOfTruth.active !== SOURCE_OF_TRUTH.active) errors.push(`inconsistent source-of-truth policy evidence: the evidence was produced with sourceOfTruth.active = ${JSON.stringify(ev.sourceOfTruth?.active)}, the current policy is ${SOURCE_OF_TRUTH.active}`);
+    errors.push(...evaluateGateSteps(ev.steps, { active: SOURCE_OF_TRUTH.active }));
     if (ev.inputsUnchanged !== true) errors.push("verification evidence reports changed harness inputs");
-    if ((ev.isolationErrors || []).length) errors.push("verification evidence reports gzip-adapter isolation errors");
+    if (!Array.isArray(ev.isolationErrors) || ev.isolationErrors.length) errors.push("verification evidence reports gzip-adapter isolation errors (or the record is missing or malformed)");
     if (!ev.sourceState?.clean) errors.push("verification was not run on a clean working tree (explicitly validated source state required)");
     // source state now
     let head = null, changes = null;

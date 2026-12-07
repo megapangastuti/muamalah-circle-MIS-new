@@ -20,6 +20,8 @@ Status: **RC siap untuk uji manual. BELUM siap produksi, BELUM di-deploy.** Semu
 
 ## A. Gerbang rilis
 
+> **Catatan nama (7 Des 2026):** G1–G11 di tabel ini adalah gerbang rilis MCFITUR-31. **G5 di sini = uji ponsel.** Ini tidak ada hubungannya dengan **Engineering Gate G5** (aktivasi `src/legacy/` sebagai sumber kebenaran; lihat bagian H dan `docs/ENGINEERING-GATE-SOURCE-OF-TRUTH.md`).
+
 | # | Gerbang | Status |
 |---|---|---|
 | G1 | Regresi otomatis lengkap pada build final | ✅ T7B: 666 lulus / 0 gagal / 23 dilewati (beralasan), draf 37/0 ×2, guard isolasi 4/4 di 8 suite. Riwayat T7A: 645/0/23 |
@@ -54,7 +56,8 @@ Status: **RC siap untuk uji manual. BELUM siap produksi, BELUM di-deploy.** Semu
 ## B. Lingkungan uji browser lokal (kelayakan)
 
 **Belum ada lingkungan browser lokal yang aman di repo ini.**
-- Tidak ada `wrangler`, `miniflare`, atau `workerd` terpasang. Tidak ada `wrangler.toml` / `package.json`.
+- **Koreksi 7 Des 2026 — status: NOT READY.** Wrangler 4.171.0 beserta `workerd` dan `esbuild` sudah terpasang di `alat-uji/local-dev/` (git-ignored, lihat B2). Wrangler hanya pernah dijalankan untuk `--version` (6 Des 2026), tanpa login dan tanpa sumber daya remote. Konfigurasi (`wrangler.jsonc`), `prepare.mjs`, `net-guard.mjs`, `entry.mjs`, dan fixture **belum ada**, jadi `npm run dev` belum bisa jalan. Belum ada uji browser lokal yang dijalankan. Lanjutannya adalah task terpisah **T7B.2 — Safe Local Development Environment using Wrangler** (opsi A dipilih pemilik), sesudah Engineering Gate G5 diintegrasikan. Sesudah G5, `prepare.mjs` harus memakai artefak aktif `dist/worker.js` beserta provenance-nya, bukan RC yang dipin.
+- *(Fakta asli 6 Des 2026, sebelum instalasi:)* Tidak ada `wrangler`, `miniflare`, atau `workerd` terpasang. Tidak ada `wrangler.toml` / `package.json`.
 - Server UI tiruan lama (`ui23srv.mjs` dan sejenisnya, disebut di README) **tidak ada** di repo maupun folder `arsip/`.
 - Harness yang ada (`alat-uji/mcfitur31/*.mjs`) memanggil `default.fetch` langsung di Node, tanpa server HTTP dan tanpa browser.
 
@@ -489,21 +492,29 @@ Checklist di atas adalah catatan historis dan tidak diubah.
   - uji manual penuh (bagian C) dan uji browser/ponsel lokal (T7B.3, tetap DEFERRED);
   - pembaruan Notion.
 
-## H. Rilis berbasis sumber (Engineering Gate G4 — **berlaku hanya sesudah aktivasi G5**)
+## H. Rilis berbasis sumber (Engineering Gate G4 — **berlaku sesudah aktivasi Engineering Gate G5**)
 
-Bagian A–G di atas tetap menjadi catatan historis MCFITUR-31. Bagian ini menjelaskan alur sesudah `src/legacy/` diaktifkan sebagai sumber otoritatif (`docs/ENGINEERING-GATE-SOURCE-OF-TRUTH.md`). Sebelum G5, `scripts/release.mjs` menolak membuat snapshot.
+Bagian A–G di atas tetap menjadi catatan historis MCFITUR-31. Bagian ini menjelaskan alur sesudah `src/legacy/` diaktifkan sebagai sumber otoritatif (`docs/ENGINEERING-GATE-SOURCE-OF-TRUTH.md`). Engineering Gate G5 diimplementasikan 7 Des 2026 di branch `refactor/source-of-truth-activation` dan berlaku sesudah PR-nya lulus CI hosted dan di-merge. Sebelum itu, `scripts/release.mjs` menolak membuat snapshot.
+
+Tiga hal selalu dibedakan:
+- **artefak generated terbaru**: `dist/worker.js` (hasil build, di-ignore Git);
+- **snapshot rilis immutable terbaru**: `worker-v2-MCFITUR-<n>.js` terbaru, dibuat `release.mjs`;
+- **versi yang benar-benar ter-deploy** di Cloudflare: hanya diketahui dari ID versi yang dicatat pemilik di catatan rilis (H2.4). Snapshot terbaru **tidak** otomatis dianggap ter-deploy.
 
 ### H1. Kandidat rilis (developer, tanpa akses produksi)
 
 1. Perubahan sudah di-merge lewat PR ke `development`, dan run hosted `regression` (`--track all`) untuk commit itu SUCCESS.
 2. Checkout bersih di commit tersebut: `git status` kosong, tidak ada berkas untracked.
-3. `node scripts/verify-all.mjs`, yaitu mode penuh `--track all`. Semua 14 langkah (H1–H4, A1–A9, P1) harus PASS. `--quick` atau satu track saja ditolak `release.mjs`.
+3. `node scripts/verify-all.mjs`, yaitu mode penuh `--track all`. Hasil wajib: **13 PASS (H1–H4, A1–A9), 0 FAIL, 0 NOT RUN, 1 NOT APPLICABLE (P1)**. P1 tidak pernah dihitung PASS sesudah G5, dan tidak ada langkah lain yang boleh NOT APPLICABLE. `--quick` atau satu track saja ditolak `release.mjs`.
 4. `node scripts/release.mjs --id <n> --check` harus mencetak `"eligible": true`. Dengan `--check`, tidak ada berkas yang ditulis.
 5. `node scripts/release.mjs --id <n>` membuat `worker-v2-MCFITUR-<n>.js`, menyalin byte per byte lalu memverifikasi ulang, dan mencetak catatan rilis berisi: ID, sha256, ukuran, commit sumber, digest fragmen dan manifest, run verifikasi, dan `rollbackTo`.
 6. Salin catatan itu ke `docs/RELEASE_NOTES_MCFITUR<n>.md`, lalu commit snapshot dan catatan lewat PR yang di-review. Snapshot tidak pernah diubah atau ditimpa sesudahnya.
 
 `release.mjs` menolak rilis dalam keadaan berikut (tidak ada yang ditulis):
 - bukti verifikasi hilang, gagal, `--quick`, atau tidak mencakup `--track all`;
+- bukti bukan objek JSON (misalnya `null`, array, atau angka), atau `steps`/`isolationErrors` hilang atau salah tipe;
+- kebijakan di bukti (`sourceOfTruth.active`) berbeda dari kebijakan sekarang;
+- catatan langkah tidak sesuai kebijakan: langkah wajib hilang atau tidak PASS, ID ganda atau tak dikenal, status tidak sah, P1 = PASS sesudah aktivasi (atau NOT APPLICABLE sebelum aktivasi), atau langkah lain ditandai NOT APPLICABLE;
 - bukti dibuat di commit lain atau di tree kotor;
 - `src/legacy/` berubah sesudah verifikasi;
 - `dist/worker.js` atau catatan provenance-nya berbeda dari yang diverifikasi;

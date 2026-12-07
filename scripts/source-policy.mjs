@@ -8,19 +8,23 @@
 //   C. approved immutable release snapshot      -> worker-v2-MCFITUR-<n>.js, created only by scripts/release.mjs from a
 //      verified active artifact, plus its release record in the release notes.
 //
-// SOURCE_OF_TRUTH.active stays false until the owner explicitly approves G5 (activation). While it is false:
-//   - the historical release artifact worker-v2-MCFITUR-31.js remains the authoritative release reference;
-//   - verify-all --track all keeps the MCFITUR-32 identity gate (generated artifact == MCFITUR-31 canonical);
-//   - scripts/release.mjs refuses to create a release snapshot.
-// Changing this value is a reviewed change made only in G5.
+// SOURCE_OF_TRUTH.active = true since the owner-approved Engineering Gate G5 activation (2026-12-07):
+//   - src/legacy/ is the authoritative development source; the historical MCFITUR-31 artifact stays an immutable baseline
+//     locked by Track H (BASELINE / HISTORICAL_SOURCE never change);
+//   - verify-all --track all records P1 (MCFITUR-32 identity gate) as NOT APPLICABLE, never as PASS: 13 PASS + 1 NOT
+//     APPLICABLE (evaluateGateSteps below);
+//   - scripts/release.mjs may create a snapshot, only from complete successful post-activation evidence.
+// Before G5 (active = false) worker-v2-MCFITUR-31.js was the authoritative release reference, P1 had to PASS (14 PASS)
+// and release.mjs refused every snapshot. Changing this value is always a reviewed change.
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 
 export const SOURCE_OF_TRUTH = Object.freeze({
-  active: false,
-  authoritative: "worker-v2-MCFITUR-31.js (historical MCFITUR-31 release artifact)",
+  active: true,
+  // derived from `active`, so a fixture that sets the policy inactive still reports the pre-activation reference
+  get authoritative() { return this.active ? "src/legacy/ (ordered fragments + manifest build section; activated in Engineering Gate G5)" : "worker-v2-MCFITUR-31.js (historical MCFITUR-31 release artifact)"; },
   pending: "G5 — explicit owner activation of src/legacy/ as the authoritative development source",
 });
 
@@ -32,6 +36,51 @@ export const HISTORICAL_SOURCE = Object.freeze({
   tree: "0b89b5461d69e2c305451fc351aaec2449912b94",
   files: 37, // 36 fragments + manifest.json
 });
+
+// Mandatory gate steps of `verify-all.mjs --track all` (full mode). One rule set, shared by verify-all.mjs (summary, JSON
+// evidence, overall result, exit code) and release.mjs (release eligibility):
+//   - H1–H4 and A1–A9 are mandatory under every policy and must PASS;
+//   - P1 (pre-activation identity gate) must PASS while SOURCE_OF_TRUTH.active is false; once activated (G5) it is recorded
+//     as NOT APPLICABLE, with a reason, and is never counted as PASS;
+//   - NOT APPLICABLE is allowed for P1 only, and only under the activated policy.
+export const STEP_STATUS = Object.freeze({ PASS: "PASS", FAIL: "FAIL", NOT_RUN: "NOT RUN", NOT_APPLICABLE: "NOT APPLICABLE" });
+export const MANDATORY_STEPS = Object.freeze(["H1", "H2", "H3", "H4", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9"]);
+export const POLICY_STEP = "P1";
+export const POLICY_STEP_NOT_APPLICABLE_REASON = "source-of-truth transition activated (G5): the pre-activation identity gate no longer applies; the MCFITUR-31 canonical identity remains enforced by Track H (H1 reconstruction from the pinned tree, H2, H3)";
+
+// Validate the step records of a full --track all gate against a source-of-truth policy. Returns a list of errors (empty = valid).
+export function evaluateGateSteps(steps, { active }) {
+  if (!Array.isArray(steps)) return ["verification evidence steps missing or not an array"];
+  const errs = [];
+  const known = new Set([...MANDATORY_STEPS, POLICY_STEP]);
+  const statuses = new Set(Object.values(STEP_STATUS));
+  const ids = steps.map((s) => (s && typeof s.id === "string" ? s.id : "(no id)"));
+  const dup = [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))];
+  if (dup.length) errs.push(`duplicate verification step id(s): ${dup.join(", ")}`);
+  const unexpected = [...new Set(ids.filter((id) => !known.has(id)))];
+  if (unexpected.length) errs.push(`unexpected verification step id(s): ${unexpected.join(", ")}`);
+  const invalid = steps.filter((s) => !s || !statuses.has(s.status)).map((s) => `${s?.id ?? "(no id)"}=${JSON.stringify(s?.status)}`);
+  if (invalid.length) errs.push(`invalid step status value(s): ${invalid.join(", ")}`);
+  const byId = (id) => steps.filter((s) => s && s.id === id);
+  const missing = MANDATORY_STEPS.filter((id) => { const m = byId(id); return m.length !== 1 || m[0].status !== STEP_STATUS.PASS; });
+  if (missing.length) errs.push(`mandatory verification steps missing or not passing: ${missing.join(", ")}`);
+  const naMandatory = MANDATORY_STEPS.filter((id) => byId(id).some((s) => s.status === STEP_STATUS.NOT_APPLICABLE));
+  if (naMandatory.length) errs.push(`NOT APPLICABLE is allowed only for ${POLICY_STEP} under the activated policy, not for mandatory step(s): ${naMandatory.join(", ")}`);
+  if (steps.some((s) => s && (s.status === STEP_STATUS.FAIL || s.status === STEP_STATUS.NOT_RUN))) errs.push("verification evidence contains failed or not-run steps");
+  const p1 = byId(POLICY_STEP);
+  if (!p1.length) errs.push(`${POLICY_STEP} (pre-activation identity gate) missing from the evidence`);
+  else if (p1.length === 1) {
+    const st = p1[0].status;
+    if (active) {
+      if (st === STEP_STATUS.PASS) errs.push(`${POLICY_STEP} recorded as PASS under the activated policy: after G5 it must be NOT APPLICABLE and is never counted as PASS`);
+      else if (st !== STEP_STATUS.NOT_APPLICABLE) errs.push(`${POLICY_STEP} status ${JSON.stringify(st)} under the activated policy, expected NOT APPLICABLE`);
+    } else {
+      if (st === STEP_STATUS.NOT_APPLICABLE) errs.push(`${POLICY_STEP} recorded as NOT APPLICABLE before activation: the pre-activation identity gate must PASS`);
+      else if (st !== STEP_STATUS.PASS) errs.push(`${POLICY_STEP} status ${JSON.stringify(st)} before activation, expected PASS`);
+    }
+  }
+  return errs;
+}
 
 export const PROVENANCE_FORMAT = "mcfitur-artifact-provenance/1";
 export const MANIFEST_FORMAT = "mcfitur-legacy-fragments/1";

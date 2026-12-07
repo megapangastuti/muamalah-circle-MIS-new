@@ -1,15 +1,16 @@
-# Engineering Gate — transisi sumber kebenaran (G1–G4)
+# Engineering Gate — transisi sumber kebenaran (G1–G5)
 
-Prompt asal: `docs/prompts/ENGINEERING-GATE-SOURCE-OF-TRUTH.md`.
+Prompt asal: `docs/prompts/ENGINEERING-GATE-SOURCE-OF-TRUTH.md` (G1–G4) dan `docs/prompts/ENGINEERING-GATE-G5-ACTIVATION.md` (G5).
 
 **Status:**
-- G1–G4 sudah diimplementasikan di branch `refactor/source-of-truth-transition` dan sudah diverifikasi lokal.
-- **G5 (aktivasi) BELUM diotorisasi.**
+- G1–G4 di-merge ke `development` (`847ff5b`) dan `main` (`906c2a9`) bersama koreksi A9 (`027ea48`). CI hosted SUCCESS (§1).
+- **G5 (aktivasi) diotorisasi pemilik dan diimplementasikan (7 Des 2026)** di branch `refactor/source-of-truth-activation`. Statusnya *Ready for Review*: belum di-commit, belum ada run CI hosted, belum diintegrasikan.
 
-Sampai G5 disetujui pemilik secara eksplisit, ketentuan berikut tetap berlaku:
-- `worker-v2-MCFITUR-31.js` tetap menjadi **referensi rilis otoritatif**.
-- `src/legacy/` belum menjadi sumber pengembangan otoritatif.
-- Kebijakan ini dikunci di kode: `scripts/source-policy.mjs` berisi `SOURCE_OF_TRUTH.active = false`.
+Sesudah G5 (`scripts/source-policy.mjs`: `SOURCE_OF_TRUTH.active = true`):
+- `src/legacy/` menjadi **sumber pengembangan otoritatif**.
+- `worker-v2-MCFITUR-31.js` tetap menjadi **baseline historis immutable**, dikunci oleh Track H.
+- P1 dicatat **NOT APPLICABLE** (bukan PASS). Gerbang wajib: 13 PASS + 1 NOT APPLICABLE.
+- `scripts/release.mjs` boleh membuat snapshot, tetapi hanya dengan bukti verifikasi pasca-aktivasi yang lengkap dan sukses.
 
 Usulan MCFITUR-35B (DEFERRED — PENDING OWNER APPROVAL) dan MCFITUR-37 tidak disentuh. MCFITUR-35A belum dimulai.
 
@@ -30,6 +31,19 @@ Status `main` dan batasan bukti:
 - Karena itu, empat hal berikut tetap belum terverifikasi: versi Node.js dan zlib persis di runner, detail kegagalan N09 yang asli, dan entri log normalisasi gzip.
 - Ini batasan yang terdokumentasi, bukan penghambat.
 
+**Bukti CI hosted untuk Engineering Gate G1–G4 (diperiksa 7 Des 2026 lewat API publik GitHub, tanpa token):**
+
+| Run | Event | Commit | Hasil |
+|---|---|---|---|
+| 47721144198 | PR `refactor/source-of-truth-transition` | `8c1b03f` | FAILURE (A9 43/1, T2.1; dikoreksi di `027ea48`, lihat §4) |
+| 47727745802, 47728711054 | PR `refactor/source-of-truth-transition` | `027ea48` | SUCCESS |
+| 47729132665 | push `development` | `847ff5b` | SUCCESS |
+| 47729180341 | PR `development` → `main` | `847ff5b` | SUCCESS |
+
+- **Terverifikasi langsung:** kesimpulan workflow dan job `verify-all (generated artifact)` = SUCCESS, untuk commit di atas.
+- **Disimpulkan, bukan dibaca dari log:** jumlah per langkah (14/14, H3 666/0/23, A4 567/0/20 dengan ekuivalen 8/8, A9 44/44, jaringan tak terduga 0). Kesimpulan ini berasal dari syarat exit runner: `verify-all.mjs` di `847ff5b` keluar non-zero bila satu saja jumlah berbeda dari `EXPECT`, ada akses jaringan tak terduga, atau ada langkah FAIL/NOT RUN. Log per langkah **tidak** diperiksa, karena unduhan log menghasilkan HTTP 403 tanpa autentikasi.
+- `main` (`906c2a9`) tidak punya run sendiri. Tree-nya identik dengan `847ff5b` (`git diff` kosong).
+
 Penyimpangan proses: PR #7 di-merge saat run hosted pertama gagal (run 47701953178, 47701966058 dan 47702036991 untuk `8d6ec0a`/`d65ab3a`). Pemilik sudah me-review dan mengakuinya. Riwayat Git tidak diubah. Proteksi branch adalah keputusan terpisah pemilik.
 
 ## 2. Tiga identitas yang dipisahkan
@@ -44,7 +58,7 @@ Tidak ada berkas metadata baru di repositori. Catatan provenance hanya ada di `d
 
 ## 3. Kebijakan kepemilikan sumber
 
-| Hal | Sebelum G5 (sekarang) | Sesudah G5 (diusulkan) |
+| Hal | Sebelum G5 | Sesudah G5 (aktif sejak implementasi G5) |
 |---|---|---|
 | Sumber otoritatif | `worker-v2-MCFITUR-31.js` | `src/legacy/` (36 fragmen berurutan + bagian `build` manifest) |
 | Baseline historis | Git: `3e86fa3` (artefak), `d8b5970:src/legacy` (fragmen), bagian `baseline` manifest | sama, tetap beku |
@@ -65,7 +79,7 @@ Ada satu workflow wajib dengan satu job. Isinya `node scripts/verify-all.mjs --t
 
 | Perintah | Isi |
 |---|---|
-| `node scripts/verify-all.mjs` (= `--track all`) | H1–H4 + A1–A9 + P1 (gerbang wajib, dipakai CI) |
+| `node scripts/verify-all.mjs` (= `--track all`) | H1–H4 + A1–A9 + P1 (gerbang wajib, dipakai CI). Sebelum G5: 14 PASS. Sesudah G5: 13 PASS + P1 NOT APPLICABLE |
 | `node scripts/verify-all.mjs --track historical` | Track H saja |
 | `node scripts/verify-all.mjs --track active` | Track A saja |
 | `node scripts/verify-all.mjs --quick` | putaran pengembang, **bukan** gerbang, dan ditolak oleh `release.mjs` |
@@ -91,9 +105,17 @@ Ada satu workflow wajib dengan satu job. Isinya `node scripts/verify-all.mjs --t
 | A6 | `test-resources.mjs` | 101 asersi |
 | A7 | `test-known-issues.mjs` | 10/10 REPRODUCED |
 | A8 | `test-negative.mjs --only original` | 30/30 |
-| A9 | `scripts/tests/transition.test.mjs` | 44/44 |
+| A9 | `scripts/tests/transition.test.mjs` | 47/47 (44 sebelum G5) |
 
-**P1: kebijakan rilis pra-aktivasi** (hanya di `--track all`). Isinya `verify-artifact.mjs --bridge`, yaitu mode identitas MCFITUR-32 yang tidak berubah (34 cek). Selama `SOURCE_OF_TRUTH.active = false`, artefak aktif harus tetap sama dengan kanonik. Jadi CI menolak setiap perubahan sumber sampai G5. Saat G5, langkah ini menjadi "tidak berlaku" melalui perubahan yang di-review, tidak pernah otomatis.
+**P1: kebijakan rilis pra-aktivasi** (hanya di `--track all`). Isinya `verify-artifact.mjs --bridge`, yaitu mode identitas MCFITUR-32 yang tidak berubah (34 cek). Selama `SOURCE_OF_TRUTH.active = false`, artefak aktif harus tetap sama dengan kanonik. Jadi CI menolak setiap perubahan sumber sampai G5.
+
+**Sesudah G5**, P1 tidak dijalankan. P1 dicatat sebagai `NOT APPLICABLE` beserta alasannya, di output dan di `verify-all.json`, dan **tidak pernah dihitung PASS**. Ringkasan: `13 PASS, 0 FAIL, 0 NOT RUN, 1 NOT APPLICABLE`. Identitas kanonik MCFITUR-31 tetap ditegakkan oleh Track H (H1 rekonstruksi 3× dari tree tersemat, H2, H3).
+
+**Satu aturan bersama:** `evaluateGateSteps()` di `scripts/source-policy.mjs` dipakai oleh `verify-all.mjs` (hasil `ok`, exit code, `policyErrors` di JSON) dan oleh `release.mjs` (kelayakan rilis). Aturannya:
+- H1–H4 dan A1–A9 wajib PASS tepat satu kali;
+- P1 = PASS sebelum aktivasi, NOT APPLICABLE sesudahnya;
+- NOT APPLICABLE tidak boleh untuk langkah lain;
+- ID ganda, ID tak dikenal, status tidak sah, dan langkah FAIL/NOT RUN ditolak.
 
 Akuntansi jumlah lama tetap terjaga:
 - Bridge 34 cek kini menjadi P1 (identik).
@@ -239,12 +261,19 @@ Asersi historis lengkap tetap wajib di Track H. Kesetaraan penuh **tidak** dikla
 
 ## 8. Rilis dan rollback
 
-Prosedur rilis berbasis sumber ada di `docs/RELEASE_CHECKLIST.md` §H. Prosedur itu baru berlaku sesudah G5.
+Prosedur rilis berbasis sumber ada di `docs/RELEASE_CHECKLIST.md` §H. Prosedur itu berlaku sesudah G5.
 
 Utilitas yang dipakai adalah `scripts/release.mjs`:
 - Utilitas ini tidak pernah melakukan deploy.
-- Kelayakan rilis dikaitkan dengan bukti `verify-all.json`: `--track all` mode penuh, semua 14 langkah PASS, working tree bersih di HEAD yang sama, sha dan ukuran artefak, catatan provenance, dan identitas sumber.
+- Kelayakan rilis dikaitkan dengan bukti `verify-all.json`:
+  - `--track all` mode penuh;
+  - kebijakan di bukti (`sourceOfTruth.active`) sama dengan kebijakan sekarang;
+  - catatan langkah memenuhi `evaluateGateSteps()` (sesudah G5: 13 PASS + P1 NOT APPLICABLE);
+  - working tree bersih di HEAD yang sama;
+  - sha dan ukuran artefak, catatan provenance, dan identitas sumber cocok.
 - Utilitas menolak:
+  - bukti yang bukan objek JSON, atau yang `steps`/`isolationErrors`-nya hilang atau salah tipe;
+  - bukti dengan kebijakan yang berbeda, atau dengan catatan langkah yang melanggar aturan bersama;
   - bukti yang basi (commit berbeda atau `src/` berubah);
   - substitusi artefak;
   - working tree kotor;
@@ -254,44 +283,51 @@ Utilitas yang dipakai adalah `scripts/release.mjs`:
   - penimpaan snapshot.
 - Snapshot ditulis lewat berkas temp, diverifikasi byte per byte, lalu di-*link* tanpa menimpa dan diverifikasi ulang.
 - Sebelum G5, utilitas menolak membuat snapshot apa pun.
+- Tiga hal selalu dibedakan: artefak generated terbaru (`dist/worker.js`), snapshot rilis immutable terbaru (`worker-v2-MCFITUR-<n>.js`), dan versi yang benar-benar ter-deploy di Cloudflare (ID versi yang dicatat pemilik sesudah deploy yang disetujui). Snapshot tidak pernah otomatis dianggap ter-deploy.
 
 Deploy tetap manual (tempel di Cloudflare). Rollback memakai `worker-v2-MCFITUR-<n-1>.js` atau *Deployments → Rollback*.
 
-## 9. Tes transisi (A9, `scripts/tests/transition.test.mjs`, 44 cek, fixture temp)
+## 9. Tes transisi (A9, `scripts/tests/transition.test.mjs`, 47 cek sejak G5, fixture temp)
+
+Fixture yang perilakunya bergantung pada kebijakan mengatur kebijakannya sendiri secara eksplisit (`setFixturePolicy`: tepat satu baris `active:` sebelum dan sesudah penggantian, bisa ke dua arah). Dengan begitu tes tetap berlaku sebelum maupun sesudah aktivasi berkas kebijakan yang asli. G5 menambah 3 cek (T4.13, T4.14, T5.4). 44 cek lama tetap ada, dengan asersi yang sama.
 
 | Kelompok | Cakupan |
 |---|---|
 | T1 (9) | sumber tak berubah → kanonik dan provenance valid; perubahan tidak berbahaya → hash baru, lulus Track A, tetap ditolak P1; artefak basi, provenance hilang atau dipalsukan, artefak disubstitusi → semua ditolak |
 | T2 (4) | Track H lulus pada fixture yang sumber aktifnya diubah, dengan identitas kanonik dan provenance gzip historis valid; metadata baseline yang diedit → Track H gagal tepat dengan dua kegagalan imutabilitas, tanpa kegagalan lain; nama snapshot dan `--out` ke `src/` ditolak |
 | T3 (15) | HC21 tanpa deklarasi → FAIL; dengan deklarasi → diverifikasi ulang secara historis (80/0/2) lalu diterima sebagai `79 + 1 DECLARED`; aturan klasifikasi; validasi deklarasi (11 bentuk tidak valid ditolak) dan deklarasi tidak disetujui atau basi → run FAIL; 8 ekuivalen mendeteksi perubahan Fn tanpa review, patch klien yang dibatalkan, saklar presence, baca kritis non-strict, dan provenance hilang; regresi fungsional (presence ON), otorisasi (cek keanggotaan proyek dihapus → `AUTHZ-matrix` FAIL) dan sumber daya (kontrak `poll-ping`) dari perubahan **sumber** gagal; perubahan known issue butuh review |
-| T4 (12) | kelayakan `release.mjs` di repositori fixture: layak, snapshot byte-identik + catatan, tidak ada penimpaan, ID tidak valid, bukti basi, tree kotor, substitusi, bukti tidak lengkap atau gagal, provenance diganti, bukti hilang, dan penolakan pra-aktivasi |
-| T5 (3) | track tidak dikenal → exit 2; build gagal → langkah lain NOT RUN → exit 1; isolasi adapter |
+| T4 (14) | kelayakan `release.mjs` di repositori fixture: layak, snapshot byte-identik + catatan, tidak ada penimpaan, ID tidak valid, bukti basi, tree kotor, substitusi, bukti tidak lengkap atau gagal, provenance diganti, bukti hilang, dan penolakan pra-aktivasi (T4.12, fixture dinonaktifkan secara eksplisit). **T4.13** (19 kasus): P1 = PASS/hilang/FAIL sesudah aktivasi; P1 = NOT APPLICABLE sebelum aktivasi; bukti kebijakan tidak konsisten, hilang, atau salah tipe; bukti `null`, array, atau primitif; `isolationErrors` hilang atau salah tipe; `steps` hilang atau salah tipe; entri langkah `null`/primitif. **T4.14** (7 kasus): langkah wajib lain NOT APPLICABLE, langkah hilang, ID ganda, ID tak dikenal, status tidak sah, langkah NOT RUN. Setiap kasus harus berupa penolakan terkendali (exit 1, tidak ada yang ditulis, tanpa exception), dan bukti valid pada fixture yang sama tetap layak |
+| T5 (4) | track tidak dikenal → exit 2; build gagal → langkah lain NOT RUN → exit 1; isolasi adapter. **T5.4:** `verify-all --track all` di fixture aktif mencatat P1 NOT APPLICABLE beserta alasan (output dan JSON sama), tidak pernah PASS, dihitung terpisah, dan kegagalan tetap exit non-zero; di fixture non-aktif P1 adalah langkah biasa, tidak pernah NOT APPLICABLE |
 | Penutup (1) | `src/legacy/`, `dist/`, artefak historis, dan registri yang asli tidak berubah |
 
 ## 10. Batasan
 
-- Run hosted Engineering Gate pertama gagal di A9 (43/1, T2.1, lihat §4) dan sudah dikoreksi. Verifikasi koreksi baru lokal: Windows native dan simulasi header gzip Linux. Verifikasi Linux sungguhan menunggu CI hosted.
+- Run hosted Engineering Gate pertama gagal di A9 (43/1, T2.1, lihat §4) dan sudah dikoreksi. Koreksi itu lulus di CI hosted Linux (run 47727745802, 47728711054, 47729132665, 47729180341; kesimpulan job terverifikasi langsung, jumlah per langkah disimpulkan dari syarat exit, lihat §1).
+- **Sesudah G5, P1 tidak lagi memblokir perubahan sumber di CI.** Perlindungan bergantung pada Track A, review deklarasi divergensi, dan review PR. Branch protection (CI `regression` wajib lulus sebelum merge) belum dikonfigurasi; itu task terpisah yang butuh persetujuan pemilik.
+- `activeReference` (`historical-only.json`) tetap `worker-v2-MCFITUR-31.js` sampai ada snapshot rilis baru. Pembaruannya sesudah rilis pertama berbasis sumber adalah perubahan terpisah yang harus di-review; `release.mjs` tidak mengubahnya.
 - Kesetaraan repositori dengan produksi tidak terverifikasi, karena ID versi Cloudflare untuk MCFITUR-31 tidak tercatat.
 - Ekuivalen Track A untuk HC23 (audit diff T2b→T2c) hanya menjaga bahwa baca kritis tidak kembali ke non-strict. Ekuivalen itu tidak mereproduksi asersi audited-diff lengkap, dan kesetaraan penuh tidak diklaim. Audit lengkap diff historis tetap hanya ada di Track H (§6).
 - Inventaris cek lintas-build berasal dari eksperimen mutasi: server, header, keempat aset gzip. Mutasi yang belum dicoba bisa saja mengungkap cek lintas-build lain. Cek seperti itu akan GAGAL (tidak terdaftar) dan harus didaftarkan lewat review, tidak pernah lolos diam-diam.
 - Penanda header artefak ("MCFITUR-31 — Release Candidate … not production-ready") adalah konten aplikasi dan tidak akurat lagi sejak MCFITUR-31 dideploy. Perubahannya adalah perubahan sumber (sesudah G5).
 - Hosted Linux menghasilkan output `build.js` `6879bd61…` tanpa adapter. Track H bergantung pada adapter yang sudah terverifikasi (A01–A13 dan run hosted MCFITUR-34).
 
-## 11. Checklist aktivasi G5 (belum diotorisasi)
+## 11. Checklist aktivasi G5
 
-1. Checkpoint Engineering Gate di-review, di-commit, dan di-merge melalui PR ke `development`.
-2. Run hosted `regression` untuk commit Engineering Gate SUCCESS (`--track all`).
-3. Pemilik me-review kebijakan kepemilikan sumber (§3) dan pemetaan cakupan (§6).
-4. Pemilik menyetujui usulan perubahan `CLAUDE.md` (Lampiran A).
-5. Pemilik memberi persetujuan aktivasi eksplisit.
-6. Perubahan aktivasi (satu PR yang di-review):
+1. ✅ Checkpoint Engineering Gate di-review, di-commit, dan di-merge melalui PR ke `development` (`847ff5b`) dan `main` (`906c2a9`).
+2. ✅ Run hosted `regression` untuk commit Engineering Gate SUCCESS (`--track all`; §1).
+3. ✅ Pemilik me-review kebijakan kepemilikan sumber (§3) dan pemetaan cakupan (§6), lewat laporan preflight G5 (7 Des 2026).
+4. ✅ Pemilik menyetujui perubahan `CLAUDE.md` (Lampiran A, ditambah aturan Git baca-saja vs. yang mengubah state, aturan divergensi, dan keamanan kontributor non-teknis).
+5. ✅ Pemilik memberi persetujuan aktivasi eksplisit (7 Des 2026).
+6. ✅ Perubahan aktivasi (satu PR yang di-review, **belum di-commit**):
    - `SOURCE_OF_TRUTH.active = true` di `scripts/source-policy.mjs`;
-   - README §7 dan dokumen ini diperbarui;
+   - aturan bersama `evaluateGateSteps()`, P1 NOT APPLICABLE di `verify-all.mjs`, dan kelayakan rilis di `release.mjs`;
+   - tes transisi 44 → 47;
+   - README §7, dokumen ini, `docs/RELEASE_CHECKLIST.md`, dan `docs/PROGRESS.md` diperbarui;
    - `CLAUDE.md` diperbarui sesuai yang disetujui.
-7. Sesudah merge, run hosted harus SUCCESS. P1 berubah menjadi "tidak berlaku". Track H tetap mengunci baseline MCFITUR-31.
-8. Rilis pertama berbasis sumber hanya mengikuti §H checklist rilis, dengan persetujuan deploy terpisah.
+7. ⬜ Sesudah PR dibuat, run hosted harus SUCCESS dengan 13 PASS + P1 NOT APPLICABLE. Track H tetap mengunci baseline MCFITUR-31.
+8. ⬜ Rilis pertama berbasis sumber hanya mengikuti §H checklist rilis, dengan persetujuan deploy terpisah.
 
-## Lampiran A — usulan perubahan `CLAUDE.md` (BELUM diterapkan; butuh persetujuan pemilik)
+## Lampiran A — usulan perubahan `CLAUDE.md` (**sudah diterapkan di G5**, dengan tambahan yang disetujui pemilik; lihat `CLAUDE.md` §17, §20, §21, §24, §25, §26, §33 dan "Git Collaboration Rules")
 
 1. §21 "Legacy Worker Artifacts": tambahkan kalimat ini.
    > Sesudah aktivasi Engineering Gate (G5), sumber pengembangan otoritatif adalah `src/legacy/` (bagian `build` di `manifest.json` + 36 fragmen). `worker-v2-MCFITUR-<n>.js` adalah snapshot rilis immutable yang hanya dibuat oleh `node scripts/release.mjs` dari artefak `dist/worker.js` yang sudah diverifikasi. Jangan lagi menambal artefak `worker-v2-*` secara langsung. Backup `worker-rapi-sebelum-*` tidak diperlukan untuk snapshot yang dibuat `release.mjs`, karena snapshot sebelumnya tetap tidak berubah.
