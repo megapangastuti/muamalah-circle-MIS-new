@@ -1226,3 +1226,23 @@ Disetujui pemilik setelah checkpoint R0 `4e6cf4044a9fdc9fe7c0caf21b17c11b2a71498
   - validasi Git ignore dan pengecekan hash file yang dipertahankan (diblokir plugin privasi; dijalankan pemilik).
 - **Tidak diubah:** `src/legacy/`, `dist/worker.js`, artefak historis, baseline, registri, CI, dan lockfile (tidak diregenerasi). Tidak ada instalasi, akses produksi, deploy, atau operasi Git.
 - **Berikutnya:** uji browser manual oleh pemilik (`alat-uji/local-dev/README.md` bagian 9) → penerimaan akhir → staging/commit oleh pemilik.
+
+## Collaboration Safety — alur kerja dua kontributor (7 Des 2026) — status **Ready for Review** (dokumentasi saja; belum di-stage/commit; pengaturan GitHub belum diterapkan)
+
+- Branch: `chore/collaboration-safety`, dibuat pemilik dari `development` `5727431`.
+- **Preflight read-only:**
+  - T7B.2 terintegrasi di `development` (PR #14, `5727431`); PR #15 `development` → `main` sudah di-merge (`main` = `ce8b0ce`).
+  - Nama check CI terverifikasi: `verify-all (generated artifact)`, success pada `5727431`.
+  - Proteksi branch lewat API publik GitHub: `main` dan `development` `protected: false`, tidak ada aturan aktif (`rules/branches/<b>` = `[]`).
+  - Repositori publik.
+- **Keputusan pemilik (disetujui):** proteksi `main` dan `development` dengan ketentuan berikut, dan semuanya diterapkan **manual oleh pemilik**:
+  - PR wajib dengan 1 approval dari kontributor lain;
+  - approval kedaluwarsa bila ada commit baru, dan approval wajib untuk push terakhir;
+  - semua percakapan harus selesai;
+  - CI hosted wajib, dan branch harus up to date;
+  - force push diblokir, penghapusan branch dibatasi;
+  - merge commit saja, tanpa bypass permanen.
+- **Diubah:** `CLAUDE.md` (subbagian "Two-Contributor Collaboration" + status T7B.2 §26), `docs/MANDATORY_GIT_COLLABORATION_WORKFLOW.md` (panduan singkat bahasa Indonesia di awal; isi lama utuh), `README.md` (status G5, CI hosted, sumber otoritatif, T7B.2, visibilitas repo, backlog T7B.3, batas 35B/37), `docs/PROGRESS.md`. **Baru:** `.github/pull_request_template.md`.
+- **Tidak diubah:** sumber aplikasi, `dist/`, artefak historis, baseline, registri, workflow CI, tes, dan pengaturan GitHub.
+- **Backlog opsional:** T7B.3 pratinjau aman lewat ngrok (belum disetujui). MCFITUR-35B dan MCFITUR-37 tetap butuh persetujuan pemilik.
+- **Berikutnya:** pemilik menerapkan ruleset → verifikasi read-only lewat API publik → PR dokumen ini ke `development` sebagai uji pertama ruleset.

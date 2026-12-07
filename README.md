@@ -239,7 +239,14 @@ Detail lengkap ada di Notion (Peta Fitur → 🆕 Riwayat Perubahan) dan di `CLA
 - Pantau: Cloudflare → Worker → Logs; KV `errors` dan `health`; panel Kondisi Sistem di Pusat Kendali / `/admin`.
 - Setelah deploy, cek minimal: login Google, Beranda, Lembar Kerja, satu halaman proyek, landing publik, `/admin`.
 
-### Sumber kebenaran (Engineering Gate G1–G5) — **G5 diaktifkan di branch `refactor/source-of-truth-activation`** (menunggu CI hosted dan integrasi)
+### Sumber kebenaran (Engineering Gate G1–G5) — **G5 aktif dan terintegrasi** (7 Des 2026: PR #12 ke `development`, PR #13 ke `main`; CI hosted `verify-all (generated artifact)` success)
+
+> **Pembaruan 7 Des 2026:**
+> - Sumber pengembangan otoritatif adalah `src/legacy/`.
+> - Snapshot rilis baru hanya lewat `scripts/release.mjs`. Deploy tetap manual dan butuh persetujuan pemilik.
+> - Bagian "Identity build dari fragmen (MCFITUR-32 F0)" dan tabel "Kebijakan sumber kebenaran" di bawahnya adalah **catatan historis sebelum G5**.
+>
+> Alur kolaborasi dua kontributor (branch, PR, CI wajib, review oleh rekan) ada di `docs/MANDATORY_GIT_COLLABORATION_WORKFLOW.md` (panduan singkat bahasa Indonesia di bagian atas) dan `CLAUDE.md`. Proteksi branch di GitHub **belum terverifikasi aktif**: per 7 Des 2026, `main` dan `development` masih `protected: false`. Pengaturannya dilakukan manual oleh pemilik.
 
 - Sejak G5, sumber pengembangan otoritatif adalah `src/legacy/` (`SOURCE_OF_TRUTH.active = true` di `scripts/source-policy.mjs`). Aplikasi diubah lewat fragmen ini, lewat branch dan PR ke `development`.
 - `dist/worker.js` adalah hasil build (`node scripts/build.mjs`), di-ignore Git, dan tidak pernah diedit tangan.
@@ -269,7 +276,7 @@ Fondasi untuk modularisasi bertahap. **Belum menjadi sumber kebenaran:** baselin
 
 Jalankan `node scripts/build.mjs` **sebelum** suite, supaya guard isolasi (`rc-guard.mjs`) tidak melihat `dist/` muncul di tengah tes.
 
-**Kebijakan sumber kebenaran (berlaku sampai fondasi regression testing pada artefak hasil build selesai dan disetujui eksplisit):**
+**Kebijakan sumber kebenaran (historis, sebelum G5 — sudah digantikan oleh aktivasi G5 pada 7 Des 2026, lihat di atas):**
 
 | Jenis | Lokasi | Status |
 |---|---|---|
@@ -323,7 +330,7 @@ Hambatan utama migrasi: suite lama mengakses fungsi internal (`Vn`, `Qt`, `Ea`, 
 
 Urutan yang disarankan agar perapian aman dan bisa dibalik:
 
-1. **Repo git (privat) + `wrangler`.** *(Status 6 Des 2026: repo git sudah ada dan memuat v28b–v31; `wrangler.toml` belum ada. Wrangler sempat dipasang lokal di `alat-uji/local-dev/` (git-ignored) tetapi belum dikonfigurasi; T7B.2 ditunda.)*
+1. **Repo git + `wrangler`.** *(Status 7 Des 2026: repositori GitHub saat ini **publik**. Visibilitas adalah keputusan pemilik yang terpisah, dan repo ini belum melalui audit privasi/keamanan untuk publikasi.)* *(Status 6 Des 2026: repo git sudah ada dan memuat v28b–v31; `wrangler.toml` belum ada. Wrangler sempat dipasang lokal di `alat-uji/local-dev/` (git-ignored) tetapi belum dikonfigurasi; T7B.2 ditunda.)*
    - Commit `worker-v2-MCFITUR-30.js` apa adanya sebagai baseline (= yang ter-deploy).
    - Buat `wrangler.toml`: nama worker, `main`, binding KV `MC_KV` (ID namespace dari Cloudflare), `[triggers] crons = ["0 * * * *", "0 0 * * *"]` (sesuaikan dengan yang terpasang), `compatibility_date`.
    - Secrets lewat `wrangler secret put` (atau tetap dari dashboard). Simpan `.dev.vars` untuk lokal, jangan di-commit.
@@ -335,6 +342,8 @@ Urutan yang disarankan agar perapian aman dan bisa dibalik:
 5. **Tes otomatis:** satukan tes `alat-uji/t*.mjs` dan harness `ui2xsrv.mjs` menjadi suite (Vitest + Miniflare/`wrangler dev`, Playwright) dengan mock Notion/Google/Zoom.
 6. **Skema KV terdokumentasi + migrasi data proyek** (bila ingin pindah ke D1/Notion). Rapikan juga sisa kode PostgreSQL/Repliz setelah dikonfirmasi pemilik tidak dipakai.
 7. **Pertahankan kontrak yang dilihat pemilik:** kode `[MC-xxx]`, URL publik (`/berkas`, `/acara`, `/gabung`, `/sertifikat`, `/status-daftar`), nama kolom Notion, dan alur dokumentasi di Notion (Peta Fitur + Permintaan Fitur).
+8. **Backlog opsional — T7B.3 pratinjau aman lewat ngrok:** belum disetujui dan belum dirancang. Lingkungan lokal T7B.2 tetap hanya `127.0.0.1` (LAN dan tunnel tidak disetujui). Butuh persetujuan terpisah sebelum dikerjakan.
+9. **Batas persetujuan tetap berlaku:** MCFITUR-35B DEFERRED — PENDING OWNER APPROVAL; perubahan aturan bisnis MCFITUR-37 butuh persetujuan pemilik terpisah (lihat `CLAUDE.md` §33).
 
 ## 10. Isi folder proyek
 
@@ -348,7 +357,7 @@ Urutan yang disarankan agar perapian aman dan bisa dibalik:
 | `peta.md`, `id-map.tsv`, `ganti-id.py` | Peta ID Notion dan skrip migrasi ID |
 | `PANDUAN-PASANG-*.md`, `prototipe-*.html`, `simulasi-sertifikat-*.html` | Panduan pasang pemilik dan prototipe UI |
 | `alat-uji/mcfitur31/` | Build MCFITUR-31 (`build.js`), 8 suite tes offline, guard isolasi `rc-guard.mjs`, smoke test `dist` `test-dist.mjs` (F0); `work/` git-ignored |
-| `alat-uji/local-dev/` | Lingkungan pengembangan lokal T7B.2 (Miniflare/workerd, data fiktif, integrasi tiruan, hanya 127.0.0.1). Panduan: `alat-uji/local-dev/README.md`. Status 7 Des 2026: tes otomatis lulus, uji browser manual belum dilakukan, belum di-commit |
+| `alat-uji/local-dev/` | Lingkungan pengembangan lokal T7B.2 (Miniflare/workerd, data fiktif, integrasi tiruan, hanya 127.0.0.1). Panduan: `alat-uji/local-dev/README.md`. Status 7 Des 2026: tes otomatis lulus; terintegrasi ke `development` (PR #14, `5727431`) dan `main` (PR #15); hasil uji browser manual pemilik belum tercatat di repo |
 | `docs/` | Audit, rencana, progres, runbook, checklist & catatan rilis, asesmen pasca-stabilisasi, `docs/prompts/` (instruksi tugas) |
 | `.gitattributes` | Line ending LF untuk semua file teks |
 | `src/legacy/`, `scripts/` | MCFITUR-32 F0: 36 fragmen berurutan + `manifest.json`; `extract-artifact.mjs`, `build.mjs`, `verify-artifact.mjs`, `tests/identity-build.test.mjs` (lihat §7, *Identity build*) |
