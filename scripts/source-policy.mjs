@@ -11,7 +11,7 @@
 // SOURCE_OF_TRUTH.active = true since the owner-approved Engineering Gate G5 activation (2026-12-07):
 //   - src/legacy/ is the authoritative development source; the historical MCFITUR-31 artifact stays an immutable baseline
 //     locked by Track H (BASELINE / HISTORICAL_SOURCE never change);
-//   - verify-all --track all records P1 (MCFITUR-32 identity gate) as NOT APPLICABLE, never as PASS: 13 PASS + 1 NOT
+//   - verify-all --track all records P1 (MCFITUR-32 identity gate) as NOT APPLICABLE, never as PASS: every mandatory step PASS + 1 NOT
 //     APPLICABLE (evaluateGateSteps below);
 //   - scripts/release.mjs may create a snapshot, only from complete successful post-activation evidence.
 // Before G5 (active = false) worker-v2-MCFITUR-31.js was the authoritative release reference, P1 had to PASS (14 PASS)
@@ -39,12 +39,13 @@ export const HISTORICAL_SOURCE = Object.freeze({
 
 // Mandatory gate steps of `verify-all.mjs --track all` (full mode). One rule set, shared by verify-all.mjs (summary, JSON
 // evidence, overall result, exit code) and release.mjs (release eligibility):
-//   - H1–H4 and A1–A9 are mandatory under every policy and must PASS;
+//   - H1–H4 and A1–A10 are mandatory under every policy and must PASS (A10 = MCFITUR-35A notification integrity, added
+//     under MCFITUR-35A-PHASE-3-OWNER-APPROVAL);
 //   - P1 (pre-activation identity gate) must PASS while SOURCE_OF_TRUTH.active is false; once activated (G5) it is recorded
 //     as NOT APPLICABLE, with a reason, and is never counted as PASS;
 //   - NOT APPLICABLE is allowed for P1 only, and only under the activated policy.
 export const STEP_STATUS = Object.freeze({ PASS: "PASS", FAIL: "FAIL", NOT_RUN: "NOT RUN", NOT_APPLICABLE: "NOT APPLICABLE" });
-export const MANDATORY_STEPS = Object.freeze(["H1", "H2", "H3", "H4", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9"]);
+export const MANDATORY_STEPS = Object.freeze(["H1", "H2", "H3", "H4", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10"]);
 export const POLICY_STEP = "P1";
 export const POLICY_STEP_NOT_APPLICABLE_REASON = "source-of-truth transition activated (G5): the pre-activation identity gate no longer applies; the MCFITUR-31 canonical identity remains enforced by Track H (H1 reconstruction from the pinned tree, H2, H3)";
 

@@ -755,7 +755,7 @@ Do not overwrite the developer's existing work.
 - Verify relevant integrations using mocks.
 - Verify caching behavior.
 - Verify error handling.
-- Run `node scripts/verify-all.mjs` (= `--track all`, full mode). A change is not complete until Track H and Track A pass: 13 PASS, with P1 reported NOT APPLICABLE after the Engineering Gate G5 activation (14 PASS before it). Historical-assertion divergences are accepted only through a reviewed `declaredDivergences` entry (see §33).
+- Run `node scripts/verify-all.mjs` (= `--track all`, full mode). A change is not complete until the run satisfies the current mandatory-stage policy (`MANDATORY_STEPS` and `evaluateGateSteps()` in `scripts/source-policy.mjs`, shared with `scripts/release.mjs`): every mandatory Track H and Track A stage PASS exactly once, 0 FAIL, 0 NOT RUN, and P1 reported NOT APPLICABLE after the Engineering Gate G5 activation (P1 PASS before it); NOT APPLICABLE is allowed for P1 only. Take the expected PASS count from that policy, not from a fixed number (since MCFITUR-35A: H1–H4 and A1–A10 = 14 PASS + P1 NOT APPLICABLE; before MCFITUR-35A: 13 PASS). Adding or removing a mandatory stage is a reviewed change to that policy. Historical-assertion divergences are accepted only through a reviewed `declaredDivergences` entry (see §33).
 
 Do not claim that tests passed unless they were actually executed.
 
@@ -1308,7 +1308,7 @@ Do not use older snapshots as the authoritative source without verification.
 
 **Verified status (December 6, 2026):** `alat-uji/README.md` and the older patch scripts do not exist in this repository. The active harness is `alat-uji/mcfitur31/` (MCFITUR-31 build script and eight offline test suites). `alat-uji/local-dev/` contains a deferred, unconfigured local Wrangler installation and is git-ignored.
 
-**Local development status (December 7, 2026, T7B.2 Phase 2 — automated verification done, NOT yet browser-tested, uncommitted):** `alat-uji/local-dev/` runs the prepared `dist/worker.js` (byte-identical copy) in the installed Miniflare/workerd on 127.0.0.1 only, behind the D9 Network Guard Worker (every HTTP request goes to synthetic mocks or is denied; TCP refused), with a local `MC_KV` in `.state/`, synthetic fixtures (`fixtures.mjs`), mocked Notion/Google/Gmail/Zoom/push (`mocks.mjs`), a local identity page `/__dev/` that logs in through the application's own OAuth routes with mock Google responses, an enforced CSP and redirect blocking. Commands (repository root): `node scripts/build.mjs`, `npm --prefix alat-uji/local-dev run dev | smoke | reset`. Automated smoke: Phase 1 85 PASS / 0 FAIL / 1 NOT VERIFIED, Phase 2 60 PASS / 0 FAIL / 1 NOT VERIFIED. Still NOT VERIFIED: workerd-internal DNS/UDP and continuous egress (E7, accepted limitation — never claim complete network isolation), application-driven Calendar/Zoom creation, real browser behaviour (manual owner test pending). Never connect this environment to production Notion, KV, Google or Zoom. Guide: `alat-uji/local-dev/README.md`.
+**Local development status (December 7, 2026, T7B.2 Phase 2 — automated verification done, integrated into `development` via PR #14 (`5727431`) and into `main` via PR #15; owner browser test not recorded in the repository):** `alat-uji/local-dev/` runs the prepared `dist/worker.js` (byte-identical copy) in the installed Miniflare/workerd on 127.0.0.1 only, behind the D9 Network Guard Worker (every HTTP request goes to synthetic mocks or is denied; TCP refused), with a local `MC_KV` in `.state/`, synthetic fixtures (`fixtures.mjs`), mocked Notion/Google/Gmail/Zoom/push (`mocks.mjs`), a local identity page `/__dev/` that logs in through the application's own OAuth routes with mock Google responses, an enforced CSP and redirect blocking. Commands (repository root): `node scripts/build.mjs`, `npm --prefix alat-uji/local-dev run dev | smoke | reset`. Automated smoke: Phase 1 85 PASS / 0 FAIL / 1 NOT VERIFIED, Phase 2 60 PASS / 0 FAIL / 1 NOT VERIFIED. Still NOT VERIFIED: workerd-internal DNS/UDP and continuous egress (E7, accepted limitation — never claim complete network isolation), application-driven Calendar/Zoom creation, real browser behaviour (manual owner test pending). Never connect this environment to production Notion, KV, Google or Zoom. Guide: `alat-uji/local-dev/README.md`.
 
 ### `video-launching/`
 
@@ -1673,3 +1673,28 @@ Never modify code directly on `development` or `main`. Continue using the same t
 Check Status → Fetch → Pull Development → Review Latest Code → Create Branch → Implement → Test → Review → Commit → Push → Pull Request.
 
 Always follow this workflow for every new independent task, without exception. Every state-changing step in it (Fetch, Pull, Create Branch, Commit, Push, Pull Request) is performed only with explicit approval or by the developer/project owner.
+
+### Two-Contributor Collaboration (added December 7, 2026)
+
+Two contributors work on this repository with Claude CLI: a developer and a contributor who mainly uses Claude CLI. Both follow exactly the same workflow; there are no shortcuts for either role. The Indonesian quick-start guide is at the top of `docs/MANDATORY_GIT_COLLABORATION_WORKFLOW.md`; the PR checklist is `.github/pull_request_template.md`.
+
+- Start every task from the latest `development` (synchronized with explicit approval), on its own branch: one task per branch, never directly on `main` or `development`, never a direct push to them.
+- Check the working tree first. Never overwrite, discard, stash or reset another contributor's (or your own) uncommitted work; stop and report instead.
+- Every Git mutation (fetch, pull, switch, branch creation, add, commit, push, merge, PR creation) needs explicit human approval for that step.
+- Merging into `development` or `main` requires a Pull Request, a successful hosted CI check named `verify-all (generated artifact)` on the latest commit, the branch up to date with its base, resolved conversations, and an approval from the **other** authorized contributor (never self-approval). Merge commits only.
+- Never use administrative bypass (`--admin`, bypass lists, temporarily disabled rules) and never force push. If an emergency truly requires changing a protection rule, the repository owner does it deliberately, records it in the PR, and restores it immediately.
+- Never deploy automatically; production deployment follows `docs/RELEASE_CHECKLIST.md` §H with explicit owner approval.
+- Preserve historical Git references: never delete, rewrite or force-push history that contains the pinned Track H commits (`3e86fa3`, `d8b5970`) or any release snapshot commit.
+- Source-of-truth rules (§33) are unchanged: application changes go only into `src/legacy/`; approved documentation and tooling changes go into their own files.
+- Do not assume branch protection is enabled. Verify it read-only (for example the public GitHub API `branches/<name>` and `rules/branches/<name>`) and report anything not visible as NOT VERIFIED.
+- Privacy and security restrictions stay in force for everyone. When a privacy control blocks a command, do not repeat it through another tool; report it. A contributor or the owner may run a command manually only when the applicable privacy policy permits it — manual owner actions must comply with that policy too.
+
+**Shared files that conflict easily** — coordinate before editing, and never resolve their conflicts silently:
+
+- `docs/PROGRESS.md`: append a new dated section; never rewrite or reorder existing entries.
+- Divergence registries (`alat-uji/mcfitur34/historical-only.json` and similar), resource baselines and known-issue registries: changed only with explicit human approval; a conflict there is always reported, never merged automatically.
+- `src/legacy/manifest.json` (fragment order) and large legacy fragments (`src/legacy/NN-*.js`): only one open task may change the same fragment or the manifest ordering at a time; announce the files before starting.
+- Conflicts touching business logic, manifest ordering, historical baselines or divergence approvals: stop and ask the developer.
+- Bring a task branch up to date by merging `development` into it (with explicit approval); never rebase or rewrite shared history.
+
+**Approval boundaries remain:** MCFITUR-35B stays DEFERRED — PENDING OWNER APPROVAL; MCFITUR-37 business-rule changes need separate owner approval (see §33).

@@ -89,9 +89,9 @@ function fixture({ harness = false, policy, repo = false } = {}) {
   fs.cpSync(path.join(ROOT, "scripts"), path.join(F, "scripts"), { recursive: true });
   P.exportHistoricalSource(F, ["--git-dir=" + GIT_DIR]);
   for (const f of HIST_INPUTS) { fs.mkdirSync(path.dirname(path.join(F, f)), { recursive: true }); fs.copyFileSync(path.join(ROOT, f), path.join(F, f)); }
-  if (harness) fs.cpSync(path.join(ROOT, "alat-uji", "mcfitur34"), path.join(F, "alat-uji", "mcfitur34"), { recursive: true, filter: (s) => !/[\\/]work([\\/]|$)/.test(path.relative(path.join(ROOT, "alat-uji", "mcfitur34"), s)) });
+  if (harness) for (const h of ["mcfitur34", "mcfitur35a"]) fs.cpSync(path.join(ROOT, "alat-uji", h), path.join(F, "alat-uji", h), { recursive: true, filter: (s) => !/[\\/]work([\\/]|$)/.test(path.relative(path.join(ROOT, "alat-uji", h), s)) });
   if (policy !== undefined) setFixturePolicy(F, policy === "active");
-  fs.writeFileSync(path.join(F, ".gitignore"), "dist/\nalat-uji/mcfitur34/work/\n");
+  fs.writeFileSync(path.join(F, ".gitignore"), "dist/\nalat-uji/mcfitur34/work/\nalat-uji/mcfitur35a/work/\n");
   if (repo) { gitIn(F, ["init", "-q"]); gitIn(F, ["add", "-A"]); gitIn(F, ["commit", "-q", "--no-verify", "-m", "fixture"]); }
   return F;
 }
@@ -177,8 +177,13 @@ try {
   // ======================================================================= T3
   section("T3 Track A acceptance and rejection");
   // dist compatibility on the harmless-change artifact: undeclared divergence fails, declared + re-verified passes
-  r = node([path.join(ROOT, "alat-uji", "mcfitur34", "run-legacy.mjs"), "--mode", "dist", "--dist", distOf(F1), "--suites", "test-t4"]);
-  ok(r.code === 1 && /the two builds differ ONLY in the flag line.*undeclared divergence — REVIEW REQUIRED/.test(r.out) && /PASS {2}Track A equivalents 8\/8/.test(r.out), "T3.1 harmless change: the historical comparison HC21 diverges; undeclared → FAIL (review required)", last(r.out, /undeclared|dist mode total/));
+  // the real registry may declare approved divergences (MCFITUR-35A: HC21, HC23, HC24); the undeclared cases use an explicit
+  // registry copy without declarations so they never depend on the real approvals
+  const REG0 = { ...structuredClone(REG), declaredDivergences: [] };
+  const reg0File = path.join(TMP, "registry-undeclared.json"); fs.writeFileSync(reg0File, JSON.stringify(REG0));
+  const NEQ = Object.keys(AE.EQUIVALENTS).length;
+  r = node([path.join(ROOT, "alat-uji", "mcfitur34", "run-legacy.mjs"), "--mode", "dist", "--dist", distOf(F1), "--suites", "test-t4"], { env: { MC34_LEGACY_REGISTRY: reg0File } });
+  ok(r.code === 1 && /the two builds differ ONLY in the flag line.*undeclared divergence — REVIEW REQUIRED/.test(r.out) && new RegExp(`PASS {2}Track A equivalents ${NEQ}/${NEQ}`).test(r.out), "T3.1 harmless change: the historical comparison HC21 diverges; undeclared → FAIL (review required)", last(r.out, /undeclared|dist mode total/));
   const reg = structuredClone(REG);
   reg.declaredDivergences = [{ suite: "test-t4", pattern: "^the two builds differ ONLY in the flag line", reason: "transition fixture: harmless server comment", approval: "transition-test-fixture" }];
   const regFile = path.join(TMP, "registry-declared.json"); fs.writeFileSync(regFile, JSON.stringify(reg));
@@ -193,7 +198,7 @@ try {
     canonical: AE.classifyFailure("test-t4", L, ctx({ canonical: true })).reason,
     notReverified: AE.classifyFailure("test-t4", L, ctx({ historicalPassing: new Set() })).reason,
     equivalentFails: AE.classifyFailure("test-t4", L, ctx({ equivalents: { "AE-PRESENCE-FLAG": { ok: false, info: "x" } } })).reason,
-    undeclared: AE.classifyFailure("test-t4", L, ctx({ registry: REG })).reason,
+    undeclared: AE.classifyFailure("test-t4", L, ctx({ registry: REG0 })).reason,
     unapproved: AE.classifyFailure("test-t4", L, ctx({ registry: { ...reg, declaredDivergences: [{ ...reg.declaredDivergences[0], approval: "" }] } })).reason,
     variantPin: AE.classifyFailure("test-t2c", "build variant { noT2b: true } = accepted T5", ctx()).reason,
     trivial: AE.classifyFailure("test-t4", "26. build is deterministic (2 builds, identical sha256)", ctx()).reason,
@@ -222,7 +227,36 @@ try {
   const e4 = AE.evaluateEquivalents(withProv(mk("pres", presenceOn)), REG, []).results, e5 = AE.evaluateEquivalents(withProv(mk("crit", critical)), REG, []).results, e6 = AE.evaluateEquivalents(mk("noprov", canonBytes), REG, []).results;
   ok(!e4["AE-PRESENCE-FLAG"].ok && !e5["AE-CRITICAL-READS"].ok && !e6["AE-LINEAGE"].ok, "T3.7 presence switch, reverted strict critical read and missing provenance are detected by their equivalents", [e4["AE-PRESENCE-FLAG"].info, e5["AE-CRITICAL-READS"].info, e6["AE-LINEAGE"].info].join(" | "));
   const e7 = AE.evaluateEquivalents(withProv(mk("canon", canonBytes)), REG, []).results;
-  ok(Object.keys(AE.EQUIVALENTS).every((k) => e7[k]?.ok), "T3.8 all 8 equivalents pass on the canonical artifact", Object.keys(e7).length);
+  ok(Object.keys(AE.EQUIVALENTS).every((k) => e7[k]?.ok), `T3.8 all ${NEQ} equivalents pass on the canonical artifact`, Object.keys(AE.EQUIVALENTS).filter((k) => !e7[k]?.ok).map((k) => `${k}: ${e7[k]?.info}`).join(" | ") || Object.keys(e7).length);
+
+  // T3.16 — AE-NOTIF-READS (MCFITUR-35A, HC24) rejects an extra raw read, a delay, a retry, a runtime duplicate read, a
+  // changed strict-key rule and a missing strict delegation (temporary copies of the real active artifact dist/worker.js)
+  const activeDist = path.join(ROOT, "dist", "worker.js");
+  if (fs.existsSync(activeDist)) {
+    const act = fs.readFileSync(activeDist, "utf8");
+    const READER_TRY = 'async function mc35ReadList(a, e) {\n  let t, v;\n  try {\n    t = await a.MC_KV.get(e);\n  } catch {\n    return { ok: !1, why: "read" };\n  }';
+    const muts = {
+      extraRawRead: (s) => replaceOnce(s, "\nexport { Hc as default", '\nasync function nrFixture(e) { return e.MC_KV.get("x"); }\nexport { Hc as default'),
+      delayInReader: (s) => replaceOnce(s, "async function mc35ReadList(a, e) {\n  let t, v;\n", "async function mc35ReadList(a, e) {\n  let t, v;\n  await new Promise((r) => setTimeout(r, 50));\n"),
+      retryInReader: (s) => replaceOnce(s, READER_TRY, 'async function mc35ReadList(a, e) {\n  let t, v;\n  try {\n    t = await a.MC_KV.get(e);\n  } catch {\n    try { t = await a.MC_KV.get(e); } catch { return { ok: !1, why: "read" }; }\n  }'),
+      duplicateReadInQ: (s) => replaceOnce(s, "        r = await mc35ReadList(a, s);\n", "        r = (await mc35ReadList(a, s), await mc35ReadList(a, s));\n"),
+      strictRuleChanged: (s) => replaceOnce(s, "  mc31StrictKeyRe = /^(?:(?:proj|projinv|", "  mc31StrictKeyRe = /^(?:(?:proj|projinvx|"),
+      noStrictDelegation: (s) => replaceOnce(s, "if (mc31IsStrictKey(e)) return (await U(a, e, i, t), !0);", "if (!1) return (await U(a, e, i, t), !0);"),
+    };
+    const nr = {};
+    for (const [k, f] of Object.entries(muts)) {
+      const file = mk("nr-" + k, Buffer.from(f(act)));
+      const res = AE.evaluateEquivalents(file, REG, []).results["AE-NOTIF-READS"];
+      nr[k] = { rejected: res && res.ok === false, info: res?.info || "", sourceOk: AE.notifReadsSource(fs.readFileSync(file, "utf8"), fs.readFileSync(path.join(ROOT, REG.activeReference.file), "utf8")).ok };
+    }
+    const pos = AE.evaluateEquivalents(activeDist, REG, []).results["AE-NOTIF-READS"];
+    const allRejected = Object.values(nr).every((x) => x.rejected);
+    // the duplicate read keeps every source count unchanged: only the runtime part can (and must) reject it
+    const runtimeOnly = nr.duplicateReadInQ.sourceOk === true && /runtime: .*(unchanged|at most once)/.test(nr.duplicateReadInQ.info);
+    ok(pos?.ok === true && allRejected && runtimeOnly,
+      "T3.16 AE-NOTIF-READS: passes on the active artifact; rejects an extra raw KV read, a delay or a retry in the reader, a duplicate read per recipient (runtime evidence, source counts unchanged), a changed strict-key rule and a missing strict delegation",
+      allRejected && runtimeOnly ? `${Object.keys(nr).length}/${Object.keys(nr).length} rejected; active: ${pos?.info}` : JSON.stringify(Object.fromEntries(Object.entries(nr).map(([k, v]) => [k, `${v.rejected} ${v.info.slice(0, 120)}`]))) + " active " + JSON.stringify(pos));
+  } else ok(false, "T3.16 AE-NOTIF-READS negative tests need dist/worker.js (run node scripts/build.mjs)");
 
   // declaration validation: missing / invalid / unapproved declarations are rejected (never inferred from a hash change)
   const good = reg.declaredDivergences[0];
@@ -240,7 +274,7 @@ try {
     duplicate: { ...REG, declaredDivergences: [good, good] },
   };
   const vd = Object.fromEntries(Object.entries(badDecls).map(([k, r]) => [k, AE.validateDeclarations(r).errors.length > 0]));
-  ok(Object.values(vd).every(Boolean) && AE.validateDeclarations(reg).errors.length === 0 && AE.validateDeclarations(REG).errors.length === 0, "T3.14 invalid declarations are rejected (not an array, missing reason/approval, personal data, unregistered pattern, variant pin, trivial, unknown suite/field, bad digest, duplicate); the real registry (empty) and a complete declaration are valid", JSON.stringify(vd));
+  ok(Object.values(vd).every(Boolean) && AE.validateDeclarations(reg).errors.length === 0 && AE.validateDeclarations(REG).errors.length === 0, "T3.14 invalid declarations are rejected (not an array, missing reason/approval, personal data, unregistered pattern, variant pin, trivial, unknown suite/field, bad digest, duplicate); the real registry (with its approved declarations) and a complete declaration are valid", JSON.stringify(vd));
   const regBad = structuredClone(REG);
   regBad.declaredDivergences = [{ ...good, approval: "" }, { suite: "test-t4", pattern: REG.assertions.find((a) => a.id === "HC22").pattern, reason: "transition fixture: stale", approval: "transition-test-fixture" }];
   const regBadFile = path.join(TMP, "registry-bad.json"); fs.writeFileSync(regBadFile, JSON.stringify(regBad));
@@ -269,7 +303,7 @@ try {
 
   // ======================================================================= T4
   section("T4 release eligibility (scripts/release.mjs, fixture repositories only)");
-  // Evidence as verify-all.mjs --track all records it under the fixture's policy: H1–H4 + A1–A9 PASS; P1 PASS before
+  // Evidence as verify-all.mjs --track all records it under the fixture's policy: every MANDATORY_STEPS entry (H1–H4, A1–A10) PASS; P1 PASS before
   // activation, NOT APPLICABLE (with reason, never PASS) after activation; sourceOfTruth.active = the policy.
   const evidenceFile = (F) => path.join(F, "alat-uji", "mcfitur34", "work", "verify-all.json");
   const writeEvidence = (F, value) => { const f = evidenceFile(F); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(value)); };
@@ -357,6 +391,11 @@ try {
     x13("unexpected stage X9", () => evidence(RX, withSteps((s) => [...s, { id: "X9", status: "PASS" }])), /unexpected verification step id\(s\): X9/),
     x13("invalid status value", () => evidence(RX, withSteps((s) => s.map((x) => (x.id === "A2" ? { id: "A2", status: "OK" } : x)))), /invalid step status value\(s\): A2="OK"/),
     x13("stage NOT RUN", () => evidence(RX, withSteps((s) => s.map((x) => (x.id === "A9" ? { id: "A9", status: "NOT RUN" } : x)))), /missing or not passing: A9[\s\S]*failed or not-run steps/),
+    // MCFITUR-35A: the notification-integrity stage A10 is mandatory for release eligibility
+    x13("MCFITUR-35A stage A10 missing", () => evidence(RX, withSteps((s) => s.filter((x) => x.id !== "A10"))), /mandatory verification steps missing or not passing: A10/),
+    x13("MCFITUR-35A stage A10 FAIL", () => evidence(RX, withSteps((s) => s.map((x) => (x.id === "A10" ? { id: "A10", status: "FAIL" } : x)))), /missing or not passing: A10/),
+    x13("MCFITUR-35A stage A10 NOT RUN", () => evidence(RX, withSteps((s) => s.map((x) => (x.id === "A10" ? { id: "A10", status: "NOT RUN" } : x)))), /missing or not passing: A10/),
+    x13("MCFITUR-35A stage A10 NOT APPLICABLE", () => evidence(RX, withSteps((s) => s.map((x) => (x.id === "A10" ? { id: "A10", status: "NOT APPLICABLE", reason: "fixture" } : x)))), /not for mandatory step\(s\): A10/),
   ];
   evidence(RX); const pos14 = release(RX, ["--id", "33", "--check"]);
   const bad14 = c14.filter((c) => !c.ok);
@@ -370,7 +409,7 @@ try {
   ok(r.code === 2 && /usage/.test(r.out), "T5.1 unknown verification track → non-zero exit (usage)");
   const Fv = fixture({ harness: true }); fs.rmSync(frag(Fv, "20-notifications-Q.js"));
   r = node([path.join(Fv, "scripts", "verify-all.mjs"), "--track", "active"], { cwd: Fv });
-  ok(r.code === 1 && /FAIL +A1 /.test(r.out) && /NOT RUN +A2 /.test(r.out) && /FAIL {2}track active: 0 PASS, 1 FAIL, 8 NOT RUN/.test(r.out), "T5.2 a failing mandatory step propagates: build failure → dependent steps NOT RUN → non-zero exit", last(r.out, /track active:/));
+  ok(r.code === 1 && /FAIL +A1 /.test(r.out) && /NOT RUN +A2 /.test(r.out) && new RegExp(`FAIL {2}track active: 0 PASS, 1 FAIL, ${P.MANDATORY_STEPS.filter((x) => /^A/.test(x)).length - 1} NOT RUN`).test(r.out), "T5.2 a failing mandatory step propagates: build failure → dependent steps NOT RUN → non-zero exit", last(r.out, /track active:/));
   const gzLog = path.join(TMP, "iso.gzip.jsonl");
   const adapter = pathToFileURL(path.join(ROOT, "alat-uji", "mcfitur34", "gzip-os-adapter.mjs")).href + "?install";
   const outIso = path.join(TMP, "iso", "worker.js");
@@ -415,6 +454,33 @@ try {
   ok(activeOk && inactiveOk,
     "T5.4 verify-all --track all: activated policy → P1 NOT APPLICABLE with reason in output and JSON, never PASS, counted separately (summary and JSON agree), failures still exit non-zero; inactive policy → P1 is a real step, never NOT APPLICABLE",
     `active: ${ga.m ? ga.m[0] : "no summary"} (P1 ${ga.p1.map((s) => s.status).join("/")}); inactive: ${gi.m ? gi.m[0] : "no summary"} (P1 ${gi.p1.map((s) => s.status).join("/")})`);
+
+  // T5.5 — A10 evidence validation (alat-uji/mcfitur35a/evidence.mjs, used by verify-all): missing, failed, stale, foreign
+  // or incomplete MCFITUR-35A evidence is rejected; skipped or not-run scenarios never count as PASS
+  {
+    const EV = await import(pathToFileURL(path.join(ROOT, "alat-uji", "mcfitur35a", "evidence.mjs")).href);
+    const exp = { scenarios: 2, checks: 3, resourceWorkloads: 1, resourceAssertions: 2 };
+    const good = () => ({ suite: "mcfitur35a/test-notif-integrity", runId: "run-1", artifact: { sha256: "a".repeat(64) }, ok: true, summary: { scenarios: 2, pass: 2, fail: 0, checks: 3, failedChecks: 0 }, resources: { workloads: 1, assertions: 2, failed: 0, rows: [{ ok: true }, { ok: true }] }, results: [{ id: "N01", ok: true, checks: [{ ok: true }, { ok: true }] }, { id: "C01", ok: true, checks: [{ ok: true }] }] });
+    const v = (j) => EV.notifIntegrityEvidenceErrors(j, { runId: "run-1", artifactSha256: "a".repeat(64), expect: exp });
+    const mut = (f) => { const j = good(); f(j); return j; };
+    const cases = {
+      missing: v(null), array: v([good()]),
+      failedRun: v(mut((j) => { j.ok = false; j.summary.pass = 1; j.summary.fail = 1; j.results[1].ok = false; })),
+      failedCheckOnly: v(mut((j) => { j.results[0].checks[1].ok = false; })),
+      stale: v(mut((j) => { j.runId = "run-0"; })), noRunId: v(mut((j) => { delete j.runId; })),
+      otherArtifact: v(mut((j) => { j.artifact.sha256 = "b".repeat(64); })),
+      fewerScenarios: v(mut((j) => { j.results.pop(); j.summary.scenarios = 1; j.summary.pass = 1; j.summary.checks = 2; })),
+      skippedScenario: v(mut((j) => { j.results[1] = { id: "C01", ok: true, skipped: true, checks: [] }; })),
+      resourcesMissing: v(mut((j) => { delete j.resources; })),
+      resourceFailed: v(mut((j) => { j.resources.failed = 1; j.resources.rows[1].ok = false; })),
+      resourceRowsMissing: v(mut((j) => { j.resources.rows = []; })),
+      duplicateIds: v(mut((j) => { j.results[1].id = "N01"; })),
+    };
+    const accepted = Object.entries(cases).filter(([, e]) => !e.length).map(([k]) => k);
+    ok(v(good()).length === 0 && accepted.length === 0,
+      `T5.5 MCFITUR-35A evidence (A10): complete passing evidence accepted; missing, failed, stale, foreign, incomplete, skipped or resource-less evidence rejected (${Object.keys(cases).length} cases)`,
+      accepted.length ? "accepted: " + accepted.join(", ") : `${Object.keys(cases).length}/${Object.keys(cases).length} rejected; valid: ${JSON.stringify(v(good()))}`);
+  }
 } catch (e) {
   ok(false, "transition test aborted", e.stack || e.message);
 } finally {

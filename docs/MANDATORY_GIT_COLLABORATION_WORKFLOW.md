@@ -1,5 +1,115 @@
 # Mandatory Git Collaboration Workflow
 
+## Panduan singkat (Bahasa Indonesia) — untuk kontributor yang memakai Claude CLI
+
+Panduan ini untuk kontributor yang tidak terbiasa dengan Git. Anda cukup mengetik kalimat dalam kotak ke Claude CLI.
+Claude **selalu meminta izin** sebelum mengubah apa pun di Git. Baca dulu ringkasannya, lalu setujui atau tolak.
+Aturan rinci tetap ada di bagian 1–12 di bawah, dan aturan resmi ada di `CLAUDE.md` ("Git Collaboration Rules").
+
+**Aturan emas:**
+- satu tugas, satu branch;
+- jangan pernah bekerja langsung di `main` atau `development`;
+- jangan pernah menghapus pekerjaan yang belum disimpan.
+
+**1. Cek kondisi folder kerja**
+```
+Cek branch dan status Git sekarang. Jangan ubah apa pun.
+```
+Bila ada perubahan yang belum di-commit, **berhenti**. Tanyakan ke rekan apakah itu pekerjaan miliknya.
+
+**2. Ambil `development` terbaru**
+```
+Sinkronkan branch development dengan origin/development. Minta izin saya untuk setiap perintah Git.
+```
+
+**3. Buat branch tugas**
+```
+Buat branch baru dari development: feature/<nama-tugas-singkat>.
+```
+Awalan nama branch: `feature/`, `fix/`, `docs/`, `chore/`, `refactor/`, atau `perf/`.
+Kabari rekan file atau menu mana yang akan Anda ubah (lihat "Mencegah bentrok" di bawah).
+
+**4. Rencanakan, lalu kerjakan**
+```
+Ini permintaan saya: <jelaskan, sertakan kode [MC-xxx] bila ada>. Buat rencana dulu, jangan ubah file sebelum saya setujui.
+```
+- Perubahan **aplikasi** hanya di `src/legacy/`.
+- Dokumentasi dan alat yang disetujui diubah di file masing-masing.
+- Artefak lama (`worker-v2-*`, `dist/`) **tidak pernah** diedit.
+
+**5. Coba aplikasi di komputer sendiri**
+```
+Jalankan node scripts/build.mjs, lalu npm --prefix alat-uji/local-dev run dev.
+```
+Buka `http://127.0.0.1:8787/__dev/` dan pilih identitas uji. Semua datanya fiktif. Matikan server dengan **Ctrl+C**.
+Panduan lengkap: `alat-uji/local-dev/README.md`.
+
+**6. Jalankan tes**
+```
+Jalankan npm --prefix alat-uji/local-dev run smoke, lalu node scripts/verify-all.mjs --track all. Laporkan hasil apa adanya.
+```
+Hasil wajib `verify-all`: **14 PASS, 0 FAIL, 0 NOT RUN, 1 NOT APPLICABLE** (sejak MCFITUR-35A menambah stage wajib A10; sebelumnya 13 PASS). Tes yang tidak dijalankan jangan ditulis PASS.
+
+**7. Periksa file yang berubah**
+```
+Tunjukkan daftar file yang berubah dan ringkasan perubahannya.
+```
+Pastikan tidak ada file di luar tugas Anda.
+
+**8. Commit dan push (dengan izin)**
+```
+Siapkan commit untuk file tugas ini saja, tunjukkan pesannya, lalu tunggu persetujuan saya. Setelah itu push branch ini.
+```
+
+**9. Buat Pull Request ke `development`**
+```
+Buat Pull Request dari branch ini ke development memakai template PR. Isi hasil tes apa adanya.
+```
+Base harus `development`, bukan `main`.
+
+**10. Bila CI gagal**
+```
+CI di PR saya gagal. Baca hasilnya, jelaskan penyebabnya, dan usulkan perbaikan di branch yang sama.
+```
+- Jangan menutup PR.
+- Jangan melemahkan atau menghapus tes.
+- Jangan force push.
+
+**11. Mereview PR milik rekan**
+```
+Bantu saya mereview PR #<nomor>: ringkas perubahannya, cek hasil CI, dan sebutkan risikonya. Jangan approve atau merge.
+```
+Klik **Approve** di GitHub hanya bila tiga hal terpenuhi:
+- CI `verify-all (generated artifact)` berwarna hijau;
+- ringkasannya Anda pahami;
+- semua komentar sudah selesai.
+
+Merge memakai **merge commit**.
+
+**12. Setelah PR di-merge**
+```
+PR saya sudah di-merge. Sinkronkan development lokal dengan origin/development (minta izin), lalu cek statusnya.
+```
+Untuk tugas berikutnya, mulai lagi dari langkah 1.
+
+**Mencegah bentrok (file bersama)**
+- `docs/PROGRESS.md`: hanya **tambahkan** bagian baru bertanggal. Jangan menulis ulang entri lama.
+- Registri divergensi (`alat-uji/mcfitur34/historical-only.json`), baseline sumber daya, dan registri known issue: hanya dengan persetujuan eksplisit developer.
+- `src/legacy/manifest.json` dan fragmen besar `src/legacy/NN-*.js`: hanya **satu** tugas terbuka yang boleh mengubah fragmen yang sama atau urutan manifest. Umumkan dulu sebelum mulai.
+- Bila terjadi konflik pada logika bisnis, urutan manifest, baseline historis, atau persetujuan divergensi: **berhenti dan tanyakan developer.** Jangan diselesaikan otomatis.
+- Bila `development` sudah berubah, gabungkan `development` ke branch Anda (merge, dengan izin). Jangan rebase.
+
+**Tidak pernah dilakukan:**
+- push langsung ke `main` atau `development`;
+- force push atau bypass admin;
+- menghapus branch utama;
+- deploy otomatis (deploy hanya lewat `docs/RELEASE_CHECKLIST.md` §H dengan izin pemilik);
+- melewati blokir privasi.
+
+Bila plugin privasi menolak sebuah perintah, jangan dicoba lewat cara lain. Laporkan, lalu jalankan sendiri hanya bila kebijakan privasi mengizinkan.
+
+---
+
 Act as a senior software engineer working in a collaborative GitHub repository with multiple developers.
 
 This repository is actively maintained by multiple contributors. Other developers may introduce features, bug fixes, architectural refactoring, and performance improvements independently.
