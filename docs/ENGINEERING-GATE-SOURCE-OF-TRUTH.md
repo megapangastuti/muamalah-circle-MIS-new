@@ -9,7 +9,7 @@ Prompt asal: `docs/prompts/ENGINEERING-GATE-SOURCE-OF-TRUTH.md` (G1–G4) dan `d
 Sesudah G5 (`scripts/source-policy.mjs`: `SOURCE_OF_TRUTH.active = true`):
 - `src/legacy/` menjadi **sumber pengembangan otoritatif**.
 - `worker-v2-MCFITUR-31.js` tetap menjadi **baseline historis immutable**, dikunci oleh Track H.
-- P1 dicatat **NOT APPLICABLE** (bukan PASS). Gerbang wajib: 13 PASS + 1 NOT APPLICABLE.
+- P1 dicatat **NOT APPLICABLE** (bukan PASS). Gerbang wajib: 13 PASS + 1 NOT APPLICABLE. *(Sejak MCFITUR-35A Phase 3: 14 PASS (H1–H4, A1–A10) + P1 NOT APPLICABLE; A10 = integritas notifikasi MCFITUR-35A. Lihat `docs/MCFITUR-35A-NOTIFICATION-INTEGRITY.md`.)*
 - `scripts/release.mjs` boleh membuat snapshot, tetapi hanya dengan bukti verifikasi pasca-aktivasi yang lengkap dan sukses.
 
 Usulan MCFITUR-35B (DEFERRED — PENDING OWNER APPROVAL) dan MCFITUR-37 tidak disentuh. MCFITUR-35A belum dimulai.
@@ -79,7 +79,7 @@ Ada satu workflow wajib dengan satu job. Isinya `node scripts/verify-all.mjs --t
 
 | Perintah | Isi |
 |---|---|
-| `node scripts/verify-all.mjs` (= `--track all`) | H1–H4 + A1–A9 + P1 (gerbang wajib, dipakai CI). Sebelum G5: 14 PASS. Sesudah G5: 13 PASS + P1 NOT APPLICABLE |
+| `node scripts/verify-all.mjs` (= `--track all`) | H1–H4 + A1–A9 + P1 (gerbang wajib, dipakai CI). Sebelum G5: 14 PASS. Sesudah G5: 13 PASS + P1 NOT APPLICABLE; sejak MCFITUR-35A: 14 PASS (A1–A10) + P1 NOT APPLICABLE |
 | `node scripts/verify-all.mjs --track historical` | Track H saja |
 | `node scripts/verify-all.mjs --track active` | Track A saja |
 | `node scripts/verify-all.mjs --quick` | putaran pengembang, **bukan** gerbang, dan ditolak oleh `release.mjs` |
@@ -112,7 +112,7 @@ Ada satu workflow wajib dengan satu job. Isinya `node scripts/verify-all.mjs --t
 **Sesudah G5**, P1 tidak dijalankan. P1 dicatat sebagai `NOT APPLICABLE` beserta alasannya, di output dan di `verify-all.json`, dan **tidak pernah dihitung PASS**. Ringkasan: `13 PASS, 0 FAIL, 0 NOT RUN, 1 NOT APPLICABLE`. Identitas kanonik MCFITUR-31 tetap ditegakkan oleh Track H (H1 rekonstruksi 3× dari tree tersemat, H2, H3).
 
 **Satu aturan bersama:** `evaluateGateSteps()` di `scripts/source-policy.mjs` dipakai oleh `verify-all.mjs` (hasil `ok`, exit code, `policyErrors` di JSON) dan oleh `release.mjs` (kelayakan rilis). Aturannya:
-- H1–H4 dan A1–A9 wajib PASS tepat satu kali;
+- H1–H4 dan A1–A9 wajib PASS tepat satu kali (sejak MCFITUR-35A: A1–A10, sesuai `MANDATORY_STEPS`);
 - P1 = PASS sebelum aktivasi, NOT APPLICABLE sesudahnya;
 - NOT APPLICABLE tidak boleh untuk langkah lain;
 - ID ganda, ID tak dikenal, status tidak sah, dan langkah FAIL/NOT RUN ditolak.
@@ -157,6 +157,7 @@ Akuntansi jumlah lama tetap terjaga:
 **Registri:** `alat-uji/mcfitur34/historical-only.json`.
 - HC01–HC20 = 32 cek dari registri MCFITUR-34 asli, terdiri dari 25 `pinned-historical-comparison`, 2 `historical-variant-pin`, dan 5 `trivial-in-dist-mode`.
 - HC21–HC23 = 3 cek perbandingan lintas-build yang ditemukan lewat eksperimen perubahan sumber terisolasi. Ketiganya belum pernah terdaftar.
+- HC24 (MCFITUR-35A) = cek hitungan `setTimeout`/raw `MC_KV.get` T2c terhadap T2b, didaftarkan saat perubahan MCFITUR-35A yang disetujui menambah satu raw read. HC21, HC23, HC24 kini dideklarasikan sebagai divergence dengan approval `MCFITUR-35A-PHASE-3-OWNER-APPROVAL` (ekuivalen AE-PRESENCE-FLAG, AE-CRITICAL-READS, AE-NOTIF-READS).
 
 **Aturan eksekusi:**
 - Setiap cek terdaftar dijalankan di Track H terhadap fixture historis (H3, terhitung dalam 666) dan di Track A terhadap artefak aktif (A4, terhitung dalam 567).
@@ -220,7 +221,7 @@ Cek seperti itu dilaporkan sebagai `DECLARED DIVERGENCE`, **tidak pernah** sebag
 | Divergensi tak terduga gagal | cek gagal yang tidak terdaftar atau tidak dideklarasikan → FAIL "REVIEW REQUIRED" | T3.1, T3.3, T3.4 |
 | Persetujuan tidak pernah disimpulkan dari perubahan hash | hanya deklarasi eksplisit di registri yang di-review; `reviewedAssets` hanya dipakai dari deklarasi yang valid dan disetujui | T3.5, T3.14 |
 | Bukti historis berasal dari run yang sama | suite dijalankan ulang dalam mode historis di proses `run-legacy` yang sama; hasil run lain tidak pernah dipakai | T3.2, T3.3 |
-| Ekuivalen Track A wajib lulus | semua ekuivalen asersi wajib lulus; 8/8 ekuivalen juga wajib di setiap run dist | T3.3, T3.5–T3.8 |
+| Ekuivalen Track A wajib lulus | semua ekuivalen asersi wajib lulus; 8/8 ekuivalen juga wajib di setiap run dist (sejak MCFITUR-35A: 9/9, + AE-NOTIF-READS, negatif T3.16) | T3.3, T3.5–T3.8 |
 | Deklarasi hilang, tidak valid, atau tidak disetujui gagal | bentuk dan field divalidasi: suite dan pola terdaftar tepat, kelas `pinned`, `reason`/`approval` tidak kosong, `approval` tanpa data kontak, digest sha256, tanpa duplikat. Deklarasi yang tidak valid membuat run FAIL di kedua mode dan tidak pernah dipakai. Deklarasi valid yang tidak terpakai (asersinya tidak divergen, misalnya artefak kanonik) → FAIL "stale declaration" | T3.3, T3.14, T3.15 |
 
 **Batasan HC23 (eksplisit).** Ekuivalen AE-CRITICAL-READS **bukan** reproduksi penuh asersi historis "diff T2b → T2c: only the audited read call-sites". Ekuivalen itu hanya menjamin bahwa perilaku baca strict untuk kunci kritis tetap terjaga, yaitu jumlah baca kritis non-strict tidak melebihi referensi. Ekuivalen itu **tidak** membuktikan:

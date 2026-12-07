@@ -35,37 +35,68 @@ async function Xn(a, e, i) {
   if (!a.MC_KV || i.__mailed) return;
   let t = Da(a);
   if (!(await t.connected().catch(() => !1))) return;
-  let n = [];
+  let n = [],
+    /* MCFITUR-35A: a failed/malformed read never overwrites digest:* or digestidx; a failed digest write is not indexed.
+       Digest entry and index are two separate KV writes (no atomicity): an entry whose index write fails stays unindexed
+       until a later digest for the same recipient re-adds it, or expires after 7 days. */
+    dg = { digestTotal: 0, digestOk: 0, digestReadFail: 0, digestJsonBad: 0, digestShapeBad: 0, digestWriteFail: 0, digestIdxReadFail: 0, digestIdxBad: 0, digestIdxWriteFail: 0 };
   for (let s of e) {
     let u = await Mr(a, s);
     if (u !== "mati")
       if (u === "harian") {
-        let o = await M(a, "digest:" + s, []);
-        (o.push({
+        dg.digestTotal++;
+        let o = await mc35ReadList(a, "digest:" + s);
+        if (!o.ok) {
+          o.why === "read" ? dg.digestReadFail++ : o.why === "json" ? dg.digestJsonBad++ : dg.digestShapeBad++;
+          continue;
+        }
+        o.v.push({
           t: new Date().toISOString(),
           title: String(i.title || "").slice(0, 160),
           body: String(i.body || "").slice(0, 200),
           link: i.link || "",
-        }),
-          await U(a, "digest:" + s, o.slice(-50), 7 * 86400));
-        let r = await M(a, "digestidx", []);
-        r.includes(s) || (await U(a, "digestidx", [...r, s].slice(-500), 7 * 86400));
+        });
+        if (!(await mc35Put(a, "digest:" + s, o.v.slice(-50), 7 * 86400))) {
+          dg.digestWriteFail++;
+          continue;
+        }
+        dg.digestOk++;
+        let r = await mc35ReadList(a, "digestidx");
+        if (!r.ok) {
+          r.why === "read" ? dg.digestIdxReadFail++ : dg.digestIdxBad++;
+          continue;
+        }
+        r.v.includes(s) || (await mc35Put(a, "digestidx", [...r.v, s].slice(-500), 7 * 86400)) || dg.digestIdxWriteFail++;
       } else n.push(Yn(a, s, i));
   }
   n.length && (await Ze(t, a, n).catch(() => {}));
+  return dg;
 }
 async function Qn(a) {
-  let e = await M(a, "digestidx", []);
+  if (!a.MC_KV) return { sent: 0 };
+  /* MCFITUR-35A (2C): a failed/malformed index read changes nothing; a recipient whose digest cannot be read or is
+     malformed keeps its digest and stays in the index (it was not mailed, so a later run cannot duplicate it). Email
+     sending itself is unchanged. */
+  let x = await mc35ReadList(a, "digestidx");
+  if (!x.ok) return (mc35Report("cron-digest", "digest", { idxReadFail: x.why === "read" ? 1 : 0, idxBad: x.why === "read" ? 0 : 1 }), { sent: 0 });
+  let e = x.v;
   if (!e.length) return { sent: 0 };
   let i = Da(a);
   if (!(await i.connected().catch(() => !1))) return { sent: 0 };
-  let t = [];
+  let t = [],
+    keep = [],
+    cs = { total: e.length, readFail: 0, jsonBad: 0, shapeBad: 0, idxWriteFail: 0 };
   for (let n of e) {
-    let s = await M(a, "digest:" + n, []);
-    (s.length && t.push(Yn(a, n, null, s)), await a.MC_KV.delete?.("digest:" + n));
+    let s = await mc35ReadList(a, "digest:" + n);
+    if (!s.ok) {
+      (s.why === "read" ? cs.readFail++ : s.why === "json" ? cs.jsonBad++ : cs.shapeBad++, keep.push(n));
+      continue;
+    }
+    (s.v.length && t.push(Yn(a, n, null, s.v)), await a.MC_KV.delete?.("digest:" + n));
   }
   return (
-    await U(a, "digestidx", [], 7 * 86400),
+    (await mc35Put(a, "digestidx", keep, 7 * 86400)) || cs.idxWriteFail++,
+    mc35Report("cron-digest", "digest", { ...cs, sent: t.length }),
     t.length && (await Ze(i, a, t).catch(() => {})),
     { sent: t.length }
   );

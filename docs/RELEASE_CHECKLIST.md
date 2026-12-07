@@ -511,7 +511,7 @@ Tiga hal selalu dibedakan:
 
 1. Perubahan sudah di-merge lewat PR ke `development`, dan run hosted `regression` (`--track all`) untuk commit itu SUCCESS.
 2. Checkout bersih di commit tersebut: `git status` kosong, tidak ada berkas untracked.
-3. `node scripts/verify-all.mjs`, yaitu mode penuh `--track all`. Hasil wajib: **13 PASS (H1–H4, A1–A9), 0 FAIL, 0 NOT RUN, 1 NOT APPLICABLE (P1)**. P1 tidak pernah dihitung PASS sesudah G5, dan tidak ada langkah lain yang boleh NOT APPLICABLE. `--quick` atau satu track saja ditolak `release.mjs`.
+3. `node scripts/verify-all.mjs`, yaitu mode penuh `--track all`. Hasil wajib: **14 PASS (H1–H4, A1–A10), 0 FAIL, 0 NOT RUN, 1 NOT APPLICABLE (P1)** (sejak MCFITUR-35A; sebelumnya 13 PASS, H1–H4 + A1–A9). P1 tidak pernah dihitung PASS sesudah G5, dan tidak ada langkah lain yang boleh NOT APPLICABLE. `--quick` atau satu track saja ditolak `release.mjs`.
 4. `node scripts/release.mjs --id <n> --check` harus mencetak `"eligible": true`. Dengan `--check`, tidak ada berkas yang ditulis.
 5. `node scripts/release.mjs --id <n>` membuat `worker-v2-MCFITUR-<n>.js`, menyalin byte per byte lalu memverifikasi ulang, dan mencetak catatan rilis berisi: ID, sha256, ukuran, commit sumber, digest fragmen dan manifest, run verifikasi, dan `rollbackTo`.
 6. Salin catatan itu ke `docs/RELEASE_NOTES_MCFITUR<n>.md`, lalu commit snapshot dan catatan lewat PR yang di-review. Snapshot tidak pernah diubah atau ditimpa sesudahnya.

@@ -20,16 +20,19 @@
 //      assets, source structure, validated provenance, determinism, freshness; 22 checks)
 //   A3 generated-artifact smoke test (alat-uji/mcfitur31/test-dist.mjs, 31 checks)
 //   A4 dist-compatibility legacy mode (5 mixed suites, 587 checks executed: 567 passed + declared divergences, 0 failed,
-//      20 skipped; Track A equivalents 8/8)
+//      20 skipped; Track A equivalents 9/9; declared divergences only through approved registry entries)
 //   A5 functional regression (test-regression.mjs)   A6 resource regression (test-resources.mjs)
 //   A7 known-issue characterization (test-known-issues.mjs)   A8 original negative paths (test-negative.mjs --only original)
 //   A9 transition tests (scripts/tests/transition.test.mjs: provenance, staleness, release eligibility, isolation)
+//   A10 MCFITUR-35A notification integrity (alat-uji/mcfitur35a/test-notif-integrity.mjs: focused correctness scenarios and
+//      exact resource assertions in one process; evidence validated by alat-uji/mcfitur35a/evidence.mjs)
 // Release policy (--track all only)
 //   P1 pre-activation identity gate: while SOURCE_OF_TRUTH.active is false (scripts/source-policy.mjs) the generated
 //      artifact must still equal the MCFITUR-31 canonical identity (verify-artifact.mjs --bridge, MCFITUR-32 identity mode,
 //      34 checks). After the G5 activation P1 is recorded as NOT APPLICABLE with its reason: never run, never counted as
-//      PASS. The canonical identity stays enforced by Track H. Pre-activation gate: 14 PASS. Activated gate: 13 PASS
-//      (H1–H4, A1–A9) + P1 NOT APPLICABLE. NOT APPLICABLE is allowed for P1 only (evaluateGateSteps in source-policy.mjs,
+//      PASS. The canonical identity stays enforced by Track H. Pre-activation gate: every mandatory step + P1 PASS.
+//      Activated gate: every mandatory step PASS (MANDATORY_STEPS in source-policy.mjs: H1–H4, A1–A10 since MCFITUR-35A)
+//      + P1 NOT APPLICABLE. NOT APPLICABLE is allowed for P1 only (evaluateGateSteps in source-policy.mjs,
 //      shared with scripts/release.mjs).
 // A full --track all run is successful only if its step records satisfy evaluateGateSteps for the current policy.
 // A step FAILS on a non-zero exit, a missing/stale/invalid result file (run id or mtime), counts different from EXPECT,
@@ -49,6 +52,7 @@ import crypto from "node:crypto";
 import { spawnSync, execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { verifyGzipProvenance, readGzipLog } from "../alat-uji/mcfitur34/gzip-os-adapter.mjs";
+import { notifIntegrityEvidenceErrors } from "../alat-uji/mcfitur35a/evidence.mjs";
 import { SOURCE_OF_TRUTH, sourceIdentity, provenancePath, STEP_STATUS, POLICY_STEP, POLICY_STEP_NOT_APPLICABLE_REASON, evaluateGateSteps } from "./source-policy.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -61,14 +65,19 @@ const RUN_H = TRACK !== "active", RUN_A = TRACK !== "historical", RUN_P = TRACK 
 const RUN_ID = `${new Date().toISOString().replace(/[:.]/g, "")}-${process.pid}`;
 const CANON = { bytes: 1362976, sha256: "6ef747134808b376ea00829387d606205c06d9924267cd8748d8733ff5ac6ab0" };
 // Expected counts. A change here is a reviewed change (never automatic).
+// exact number of transition tests (scripts/tests/transition.test.mjs); T3.16 and T5.5 added by MCFITUR-35A
+const TRANSITION_PASS = 49;
 const EXPECT = {
   historicalArtifact: [17, 0], identityNeg: [27, 0], historical: [666, 0, 23], adapter: { cases: 0, failed: 0, adapterCases: 13, adapterFailed: 0 },
-  activeArtifact: [22, 0], testDist: [31, 0, 0], dist: { executed: 587, passedPlusDeclared: 567, failed: 0, skipped: 20 }, equivalents: 8,
+  activeArtifact: [22, 0], testDist: [31, 0, 0], dist: { executed: 587, passedPlusDeclared: 567, failed: 0, skipped: 20 }, equivalents: 9,
   regression: { scenarios: 33, failed: 0, checks: 119, checksFailed: 0, exact: 31, instrumented: 1, frontend: 1 },
   resources: { scenarios: 31, assertions: 101, exact: 14, budget: 58, characterized: 29, failed: 0, reviewRequired: 0 },
-  knownIssues: { entries: 10, reproduced: 10, reviewRequired: 0, failed: 0 },
+  // MCFITUR-35A lifecycle (known-issues.json): KI-01 resolved (RESOLVED — VERIFIED, correctness evidence A10), KI-02 and
+  // KI-03 partially mitigated (still open, reproduced); the other 7 unchanged
+  knownIssues: { entries: 10, reproduced: 9, partiallyMitigated: 2, resolvedVerified: 1, reviewRequired: 0, failed: 0 },
   negative: { cases: 30, failed: 0, adapterCases: 0, adapterFailed: 0 },
-  transition: [47, 0],
+  transition: [TRANSITION_PASS, 0],
+  notifIntegrity: { scenarios: 46, checks: 191, resourceWorkloads: 9, resourceAssertions: 63 },
   policyIdentity: [34, 0],
   bridgeHistoricalGzip: 1, // build.js runs once per bridge -> exactly one historical Fn compression through the adapter
 };
@@ -90,7 +99,7 @@ function fingerprint() {
   const h = crypto.createHash("sha256"), files = [];
   const walk = (d) => { if (!fs.existsSync(d)) return; for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) { if (e.name !== "work" && e.name !== "node_modules") walk(p); } else files.push(p); } };
   for (const f of fs.readdirSync(ROOT)) if (/^worker.*\.js$/.test(f)) files.push(path.join(ROOT, f));
-  ["src", "alat-uji/mcfitur31", "alat-uji/mcfitur33", "alat-uji/mcfitur34", "scripts"].forEach((d) => walk(path.join(ROOT, d)));
+  ["src", "alat-uji/mcfitur31", "alat-uji/mcfitur33", "alat-uji/mcfitur34", "alat-uji/mcfitur35a", "scripts"].forEach((d) => walk(path.join(ROOT, d)));
   files.sort().forEach((f) => h.update(path.relative(ROOT, f) + "\0" + sha(fs.readFileSync(f)) + "\n"));
   return { count: files.length, digest: h.digest("hex") };
 }
@@ -251,7 +260,7 @@ if (RUN_A) {
     const j = freshJson(path.join(W34, "known-issue-results.json"), s);
     artifactSha("known issues", j.artifact?.sha256);
     same("known-issues", j.summary, EXPECT.knownIssues);
-    return { detail: `${j.summary.reproduced}/${j.summary.entries} KNOWN ISSUE REPRODUCED (not correctness passes)`, summary: j.summary };
+    return { detail: `${j.summary.reproduced}/${j.summary.entries} KNOWN ISSUE REPRODUCED (not correctness passes; ${j.summary.partiallyMitigated} partially mitigated), ${j.summary.resolvedVerified} RESOLVED — VERIFIED`, summary: j.summary };
   }, { skip: needBuild, readsArtifact: true });
   step("A8", "active", "original negative-path verification", [path.join(ROOT, "alat-uji", "mcfitur34", "test-negative.mjs"), "--only", "original"], (out, s) => {
     const j = freshJson(path.join(W34, "negative-results-original.json"), s);
@@ -259,6 +268,13 @@ if (RUN_A) {
     return { detail: `${j.summary.passed}/${j.summary.cases} original cases`, summary: j.summary };
   }, { skip: quickSkip || needBuild, readsArtifact: true });
   step("A9", "active", "transition tests (Engineering Gate)", [path.join(ROOT, "scripts", "tests", "transition.test.mjs")], pf("transition", EXPECT.transition), { skip: quickSkip || needBuild, readsArtifact: true });
+  step("A10", "active", "MCFITUR-35A notification integrity (focused correctness + exact resources)", [path.join(ROOT, "alat-uji", "mcfitur35a", "test-notif-integrity.mjs")], (out, s) => {
+    const j = freshJson(path.join(ROOT, "alat-uji", "mcfitur35a", "work", "notif-integrity-results.json"), s);
+    if (!ART) throw new Error("no artifact identity recorded (A1 failed)");
+    const errs = notifIntegrityEvidenceErrors(j, { runId: RUN_ID, artifactSha256: ART.sha256, expect: EXPECT.notifIntegrity });
+    if (errs.length) throw new Error("MCFITUR-35A evidence rejected: " + errs.join("; "));
+    return { detail: `${j.summary.pass}/${j.summary.scenarios} scenarios, ${j.summary.checks} checks, ${j.resources.assertions} exact resource assertions (${j.resources.workloads} workloads)`, summary: { ...j.summary, resourceAssertions: j.resources.assertions } };
+  }, { skip: needBuild, readsArtifact: true });
 }
 
 // ============================================================ release policy

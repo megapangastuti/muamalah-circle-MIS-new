@@ -122,3 +122,49 @@ function mc31Soft(x) {
   if (!x || !x.kvFail) throw x;
   console.log("KV non-critical write skipped:", x.kvKey);
 }
+/* MCFITUR-35A: notification/digest lists (notif:*, digest:*, digestidx) are read-modify-write. A missing key is the only
+   case that may start an empty list; a failed get, invalid JSON or a non-array value is reported (why = read | json |
+   shape) so the caller skips the write and the stored bytes stay untouched. Same env.MC_KV.get as M() (isolate cache
+   included), so the successful path costs no extra KV read. */
+async function mc35ReadList(a, e) {
+  let t, v;
+  try {
+    t = await a.MC_KV.get(e);
+  } catch {
+    return { ok: !1, why: "read" };
+  }
+  if (t === null || t === void 0) return { ok: !0, v: [] };
+  try {
+    v = JSON.parse(t);
+  } catch {
+    return { ok: !1, why: "json" };
+  }
+  return Array.isArray(v) ? { ok: !0, v } : { ok: !1, why: "shape" };
+}
+/* MCFITUR-35A: observable non-critical write for the lists above (true = written, or skipped by the isolate cache because
+   the identical value is already stored; false = put failed). Strict keys keep U()'s throwing behaviour. No per-key log
+   and no exception text here: callers report aggregate counts through mc35Report(). U() itself is unchanged. */
+async function mc35Put(a, e, i, t) {
+  if (mc31IsStrictKey(e)) return (await U(a, e, i, t), !0);
+  try {
+    await a.MC_KV.put(e, JSON.stringify(i), t ? { expirationTtl: t } : void 0);
+    return !0;
+  } catch {
+    mc31KvFailAt = Date.now();
+    return !1;
+  }
+}
+/* MCFITUR-35A F1: one aggregate, PII-free log line per notification action, only when something failed. Fixed scope
+   names, a sanitized kind and integer counts; never addresses, keys, content or exception text. Failure counters are the
+   keys ending in Fail / Bad / Error. */
+function mc35Report(scope, kind, s) {
+  let o = { scope: String(scope), kind: String(kind || "info").replace(/[^a-z]/gi, "").slice(0, 16) },
+    bad = 0;
+  for (let k of Object.keys(s)) {
+    let n = Number(s[k]) || 0;
+    o[k] = n;
+    /(?:Fail|Bad|Error)$/.test(k) && (bad += n);
+  }
+  bad && console.log("MCFITUR-35A notifikasi tidak lengkap:", JSON.stringify(o));
+  return o;
+}
