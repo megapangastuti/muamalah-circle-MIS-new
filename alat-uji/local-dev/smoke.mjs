@@ -653,6 +653,8 @@ try {
     ["persistence outside .state", mk({ ...ok, persistPath: path.join(ROOT, "dist") }), /persistence path/],
     ["non-synthetic NOTION_TOKEN value", tamper((o) => { o.workers[0].config.env.NOTION_TOKEN = { type: "text", value: "secret_realLooking" }; }), /production binding NOTION_TOKEN/],
     ["unapproved production name ADMIN_PIN", tamper((o) => { o.workers[0].config.env.ADMIN_PIN = { type: "text", value: "local-dev-1234" }; }), /production binding ADMIN_PIN/],
+    ["production recipient binding MC_ALERT_EMAILS (even synthetic-looking)", tamper((o) => { o.workers[0].config.env.MC_ALERT_EMAILS = { type: "text", value: "local-dev-alerts" }; }), /production binding MC_ALERT_EMAILS/],
+    ["production recipient binding MC_ALERT_EMAILS on the guard Worker", tamper((o) => { o.workers[1].config.env.MC_ALERT_EMAILS = { type: "text", value: "alerts@example.test" }; }), /production binding MC_ALERT_EMAILS/],
     ["production name on the guard Worker", tamper((o) => { o.workers[1].config.env.SESSION_SECRET = { type: "text", value: "local-dev-" + "c".repeat(40) }; }), /production binding SESSION_SECRET/],
     ["other KV namespace id", tamper((o) => { o.workers[0].config.env.MC_KV = { type: "kv", id: "some-other-namespace" }; }), /approved local namespace/],
     ["kvPersist option", tamper((o) => { o.kvPersist = true; }), /kvPersist/],

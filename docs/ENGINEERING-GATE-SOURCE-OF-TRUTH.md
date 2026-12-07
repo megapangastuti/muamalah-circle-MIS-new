@@ -9,7 +9,7 @@ Prompt asal: `docs/prompts/ENGINEERING-GATE-SOURCE-OF-TRUTH.md` (G1–G4) dan `d
 Sesudah G5 (`scripts/source-policy.mjs`: `SOURCE_OF_TRUTH.active = true`):
 - `src/legacy/` menjadi **sumber pengembangan otoritatif**.
 - `worker-v2-MCFITUR-31.js` tetap menjadi **baseline historis immutable**, dikunci oleh Track H.
-- P1 dicatat **NOT APPLICABLE** (bukan PASS). Gerbang wajib: 13 PASS + 1 NOT APPLICABLE. *(Sejak MCFITUR-35A Phase 3: 14 PASS (H1–H4, A1–A10) + P1 NOT APPLICABLE; A10 = integritas notifikasi MCFITUR-35A. Lihat `docs/MCFITUR-35A-NOTIFICATION-INTEGRITY.md`.)*
+- P1 dicatat **NOT APPLICABLE** (bukan PASS). Gerbang wajib: 13 PASS + 1 NOT APPLICABLE. *(Sejak MCFITUR-35A Phase 3: 14 PASS (H1–H4, A1–A10) + P1 NOT APPLICABLE; A10 = integritas notifikasi MCFITUR-35A. Lihat `docs/MCFITUR-35A-NOTIFICATION-INTEGRITY.md`. Sejak MCFITUR-36-P0A: 15 PASS (H1–H4, A1–A11) + P1 NOT APPLICABLE; A11 = integritas konfigurasi runtime `MC_ALERT_EMAILS`. Lihat `docs/MCFITUR-36-P0A-RUNTIME-CONFIG.md`.)*
 - `scripts/release.mjs` boleh membuat snapshot, tetapi hanya dengan bukti verifikasi pasca-aktivasi yang lengkap dan sukses.
 
 Usulan MCFITUR-35B (DEFERRED — PENDING OWNER APPROVAL) dan MCFITUR-37 tidak disentuh. MCFITUR-35A belum dimulai.
@@ -79,7 +79,7 @@ Ada satu workflow wajib dengan satu job. Isinya `node scripts/verify-all.mjs --t
 
 | Perintah | Isi |
 |---|---|
-| `node scripts/verify-all.mjs` (= `--track all`) | H1–H4 + A1–A9 + P1 (gerbang wajib, dipakai CI). Sebelum G5: 14 PASS. Sesudah G5: 13 PASS + P1 NOT APPLICABLE; sejak MCFITUR-35A: 14 PASS (A1–A10) + P1 NOT APPLICABLE |
+| `node scripts/verify-all.mjs` (= `--track all`) | H1–H4 + A1–A9 + P1 (gerbang wajib, dipakai CI). Sebelum G5: 14 PASS. Sesudah G5: 13 PASS + P1 NOT APPLICABLE; sejak MCFITUR-35A: 14 PASS (A1–A10) + P1 NOT APPLICABLE; sejak MCFITUR-36-P0A: 15 PASS (A1–A11) + P1 NOT APPLICABLE |
 | `node scripts/verify-all.mjs --track historical` | Track H saja |
 | `node scripts/verify-all.mjs --track active` | Track A saja |
 | `node scripts/verify-all.mjs --quick` | putaran pengembang, **bukan** gerbang, dan ditolak oleh `release.mjs` |
@@ -112,7 +112,7 @@ Ada satu workflow wajib dengan satu job. Isinya `node scripts/verify-all.mjs --t
 **Sesudah G5**, P1 tidak dijalankan. P1 dicatat sebagai `NOT APPLICABLE` beserta alasannya, di output dan di `verify-all.json`, dan **tidak pernah dihitung PASS**. Ringkasan: `13 PASS, 0 FAIL, 0 NOT RUN, 1 NOT APPLICABLE`. Identitas kanonik MCFITUR-31 tetap ditegakkan oleh Track H (H1 rekonstruksi 3× dari tree tersemat, H2, H3).
 
 **Satu aturan bersama:** `evaluateGateSteps()` di `scripts/source-policy.mjs` dipakai oleh `verify-all.mjs` (hasil `ok`, exit code, `policyErrors` di JSON) dan oleh `release.mjs` (kelayakan rilis). Aturannya:
-- H1–H4 dan A1–A9 wajib PASS tepat satu kali (sejak MCFITUR-35A: A1–A10, sesuai `MANDATORY_STEPS`);
+- H1–H4 dan A1–A9 wajib PASS tepat satu kali (sejak MCFITUR-35A: A1–A10; sejak MCFITUR-36-P0A: A1–A11; selalu sesuai `MANDATORY_STEPS`);
 - P1 = PASS sebelum aktivasi, NOT APPLICABLE sesudahnya;
 - NOT APPLICABLE tidak boleh untuk langkah lain;
 - ID ganda, ID tak dikenal, status tidak sah, dan langkah FAIL/NOT RUN ditolak.

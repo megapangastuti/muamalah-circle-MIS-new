@@ -1287,3 +1287,44 @@ Disetujui pemilik setelah checkpoint R0 `4e6cf4044a9fdc9fe7c0caf21b17c11b2a71498
   - CI hosted, verifikasi produksi.
   - Tes terhadap snapshot MCFITUR-31 (diblokir kontrol privasi; tidak diakali).
 - **Berikutnya:** UAT browser pemilik → approval integrasi (commit/push/PR ke `development`, masing-masing dengan approval eksplisit). Tidak ada deploy, snapshot rilis, atau perubahan Notion.
+
+## MCFITUR-36-P0A — Konfigurasi runtime penerima peringatan `MC_ALERT_EMAILS` + stage wajib A11 (7 Des 2026) — status **Ready for Testing** (belum di-stage/commit; CI hosted, UAT browser dan produksi belum diverifikasi)
+
+- **Branch dan alasan:**
+  - Branch `fix/mcfitur-36-p0a-runtime-config` dari `development` `97ca16b` (berisi MCFITUR-35A). Laporan lengkap: `docs/MCFITUR-36-P0A-RUNTIME-CONFIG.md`.
+  - Prasyarat MCFITUR-36. Polling MCFITUR-36 dijeda: kontrol privasi memblokir build, dekode aset, dan verifikasi karena sumber aktif memuat satu alamat email pribadi yang di-hardcode (`Tt`).
+- **Aplikasi** (3 fragmen yang disetujui):
+  - `Tt` dihapus dari `03-notion-database-ids.js`; helper `mcAlertEmails(env)` membaca secret `MC_ALERT_EMAILS`;
+  - `22-legacy-ms.js` (feedback website) dan `26-legacy-Ss.js` (peringatan kesehatan) memakai helper itu;
+  - pemisah koma, titik koma, dan spasi (disetujui); normalisasi, validasi, dan dedup lama dipakai ulang; tanpa fallback hardcode; tidak memberi hak akses.
+- **Semantik (terkoreksi):**
+  - feedback: email dan in-app ke Koordinator ∪ `MC_ALERT_EMAILS` ∪ `EMAIL_KOORDINATOR`; pengirim dikecualikan dari email;
+  - health alert in-app: Koordinator aktif, atau daftar cadangan bila tidak ada Koordinator;
+  - health alert email: seluruh gabungan, maksimal 1x/hari;
+  - `Q()` tetap ikut mengirim email (karakterisasi lama).
+- **Stage wajib A11** (Runtime Configuration Integrity):
+  - `MANDATORY_STEPS` = H1–H4, A1–A11;
+  - suite `alat-uji/mcfitur36p0a/test-alert-recipients.mjs`: 32 skenario / 172 cek semantik + 9 / 36 kesetaraan dengan daftar hardcode lama (referensi sintetis) + 4 mutan;
+  - evidence divalidasi `alat-uji/mcfitur36p0a/evidence.mjs` (run ID + sha256 artifact);
+  - T4.14 mendapat 5 kasus A11; T5.6 baru (21 kasus evidence); `TRANSITION_PASS` 50.
+- **Local-dev:** `MC_ALERT_EMAILS` masuk `PRODUCTION_BINDING_NAMES`; A46 menolak 10 varian.
+- **Artifact:** `dist/worker.js` sha256 `62b20468da7d126b43f5c1cacb92d1a630e50904ce63306b352444149925acfa`, 1.368.011 byte, deterministik.
+- **verify-all penuh** (run `2026-12-07T160400078Z-21084`): **15 PASS, 0 FAIL, 0 NOT RUN, 1 NOT APPLICABLE**.
+  - JSON `ok: true`, input harness tidak berubah.
+  - A9 50/50, A10 46/191/63, A11 41/208 + mutan 4/4.
+  - Exit code proses tidak tercatat (proses background terlepas saat sesi dimulai ulang); hasil dari JSON evidence.
+- **Smoke local-dev:** Phase 1 85/0/1, Phase 2 60/0/1.
+- **Privasi:**
+  - penghapusan tertarget di sumber dan artifact: PASS (bukti struktural);
+  - pembandingan hash langsung: BLOCKED oleh kontrol privasi;
+  - pemindaian luas: NOT VERIFIED;
+  - paparan historis (snapshot, riwayat git) tetap ada dan tidak diubah.
+- **Insiden privasi sesi (tersamarkan):** nilai yang dihapus dua kali tampil di output tool sesi Claude Code. Nilai itu tidak ditulis ke repositori, dokumen, atau layanan eksternal. Retensi log tidak diverifikasi.
+- **Pengamatan working tree (belum terselesaikan):** `docs/36P0A.md` (untracked) terlihat di awal sesi lalu hilang. Claude tidak pernah menyentuhnya.
+- **Backlog audit konfigurasi:** 3 alamat `@gmail.com` di halaman HTML (`29-default-handler-Hc.js:301`, `34-mc6b-admin-page.js:2`). Belum diklasifikasikan dan tidak diubah.
+- **Prasyarat rilis:**
+  - pemilik memasang secret `MC_ALERT_EMAILS` dan mengonfirmasinya sebelum versi aplikasi P0A diaktifkan (`RELEASE_CHECKLIST.md` H4);
+  - tanpa secret, penerima lama berhenti menerima email feedback dan peringatan kesehatan.
+- **Pending / NOT RUN:** CI hosted, UAT browser pemilik, integrasi Git (approval eksplisit per langkah), produksi.
+- **Usulan terpisah:** komentar `regression.yml`, `README.md:258` (usang sejak MCFITUR-35A), contoh jumlah di `CLAUDE.md` §17.
+- **Berikutnya:** MCFITUR-36-P0B (encoder aset `Fn`) dan polling MCFITUR-36, keduanya belum dimulai.
