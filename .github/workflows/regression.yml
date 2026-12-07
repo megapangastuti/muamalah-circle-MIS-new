@@ -1,12 +1,17 @@
 # MCFITUR-34 — offline regression gate for the generated Worker artifact.
-# Runs scripts/verify-all.mjs (full mode). No secrets, no deployment, no network access by the tests (all integrations
-# are mocked; unexpected network access fails the run). Node built-ins only — no npm install.
+# Engineering Gate: ONE mandatory job runs scripts/verify-all.mjs --track all (full mode) = Track H (immutable MCFITUR-31
+# historical baseline) + Track A (current generated artifact) + the pre-activation release policy, in one run with one
+# run id. Any failing step makes the job fail (non-zero exit); there is no continue-on-error, no parallel job and no skip.
+# No secrets, no deployment, no network access by the tests (all integrations are mocked; unexpected network access
+# fails the run). Node built-ins only — no npm install. Full Git history is required (fetch-depth: 0): Track H reads
+# the fixed baseline commit 3e86fa3 and the pinned historical fragment tree of commit d8b5970.
 #
 # Action references are pinned to full commit SHAs (retrieved with `git ls-remote` on 2026-12-06; both are lightweight
 # release tags pointing directly at the commit):
 #   actions/checkout    v7.0.1  3d3c42e5aac5ba805825da76410c181273ba90b1
 #   actions/setup-node  v7.2.0  8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-# A hosted run has NOT been verified yet (see docs/MCFITUR-34-GENERATED-ARTIFACT-REGRESSION.md).
+# Hosted evidence (MCFITUR-34): runs 47708574921 (020b754), 47708767387 and 47708772642 (0fe6f3a) succeeded on
+# ubuntu-latest. The Engineering Gate version of this workflow has NOT run on hosted CI yet.
 name: regression
 
 on:
@@ -26,7 +31,7 @@ jobs:
   verify:
     name: verify-all (generated artifact)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -39,5 +44,5 @@ jobs:
         with:
           node-version: "24"
 
-      - name: Verify (build once, identity, legacy suites, regression, resources, known issues, negative paths)
-        run: node scripts/verify-all.mjs
+      - name: Verify (Track H historical + Track A active + release policy)
+        run: node scripts/verify-all.mjs --track all

@@ -8,19 +8,24 @@
 // - reads ONLY src/legacy/manifest.json ("build" section) and the fragment files it lists, in that order;
 // - concatenates the fragment bytes exactly (no separators, no newline changes, no formatting, no minification);
 // - writes the result through a temporary file + rename, so a failed build never leaves a partial artifact;
-// - never reads the historical release artifact, never uses Git, never runs extraction, never writes to src/.
+// - never reads the historical release artifact, never uses Git, never runs extraction, never writes to src/;
+// - writes a deterministic provenance record next to the artifact (<out>.provenance.json, e.g.
+//   dist/worker.js.provenance.json): artifact sha256/size, manifest digest, ordered fragment digest and the fragment
+//   lineage. Any previous record is removed BEFORE the artifact is replaced, so a failed or interrupted build never
+//   leaves a record that describes other bytes. Validation: scripts/verify-artifact.mjs --track active (Engineering Gate).
 // Identity with the release baseline is checked separately by scripts/verify-artifact.mjs.
 // Node.js built-in modules only.
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { provenancePath, provenanceRecord, MANIFEST_FORMAT } from "./source-policy.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FRAGMENT_DIR = path.join(ROOT, "src", "legacy");
 const MANIFEST = path.join(FRAGMENT_DIR, "manifest.json");
 const DEFAULT_OUT = path.join(ROOT, "dist", "worker.js");
-const FORMAT = "mcfitur-legacy-fragments/1";
+const FORMAT = MANIFEST_FORMAT; // "mcfitur-legacy-fragments/1"
 const SAFE_NAME = /^[0-9]{2}-[A-Za-z0-9][A-Za-z0-9.-]*\.js$/;
 
 class BuildError extends Error {
@@ -44,7 +49,7 @@ function readManifest() {
     throw new BuildError([`manifest is not valid JSON: ${e.message}`]);
   }
   if (!m || m.format !== FORMAT) throw new BuildError([`unsupported manifest format ${JSON.stringify(m && m.format)} (expected ${FORMAT})`]);
-  return m;
+  return { m, sha256: crypto.createHash("sha256").update(text, "utf8").digest("hex") };
 }
 
 // Validate the ordered fragment list: non-empty, plain safe file names, no duplicates (case-insensitive for Windows).
@@ -75,7 +80,8 @@ function resolveOut(argv) {
 
 export function build(argv = []) {
   const out = resolveOut(argv);
-  const list = fragmentList(readManifest());
+  const manifest = readManifest();
+  const list = fragmentList(manifest.m);
   const errors = [], parts = [];
   for (const f of list) {
     try {
@@ -86,17 +92,27 @@ export function build(argv = []) {
   }
   if (errors.length) throw new BuildError(errors);
   const bytes = Buffer.concat(parts);
+  const h = (b) => crypto.createHash("sha256").update(b).digest("hex");
+  const digest = crypto.createHash("sha256");
+  list.forEach((f, i) => digest.update(`${f}\0${h(parts[i])}\n`));
+  const record = provenanceRecord(bytes, { manifestSha256: manifest.sha256, fragments: list.length, fragmentsDigest: digest.digest("hex") });
   fs.mkdirSync(path.dirname(out), { recursive: true });
-  const tmp = `${out}.tmp-build-${process.pid}`;
-  try {
-    fs.writeFileSync(tmp, bytes, { flag: "wx" });
-    fs.renameSync(tmp, out);
-  } catch (e) {
-    fs.rmSync(tmp, { force: true });
-    throw e;
-  }
-  const rel = path.relative(ROOT, out).split(path.sep).join("/");
-  return { output: rel.startsWith("..") ? out : rel, fragments: list.length, bytes: bytes.length, sha256: crypto.createHash("sha256").update(bytes).digest("hex") };
+  const prov = provenancePath(out);
+  fs.rmSync(prov, { force: true }); // never leave a record that describes other bytes
+  const writeAtomic = (file, data) => {
+    const tmp = `${file}.tmp-build-${process.pid}`;
+    try {
+      fs.writeFileSync(tmp, data, { flag: "wx" });
+      fs.renameSync(tmp, file);
+    } catch (e) {
+      fs.rmSync(tmp, { force: true });
+      throw e;
+    }
+  };
+  writeAtomic(out, bytes);
+  writeAtomic(prov, JSON.stringify(record, null, 1) + "\n");
+  const relOf = (p) => { const r = path.relative(ROOT, p).split(path.sep).join("/"); return r.startsWith("..") ? p : r; };
+  return { output: relOf(out), fragments: list.length, bytes: bytes.length, sha256: record.artifact.sha256, provenance: relOf(prov) };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

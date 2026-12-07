@@ -239,6 +239,16 @@ Detail lengkap ada di Notion (Peta Fitur → 🆕 Riwayat Perubahan) dan di `CLA
 - Pantau: Cloudflare → Worker → Logs; KV `errors` dan `health`; panel Kondisi Sistem di Pusat Kendali / `/admin`.
 - Setelah deploy, cek minimal: login Google, Beranda, Lembar Kerja, satu halaman proyek, landing publik, `/admin`.
 
+### Transisi sumber kebenaran (Engineering Gate G1–G4) — disiapkan, **belum diaktifkan**
+
+- `worker-v2-MCFITUR-31.js` tetap menjadi referensi rilis otoritatif sampai pemilik mengaktifkan G5 secara eksplisit. Kebijakan ini dikunci oleh `SOURCE_OF_TRUTH.active = false` di `scripts/source-policy.mjs`.
+- Gerbang wajib: `node scripts/verify-all.mjs`, sama dengan `--track all`:
+  - **Track H** (`--track historical`): baseline MCFITUR-31 yang immutable, direkonstruksi dari tree Git tersemat;
+  - **Track A** (`--track active`): artefak `dist/worker.js` saat ini beserta catatan provenance-nya, tanpa syarat hash MCFITUR-31;
+  - **P1**: selama pra-aktivasi, artefak tetap harus identik dengan MCFITUR-31.
+- Snapshot rilis hanya dibuat oleh `node scripts/release.mjs --id <n>` sesudah G5. Deploy tetap manual: `docs/RELEASE_CHECKLIST.md` §H.
+- Rincian lengkap (tiga identitas, pemetaan asersi historis, provenance, checklist G5) ada di `docs/ENGINEERING-GATE-SOURCE-OF-TRUTH.md`.
+
 ### Identity build dari fragmen (MCFITUR-32 F0)
 
 Fondasi untuk modularisasi bertahap. **Belum menjadi sumber kebenaran:** baseline rilis tetap `worker-v2-MCFITUR-31.js` (sha256 `6ef74713…`, 1.362.976 byte), dan deploy tetap tempel manual. Semua perintah dijalankan dari `notion-setup/`, hanya memakai Node.js bawaan (tanpa dependensi).
