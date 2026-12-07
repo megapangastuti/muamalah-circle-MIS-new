@@ -2,7 +2,10 @@
 // message) when they should. Every manipulated input lives in a temporary directory; dist/, src/, build.js, the legacy
 // suites, the baselines and the registries in the repository are never modified.
 //
-// usage: node alat-uji/mcfitur34/test-negative.mjs        (requires dist/worker.js = canonical generated artifact)
+// usage: node alat-uji/mcfitur34/test-negative.mjs                  all cases (N01–N30 + gzip adapter A01–A13)
+//        node alat-uji/mcfitur34/test-negative.mjs --only original  N01–N30 (Engineering Gate Track A; needs dist/worker.js)
+//        node alat-uji/mcfitur34/test-negative.mjs --only adapter   A01–A13 (Track H: historical build inputs and synthetic
+//                                                                    gzip fixtures only; never reads dist/ or src/)
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -18,8 +21,12 @@ const t0 = performance.now();
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");
 const DIST = path.join(ROOT, "dist", "worker.js");
-if (!fs.existsSync(DIST)) { console.error("FAIL  dist/worker.js missing — run node scripts/build.mjs first"); process.exit(1); }
-const BYTES = fs.readFileSync(DIST);
+const ONLY = (() => { const i = process.argv.indexOf("--only"); return i >= 0 ? process.argv[i + 1] : "all"; })();
+if (!["all", "original", "adapter"].includes(ONLY)) { console.error("usage: test-negative.mjs [--only original|adapter]"); process.exit(2); }
+const RUN_ORIGINAL = ONLY !== "adapter", RUN_ADAPTER = ONLY !== "original";
+if (RUN_ORIGINAL && !fs.existsSync(DIST)) { console.error("FAIL  dist/worker.js missing — run node scripts/build.mjs first"); process.exit(1); }
+const BYTES = RUN_ORIGINAL ? fs.readFileSync(DIST) : null;
+const { BASELINE } = await import(pathToFileURL(path.join(ROOT, "scripts", "extract-artifact.mjs")).href); // fixed MCFITUR-31 identity
 const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
 const T = fs.mkdtempSync(path.join(os.tmpdir(), "mcfitur34-neg-"));
 process.on("exit", () => fs.rmSync(T, { recursive: true, force: true }));
@@ -37,6 +44,7 @@ const cases = [];
 const expect = (id, group, description, ok, evidence) => { cases.push({ id, group, description, ok: !!ok, evidence: String(evidence).slice(0, 300) }); console.log(`${ok ? "PASS" : "FAIL"}  ${id.padEnd(5)} ${description}${ok ? "" : "\n      evidence: " + String(evidence).slice(0, 400)}`); };
 const last = (s, re) => (s.split("\n").filter((l) => re.test(l)).pop() || s.trim().split("\n").pop() || "").trim();
 
+if (RUN_ORIGINAL) {
 // ------------------------------------------------------------------ artifact / shim
 {
   const missing = path.join(T, "does-not-exist.js");
@@ -76,11 +84,14 @@ console.log("RESULT " + JSON.stringify(res));
   expect("N07", "shim", "variant flag set to false rejected (not silently treated as default)", rej("falseFlag"), JSON.stringify(res.falseFlag));
   expect("N08", "shim", "unexpected source path rejected", rej("otherSource"), JSON.stringify(res.otherSource));
   expect("N09", "shim", "historical variant { noT2b: true } stays historical (accepted T5 52c357dc…, provider historical)", res.variantT5?.ok && res.variantT5.sha256.startsWith("52c357dc") && log.some((e) => e.provider === "historical" && e.sha256 === res.variantT5.sha256), JSON.stringify(res.variantT5));
-  expect("N10", "shim", "distinguishable synthetic artifact is what the default build returns (sha of the synthetic bytes, stage not fabricated)", res.default?.ok && res.default.sha256 === sha(fs.readFileSync(synthetic)) && res.default.sha256 !== sha(BYTES) && res.default.stage === "T2c" && log.some((e) => e.provider === "generated" && e.sha256 === sha(fs.readFileSync(synthetic))), JSON.stringify(res.default));
+  // Engineering Gate: the stage comes only from validated provenance (<artifact>.provenance.json); the synthetic copy has none
+  expect("N10", "shim", "distinguishable synthetic artifact is what the default build returns (sha of the synthetic bytes); without valid provenance the stage is null (not fabricated)", res.default?.ok && res.default.sha256 === sha(fs.readFileSync(synthetic)) && res.default.sha256 !== sha(BYTES) && res.default.stage === null && log.some((e) => e.provider === "generated" && e.sha256 === sha(fs.readFileSync(synthetic)) && e.stageDerivedFromProvenance === null && /provenance record missing/.test((e.provenanceErrors || []).join())), JSON.stringify(res.default));
   const hdr = tmpFile("other-header.js", Buffer.concat([Buffer.from("/* some other header */\n"), BYTES]));
+  if (fs.existsSync(DIST + ".provenance.json")) fs.copyFileSync(DIST + ".provenance.json", hdr + ".provenance.json"); // a real record, but of OTHER bytes
   const p2 = path.join(T, "p2.jsonl");
   const r2 = node(["--import", PROVIDER, "-e", `const B=require(${JSON.stringify(BUILD_JS)});console.log("STAGE "+JSON.stringify(B.build(undefined, ${JSON.stringify(path.join(T, "g.js"))}).stage))`], { MC34_DIST: hdr, MC34_PROVENANCE: p2 });
-  expect("N11", "shim", "stage is derived from the artifact header: foreign header → null (never the pinned 'T2c')", /STAGE null/.test(r2.out), last(r2.out, /STAGE/));
+  const l2 = fs.existsSync(p2) ? fs.readFileSync(p2, "utf8").trim().split("\n").map((l) => JSON.parse(l)).filter((e) => e.provider) : [];
+  expect("N11", "shim", "invalid provenance rejected: foreign-header artifact with a provenance record of other bytes → stage null (never the pinned 'T2c')", /STAGE null/.test(r2.out) && fs.existsSync(hdr + ".provenance.json") && l2.some((e) => /stale or substituted/.test((e.provenanceErrors || []).join())), last(r2.out, /STAGE/) + " " + JSON.stringify(l2.map((e) => e.provenanceErrors)));
 }
 {
   // missing / ineffective shim detected by the runner's provenance verification
@@ -168,11 +179,12 @@ console.log("RESULT " + JSON.stringify({ ok: r.ok, unexpected: r.metrics.unexpec
   const res = JSON.parse((rn.out.match(/^RESULT (.*)$/m) || [, "{}"])[1]);
   expect("N30", "network", "unexpected network access fails the scenario even when the caller swallows the error", res.ok === false && res.unexpected === 1 && res.failed?.some((l) => /unexpected network/.test(l)), JSON.stringify(res));
 }
+} // RUN_ORIGINAL
 // ------------------------------------------------------------------ gzip OS-byte compatibility adapter (A01–A13)
 // Synthetic gzip fixtures and temporary copies of the historical build inputs only. "Simulated Unix" = a test-only preload
 // that sets the OS byte of every gzipSync result to 3, as zlib does on Linux; it is NOT a Linux runtime.
+if (RUN_ADAPTER) {
 console.log("\n-- gzip OS-byte compatibility adapter");
-{
   const throwsAdapter = (f, re) => { try { f(); return "accepted"; } catch (e) { return /^\[mc34 gzip-os-adapter\]/.test(e.message) && re.test(e.message) ? true : e.message; } };
   const text = Buffer.from(Array.from({ length: 3000 }, (_, i) => `line ${i} ${"abcdefghij".slice(0, i % 10)} ${i * 7919 % 1000}`).join("\n"));
   const native = zlib.gzipSync(text, { level: 9 });
@@ -243,7 +255,7 @@ console.log("RESULT " + JSON.stringify(res));
   const flipped = Buffer.from(gz3); flipped[40] ^= 0x01;
   const pd = runProbe("A12", [SIM_PAYLOAD, GZIP_ADAPTER], [buildProbe, "default"]);
   const pEv = pd.log.filter((e) => e.event === "historical-gzip");
-  const canonSha = JSON.parse(fs.readFileSync(path.join(ROOT, "src", "legacy", "manifest.json"), "utf8")).baseline.sha256;
+  const canonSha = BASELINE.sha256; // fixed constant (Track H never reads the working-tree src/legacy/)
   const a12 = { syntheticDiffers: !rOther.buffer.equals(gz10) && rOther.buffer.subarray(0, 10).equals(gz10.subarray(0, 10)), corruptedRejected: throwsAdapter(() => normalizeHistoricalGzip(flipped, text), /invalid or truncated|differs/) === true, buildSha: pd.res.default?.sha256?.slice(0, 12), buildStillDiffers: !!pd.res.default?.sha256 && pd.res.default.sha256 !== canonSha, normalizedEvents: pEv.filter((e) => e.normalized).length };
   expect("A12", "gzip-adapter", "a genuine compressed-payload difference is not concealed by the OS-byte normalization", a12.syntheticDiffers && a12.corruptedRejected && a12.buildStillDiffers && a12.normalizedEvents === 1, JSON.stringify(a12));
 
@@ -262,8 +274,9 @@ console.log("RESULT " + JSON.stringify(res));
 
 const orig = cases.filter((c) => c.id.startsWith("N")), adapter = cases.filter((c) => c.id.startsWith("A"));
 const failed = cases.filter((c) => !c.ok);
-const summary = { cases: orig.length, passed: orig.filter((c) => c.ok).length, failed: orig.filter((c) => !c.ok).length, adapterCases: adapter.length, adapterPassed: adapter.filter((c) => c.ok).length, adapterFailed: adapter.filter((c) => !c.ok).length };
+const summary = { only: ONLY, cases: orig.length, passed: orig.filter((c) => c.ok).length, failed: orig.filter((c) => !c.ok).length, adapterCases: adapter.length, adapterPassed: adapter.filter((c) => c.ok).length, adapterFailed: adapter.filter((c) => !c.ok).length };
 fs.mkdirSync(path.join(HERE, "work"), { recursive: true });
-fs.writeFileSync(path.join(HERE, "work", "negative-results.json"), JSON.stringify({ runId: process.env.MC34_RUN_ID || "standalone-" + process.pid, wallClock: new Date().toISOString(), suite: "test-negative", summary, elapsedMs: Math.round(performance.now() - t0), cases }, null, 1));
-console.log(`\n${summary.passed}/${summary.cases} original negative-path cases behave as required (each manipulated input was rejected); gzip adapter ${summary.adapterPassed}/${summary.adapterCases} → alat-uji/mcfitur34/work/negative-results.json`);
+const RESULT = ONLY === "all" ? "negative-results.json" : `negative-results-${ONLY}.json`;
+fs.writeFileSync(path.join(HERE, "work", RESULT), JSON.stringify({ runId: process.env.MC34_RUN_ID || "standalone-" + process.pid, wallClock: new Date().toISOString(), suite: "test-negative", summary, elapsedMs: Math.round(performance.now() - t0), cases }, null, 1));
+console.log(`\n${summary.passed}/${summary.cases} original negative-path cases behave as required (each manipulated input was rejected); gzip adapter ${summary.adapterPassed}/${summary.adapterCases} → alat-uji/mcfitur34/work/${RESULT}`);
 process.exit(failed.length ? 1 : 0);

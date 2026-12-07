@@ -1,7 +1,8 @@
 // MCFITUR-32 F0 — negative-path tests of the identity-build tooling (extract-artifact, build, verify-artifact).
 // usage (any working directory, inside a clone of this repository):  node scripts/tests/identity-build.test.mjs
 // - Runs only in isolated temporary fixtures under the OS temp folder (removed afterwards).
-// - Each fixture is a copy of scripts/ and src/legacy/ with its own dist/ built from those copies, so the real
+// - Each fixture is a copy of scripts/ plus the PINNED historical src/legacy/ tree exported from Git (Engineering Gate,
+//   Track H: independent of the working-tree fragments), with its own dist/ built from those copies, so the real
 //   src/legacy/ fragments, the real dist/worker.js and the historical release artifacts are never modified
 //   (checked at the end). A missing real dist/ is fine.
 // - Reads the baseline blob from this repository's Git object database (read-only). No network.
@@ -16,6 +17,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const GIT_DIR = execFileSync("git", ["-C", ROOT, "rev-parse", "--absolute-git-dir"], { encoding: "utf8" }).trim();
 const X = await import(pathToFileURL(path.join(ROOT, "scripts", "extract-artifact.mjs")).href);
+const P = await import(pathToFileURL(path.join(ROOT, "scripts", "source-policy.mjs")).href);
 const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "mcfitur32-neg-"));
 let pass = 0, fail = 0;
@@ -30,9 +32,13 @@ const realState = () => {
 };
 const before = realState();
 let n = 0;
+// Engineering Gate (Track H): the fragments come from the PINNED historical tree in Git (scripts/source-policy.mjs
+// HISTORICAL_SOURCE), never from the mutable working-tree src/legacy/, so these identity tests stay valid after approved
+// active-source changes. scripts/ is the current tooling under test.
 function fixture() {
   const F = path.join(TMP, `fix-${++n}`);
-  for (const d of ["scripts", "src/legacy"]) fs.cpSync(path.join(ROOT, d), path.join(F, d), { recursive: true });
+  fs.cpSync(path.join(ROOT, "scripts"), path.join(F, "scripts"), { recursive: true });
+  P.exportHistoricalSource(F, ["--git-dir=" + GIT_DIR]);
   const b = run([path.join(F, "scripts/build.mjs")]);
   if (b.status !== 0) throw new Error(`fixture build failed: ${b.stderr}`);
   return F;
