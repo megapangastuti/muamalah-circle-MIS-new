@@ -348,7 +348,7 @@ Urutan yang disarankan agar perapian aman dan bisa dibalik:
 | `peta.md`, `id-map.tsv`, `ganti-id.py` | Peta ID Notion dan skrip migrasi ID |
 | `PANDUAN-PASANG-*.md`, `prototipe-*.html`, `simulasi-sertifikat-*.html` | Panduan pasang pemilik dan prototipe UI |
 | `alat-uji/mcfitur31/` | Build MCFITUR-31 (`build.js`), 8 suite tes offline, guard isolasi `rc-guard.mjs`, smoke test `dist` `test-dist.mjs` (F0); `work/` git-ignored |
-| `alat-uji/local-dev/` | Wrangler 4.171.0 terpasang lokal (T7B.2, ditunda), git-ignored, belum dikonfigurasi |
+| `alat-uji/local-dev/` | Lingkungan pengembangan lokal T7B.2 (Miniflare/workerd, data fiktif, integrasi tiruan, hanya 127.0.0.1). Panduan: `alat-uji/local-dev/README.md`. Status 7 Des 2026: tes otomatis lulus, uji browser manual belum dilakukan, belum di-commit |
 | `docs/` | Audit, rencana, progres, runbook, checklist & catatan rilis, asesmen pasca-stabilisasi, `docs/prompts/` (instruksi tugas) |
 | `.gitattributes` | Line ending LF untuk semua file teks |
 | `src/legacy/`, `scripts/` | MCFITUR-32 F0: 36 fragmen berurutan + `manifest.json`; `extract-artifact.mjs`, `build.mjs`, `verify-artifact.mjs`, `tests/identity-build.test.mjs` (lihat §7, *Identity build*) |

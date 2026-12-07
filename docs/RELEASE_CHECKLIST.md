@@ -55,7 +55,13 @@ Status: **RC siap untuk uji manual. BELUM siap produksi, BELUM di-deploy.** Semu
 
 ## B. Lingkungan uji browser lokal (kelayakan)
 
-**Belum ada lingkungan browser lokal yang aman di repo ini.**
+**Pembaruan 7 Des 2026 (T7B.2 Fase 2): lingkungan lokal sudah dibuat dan lulus tes otomatis. Uji browser manual BELUM dilakukan.**
+- Panduan: `alat-uji/local-dev/README.md`. Perintah: `node scripts/build.mjs` → `npm --prefix alat-uji/local-dev run dev` → buka `http://127.0.0.1:8787/__dev/`.
+- Smoke otomatis (`npm --prefix alat-uji/local-dev run smoke`): Fase 1 85 PASS / 0 FAIL / 1 NOT VERIFIED, Fase 2 60 PASS / 0 FAIL / 1 NOT VERIFIED.
+- Tetap NOT VERIFIED: DNS/UDP internal workerd (E7), pembuatan acara Kalender/rapat Zoom lewat aplikasi, tampilan di browser sungguhan.
+- G4a di bawah tetap ⏸️ sampai pemilik menyelesaikan uji browser manual (README bagian 9). Isolasi jaringan total **tidak** diklaim.
+
+*(Catatan sebelum 7 Des 2026:)* Belum ada lingkungan browser lokal yang aman di repo ini.
 - **Koreksi 7 Des 2026 — status: NOT READY.** Wrangler 4.171.0 beserta `workerd` dan `esbuild` sudah terpasang di `alat-uji/local-dev/` (git-ignored, lihat B2). Wrangler hanya pernah dijalankan untuk `--version` (6 Des 2026), tanpa login dan tanpa sumber daya remote. Konfigurasi (`wrangler.jsonc`), `prepare.mjs`, `net-guard.mjs`, `entry.mjs`, dan fixture **belum ada**, jadi `npm run dev` belum bisa jalan. Belum ada uji browser lokal yang dijalankan. Lanjutannya adalah task terpisah **T7B.2 — Safe Local Development Environment using Wrangler** (opsi A dipilih pemilik), sesudah Engineering Gate G5 diintegrasikan. Sesudah G5, `prepare.mjs` harus memakai artefak aktif `dist/worker.js` beserta provenance-nya, bukan RC yang dipin.
 - *(Fakta asli 6 Des 2026, sebelum instalasi:)* Tidak ada `wrangler`, `miniflare`, atau `workerd` terpasang. Tidak ada `wrangler.toml` / `package.json`.
 - Server UI tiruan lama (`ui23srv.mjs` dan sejenisnya, disebut di README) **tidak ada** di repo maupun folder `arsip/`.

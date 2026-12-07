@@ -19,8 +19,20 @@ service-account*.json
 client_secret*.json
 
 # --- Dependencies and local tooling ---
-# Deferred T7B.2 local Wrangler test environment: local-only, never pushed.
-alat-uji/local-dev/
+# T7B.2 local development environment: only the approved tooling files are tracked (narrow allowlist, D2).
+# Everything else in the folder stays ignored: node_modules/, .build/, .state/ (local KV data, local secret, lock),
+# caches, logs, temp and env files.
+alat-uji/local-dev/*
+!alat-uji/local-dev/package.json
+!alat-uji/local-dev/package-lock.json
+!alat-uji/local-dev/prepare.mjs
+!alat-uji/local-dev/dev.mjs
+!alat-uji/local-dev/entry.mjs
+!alat-uji/local-dev/mocks.mjs
+!alat-uji/local-dev/smoke.mjs
+!alat-uji/local-dev/fixtures.mjs
+!alat-uji/local-dev/reset.mjs
+!alat-uji/local-dev/README.md
 node_modules/
 .wrangler/
 .build/
