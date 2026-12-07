@@ -1328,3 +1328,14 @@ Disetujui pemilik setelah checkpoint R0 `4e6cf4044a9fdc9fe7c0caf21b17c11b2a71498
 - **Pending / NOT RUN:** CI hosted, UAT browser pemilik, integrasi Git (approval eksplisit per langkah), produksi.
 - **Usulan terpisah:** komentar `regression.yml`, `README.md:258` (usang sejak MCFITUR-35A), contoh jumlah di `CLAUDE.md` §17.
 - **Berikutnya:** MCFITUR-36-P0B (encoder aset `Fn`) dan polling MCFITUR-36, keduanya belum dimulai.
+
+## MCFITUR-36-P0B — Utilitas aset frontend `Fn` deterministik (7–8 Des 2026) — status **Ready for Review** (belum di-stage/commit; CI hosted dan Linux belum diverifikasi)
+
+- **Branch:** `chore/mcfitur-36-p0b-frontend-asset-tooling` = `development` `ab0a995` (berisi P0A). Dokumen: `docs/MCFITUR-36-P0B-FRONTEND-ASSET-TOOLING.md`.
+- **Baru:** `scripts/asset-fn.mjs` (`inspect`, `decode`, `digest`, `encode --check`, `encode --write`; built-in Node saja) dan `scripts/tests/asset-fn.test.mjs` (node:test, fixture sintetis).
+- **Tidak berubah:** fragmen `Fn` asli, `build.mjs`, pipeline historis, registri divergensi/`reviewedAssets`, kebijakan verifikasi, CI, `.gitignore` (working copy `tmp/asset-fn/` sudah ter-ignore lewat `tmp/`).
+- **Fn asli (metadata):** fragmen 492.940 byte; 246 chunk × 2000; gzip mtime 0 / flags 0 / XFL 2 / OS 10; terkompresi 368.582 byte; terdekode 1.202.342 byte, sha256 `1dfa6e81…0581a` (= digest `AE-ASSET-Fn`).
+- **Determinisme:** Node v24.14.0 / zlib 1.3.1-e00f703 (Windows) merekompresi `Fn` asli menjadi byte identik; aset tidak berubah → byte fragmen dipertahankan. Linux: NOT VERIFIED.
+- **Tes:** asset-fn 16/16 PASS (dua kali). Artifact `62b20468…acfa`, 1.368.011 byte (sama dengan P0A).
+- **verify-all penuh** (run `2026-12-07T165857387Z-22244`, JSON `ok: true`): **15 PASS, 0 FAIL, 0 NOT RUN, 1 NOT APPLICABLE**. Run sebelumnya FAIL hanya karena file `scripts/` dibuat saat run berlangsung (fingerprint harness), bukan karena stage gagal.
+- **Berikutnya:** approval integrasi Git P0B, lalu MCFITUR-36 (polling) memakai alur di dokumen P0B.
