@@ -1080,7 +1080,7 @@ Dibuat lewat Website MIS Muamalah Circle oleh ${t.name}`,
         I = await f(n),
         C = [
           ...new Set(
-            [...da(I), ...Tt, ...String(e.EMAIL_KOORDINATOR || "").split(/[\s,;]+/)].map(ye).filter(we),
+            [...da(I), ...mcAlertEmails(e), ...String(e.EMAIL_KOORDINATOR || "").split(/[\s,;]+/)].map(ye).filter(we),
           ),
         ];
       return (

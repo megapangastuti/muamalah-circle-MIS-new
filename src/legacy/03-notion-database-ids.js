@@ -350,7 +350,13 @@ var Ee = "42a66c05-68f8-814f-a840-000b0b87f646",
     join: "http://bit.ly/gabungmuamalahcircle",
   },
   Ve = "42a66c05-68f8-81dc-898e-000b31f977ab",
-  Tt = ["reizidiae33@gmail.com"],
   si = "09:00",
   ri = "21:00",
   ra = "42a66c05-68f8-811e-bcce-000beb8e60ba";
+/* MCFITUR-36-P0A: extra alert recipients come from the runtime binding MC_ALERT_EMAILS (no hardcoded fallback).
+   Returns raw tokens only; callers keep their existing normalization (ye / Is), validation (we) and Set dedup.
+   Same separators as the adjacent EMAIL_KOORDINATOR parsing. Missing, empty or non-string binding -> []. */
+function mcAlertEmails(env) {
+  let v = env && env.MC_ALERT_EMAILS;
+  return typeof v === "string" ? v.split(/[\s,;]+/) : [];
+}

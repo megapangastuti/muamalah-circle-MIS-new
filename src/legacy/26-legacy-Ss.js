@@ -1027,7 +1027,7 @@ async function Li(a, e, i, t, n, s, u) {
   let m = (await s().catch(() => []))
       .filter((y) => y.active && y.level === "Koordinator")
       .map((y) => y.email),
-    l = [...new Set([...m, ...Tt, ...String(a.EMAIL_KOORDINATOR || "").split(/[\s,;]+/)].map(Is).filter(we))],
+    l = [...new Set([...m, ...mcAlertEmails(a), ...String(a.EMAIL_KOORDINATOR || "").split(/[\s,;]+/)].map(Is).filter(we))],
     w = n.checks.filter((y) => !y.ok);
   (await u(a, m.length ? m : l, {
     kind: "info",

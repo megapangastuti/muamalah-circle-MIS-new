@@ -39,13 +39,14 @@ export const HISTORICAL_SOURCE = Object.freeze({
 
 // Mandatory gate steps of `verify-all.mjs --track all` (full mode). One rule set, shared by verify-all.mjs (summary, JSON
 // evidence, overall result, exit code) and release.mjs (release eligibility):
-//   - H1–H4 and A1–A10 are mandatory under every policy and must PASS (A10 = MCFITUR-35A notification integrity, added
-//     under MCFITUR-35A-PHASE-3-OWNER-APPROVAL);
+//   - H1–H4 and A1–A11 are mandatory under every policy and must PASS (A10 = MCFITUR-35A notification integrity, added
+//     under MCFITUR-35A-PHASE-3-OWNER-APPROVAL; A11 = MCFITUR-36-P0A runtime configuration integrity, added under the
+//     approved MCFITUR-36-P0A regression integration);
 //   - P1 (pre-activation identity gate) must PASS while SOURCE_OF_TRUTH.active is false; once activated (G5) it is recorded
 //     as NOT APPLICABLE, with a reason, and is never counted as PASS;
 //   - NOT APPLICABLE is allowed for P1 only, and only under the activated policy.
 export const STEP_STATUS = Object.freeze({ PASS: "PASS", FAIL: "FAIL", NOT_RUN: "NOT RUN", NOT_APPLICABLE: "NOT APPLICABLE" });
-export const MANDATORY_STEPS = Object.freeze(["H1", "H2", "H3", "H4", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10"]);
+export const MANDATORY_STEPS = Object.freeze(["H1", "H2", "H3", "H4", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10", "A11"]);
 export const POLICY_STEP = "P1";
 export const POLICY_STEP_NOT_APPLICABLE_REASON = "source-of-truth transition activated (G5): the pre-activation identity gate no longer applies; the MCFITUR-31 canonical identity remains enforced by Track H (H1 reconstruction from the pinned tree, H2, H3)";
 
