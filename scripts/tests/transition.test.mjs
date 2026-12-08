@@ -243,6 +243,15 @@ try {
       strictRuleChanged: (s) => replaceOnce(s, "  mc31StrictKeyRe = /^(?:(?:proj|projinv|", "  mc31StrictKeyRe = /^(?:(?:proj|projinvx|"),
       noStrictDelegation: (s) => replaceOnce(s, "if (mc31IsStrictKey(e)) return (await U(a, e, i, t), !0);", "if (!1) return (await U(a, e, i, t), !0);"),
     };
+    // MCFITUR-37A (MCFITUR-37A-PHASE-3-OWNER-APPROVAL): mutants of the approved Qn (only when the active artifact has it)
+    const QN_REREAD = '      r = (await k.get("digest:" + n)) ?? null;\n';
+    const has37a = act.includes(QN_REREAD);
+    if (has37a) Object.assign(muts, {
+      qnThirdReread: (s) => replaceOnce(s, QN_REREAD, QN_REREAD + '      await k.get("digest:" + n);\n'),
+      qnExtraRawGet: (s) => replaceOnce(s, QN_REREAD, '      r = (await k.get("digest:" + n)) ?? (await a.MC_KV.get("digest:" + n)) ?? null;\n'),
+      qnDelay: (s) => replaceOnce(s, QN_REREAD, QN_REREAD + "      await new Promise((z) => setTimeout(z, 50));\n"),
+      rawReadOutsideQn: (s) => replaceOnce(s, "\nexport { Hc as default", '\nasync function nrFixture2(e) { return e.MC_KV.raw.get("x"); }\nexport { Hc as default'),
+    });
     const nr = {};
     for (const [k, f] of Object.entries(muts)) {
       const file = mk("nr-" + k, Buffer.from(f(act)));
@@ -253,9 +262,12 @@ try {
     const allRejected = Object.values(nr).every((x) => x.rejected);
     // the duplicate read keeps every source count unchanged: only the runtime part can (and must) reject it
     const runtimeOnly = nr.duplicateReadInQ.sourceOk === true && /runtime: .*(unchanged|at most once)/.test(nr.duplicateReadInQ.info);
-    ok(pos?.ok === true && allRejected && runtimeOnly,
-      "T3.16 AE-NOTIF-READS: passes on the active artifact; rejects an extra raw KV read, a delay or a retry in the reader, a duplicate read per recipient (runtime evidence, source counts unchanged), a changed strict-key rule and a missing strict delegation",
-      allRejected && runtimeOnly ? `${Object.keys(nr).length}/${Object.keys(nr).length} rejected; active: ${pos?.info}` : JSON.stringify(Object.fromEntries(Object.entries(nr).map(([k, v]) => [k, `${v.rejected} ${v.info.slice(0, 120)}`]))) + " active " + JSON.stringify(pos));
+    // MCFITUR-37A mutants: rejected by the source profile for the specific reason (not only by the hash pin)
+    const QN_WHY = { qnThirdReread: /exactly 2 approved k\.get re-reads \(found 3\)/, qnExtraRawGet: /exactly 1 a\.MC_KV\.get \(found 2\)/, qnDelay: /Qn contains a delay \/ retry construct/, rawReadOutsideQn: /raw KV access \(\.raw\) outside Qn/ };
+    const qnReasons = !has37a || Object.entries(QN_WHY).every(([k, re]) => nr[k]?.sourceOk === false && re.test(nr[k].info) && /Qn differs from the approved|outside Qn/.test(nr[k].info));
+    ok(pos?.ok === true && allRejected && runtimeOnly && qnReasons,
+      "T3.16 AE-NOTIF-READS: passes on the active artifact; rejects an extra raw KV read, a delay or a retry in the reader, a duplicate read per recipient (runtime evidence, source counts unchanged), a changed strict-key rule and a missing strict delegation" + (has37a ? "; MCFITUR-37A Qn: a third re-read, an extra raw read, a delay and a raw read outside Qn" : ""),
+      allRejected && runtimeOnly && qnReasons ? `${Object.keys(nr).length}/${Object.keys(nr).length} rejected; active: ${pos?.info}` : JSON.stringify(Object.fromEntries(Object.entries(nr).map(([k, v]) => [k, `${v.rejected} ${v.info.slice(0, 120)}`]))) + " active " + JSON.stringify(pos));
   } else ok(false, "T3.16 AE-NOTIF-READS negative tests need dist/worker.js (run node scripts/build.mjs)");
 
   // declaration validation: missing / invalid / unapproved declarations are rejected (never inferred from a hash change)
@@ -481,9 +493,13 @@ try {
       resourceFailed: v(mut((j) => { j.resources.failed = 1; j.resources.rows[1].ok = false; })),
       resourceRowsMissing: v(mut((j) => { j.resources.rows = []; })),
       duplicateIds: v(mut((j) => { j.results[1].id = "N01"; })),
+      // MCFITUR-37A: required scenario records (digest reliability section, mutation check) missing or not passing
+      requiredIdMissing: EV.notifIntegrityEvidenceErrors(good(), { runId: "run-1", artifactSha256: "a".repeat(64), expect: { ...exp, requiredIds: ["N01", "MUT-37A-mutants"] } }),
+      requiredIdFailing: EV.notifIntegrityEvidenceErrors(mut((j) => { j.results[1].ok = false; }), { runId: "run-1", artifactSha256: "a".repeat(64), expect: { ...exp, requiredIds: ["C01"] } }),
     };
     const accepted = Object.entries(cases).filter(([, e]) => !e.length).map(([k]) => k);
-    ok(v(good()).length === 0 && accepted.length === 0,
+    const withIds = EV.notifIntegrityEvidenceErrors(good(), { runId: "run-1", artifactSha256: "a".repeat(64), expect: { ...exp, requiredIds: ["N01", "C01"] } });
+    ok(v(good()).length === 0 && withIds.length === 0 && accepted.length === 0,
       `T5.5 MCFITUR-35A evidence (A10): complete passing evidence accepted; missing, failed, stale, foreign, incomplete, skipped or resource-less evidence rejected (${Object.keys(cases).length} cases)`,
       accepted.length ? "accepted: " + accepted.join(", ") : `${Object.keys(cases).length}/${Object.keys(cases).length} rejected; valid: ${JSON.stringify(v(good()))}`);
   }

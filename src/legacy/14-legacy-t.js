@@ -83,23 +83,98 @@ async function Qn(a) {
   if (!e.length) return { sent: 0 };
   let i = Da(a);
   if (!(await i.connected().catch(() => !1))) return { sent: 0 };
-  let t = [],
+  /* MCFITUR-37A (MCFITUR-37A-PHASE-2-OWNER-APPROVAL): deliver first, clean up by outcome. Nothing is deleted before the
+     Ze result confirms delivery (or an intentional suppression: global switch "mati", personal "mati", invalid address).
+     Failed, missing, malformed or inconsistent results keep the digest for the next daily run (a possible duplicate is
+     preferred over a lost digest). Before a delete the digest is re-read past the isolate cache and deleted only when it
+     still equals the mailed snapshot; the index is re-read and reconciled before it is written. Not atomic: a write landing
+     between the re-read and the delete (or between the index re-read and write) can still be lost; KV is eventually
+     consistent. No new keys, formats or TTLs; Ze, Xn and the schedule are unchanged. */
+  let k = a.MC_KV.raw || a.MC_KV,
+    t = [],
     keep = [],
-    cs = { total: e.length, readFail: 0, jsonBad: 0, shapeBad: 0, idxWriteFail: 0 };
-  for (let n of e) {
-    let s = await mc35ReadList(a, "digest:" + n);
-    if (!s.ok) {
-      (s.why === "read" ? cs.readFail++ : s.why === "json" ? cs.jsonBad++ : cs.shapeBad++, keep.push(n));
+    fin = [],
+    snap = new Map(),
+    sent = 0,
+    cs = { total: e.length, readFail: 0, jsonBad: 0, shapeBad: 0, idxReadFail: 0, idxBad: 0, idxWriteFail: 0, sendFail: 0, deleteFail: 0 };
+  for (let n of new Set(e)) {
+    let r, v;
+    try {
+      r = await a.MC_KV.get("digest:" + n);
+    } catch {
+      (cs.readFail++, keep.push(n));
       continue;
     }
-    (s.v.length && t.push(Yn(a, n, null, s.v)), await a.MC_KV.delete?.("digest:" + n));
+    r = r ?? null;
+    try {
+      v = r === null ? [] : JSON.parse(r);
+    } catch {
+      (cs.jsonBad++, keep.push(n));
+      continue;
+    }
+    if (!Array.isArray(v)) {
+      (cs.shapeBad++, keep.push(n));
+      continue;
+    }
+    (snap.set(n, r), v.length ? t.push(Yn(a, n, null, v)) : fin.push(n));
   }
-  return (
-    (await mc35Put(a, "digestidx", keep, 7 * 86400)) || cs.idxWriteFail++,
-    mc35Report("cron-digest", "digest", { ...cs, sent: t.length }),
-    t.length && (await Ze(i, a, t).catch(() => {})),
-    { sent: t.length }
-  );
+  if (t.length) {
+    let to = t.map((m) => m.to),
+      r = await Ze(i, a, t).catch(() => null),
+      bad = r && Array.isArray(r.failed) && r.failed.every((f) => f && to.includes(f.to)) ? new Set(r.failed.map((f) => f.to)) : null;
+    if (r && r.off === !0 && r.sent === 0) fin.push(...to);
+    else if (!bad || !Number.isInteger(r.sent) || r.sent < 0) ((cs.sendFail += to.length), keep.push(...to));
+    else {
+      let got = [],
+        skip = [];
+      for (let n of to) bad.has(n) || (we(n) && !(await mc30PersonOff(a, n)) ? got : skip).push(n);
+      got.length === r.sent
+        ? ((sent = got.length), fin.push(...got, ...skip), keep.push(...bad), (cs.sendFail += bad.size))
+        : ((cs.sendFail += to.length), keep.push(...to));
+    }
+  }
+  let rm = [];
+  for (let n of fin) {
+    let r;
+    try {
+      r = (await k.get("digest:" + n)) ?? null;
+    } catch {
+      (cs.deleteFail++, keep.push(n));
+      continue;
+    }
+    if (r !== snap.get(n)) {
+      keep.push(n);
+      continue;
+    }
+    if (r === null) {
+      rm.push(n);
+      continue;
+    }
+    try {
+      (await a.MC_KV.delete("digest:" + n), rm.push(n));
+    } catch {
+      (cs.deleteFail++, keep.push(n));
+    }
+  }
+  let c, w;
+  try {
+    c = (await k.get("digestidx")) ?? null;
+  } catch {
+    cs.idxReadFail++;
+  }
+  if (c !== void 0) {
+    try {
+      w = c === null ? [] : JSON.parse(c);
+    } catch {}
+    if (!Array.isArray(w)) cs.idxBad++;
+    else {
+      let gone = new Set(rm),
+        next = w.filter((n) => !gone.has(n));
+      for (let n of keep) next.includes(n) || next.push(n);
+      (await mc35Put(a, "digestidx", next, 7 * 86400)) || cs.idxWriteFail++;
+    }
+  }
+  return (mc35Report("cron-digest", "digest", { ...cs, sent }), { sent });
 }
 async function qn(a, e, i, t) {
   let s = new URL(a.url).pathname.split("/").filter(Boolean).slice(1);

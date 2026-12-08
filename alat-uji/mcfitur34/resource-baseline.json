@@ -18,7 +18,7 @@
   "statusOnce": "A task status update persists the project exactly once and produces no notification (business rule).",
   "globalOff": "notifcfg.mode 'mati' = no email (business rule).",
   "noGoogle": "Without a connected Google account no email is sent.",
-  "digestDelivery": "Each pending digest is delivered exactly once and then deleted (business rule).",
+  "digestDelivery": "One successful delivery per eligible recipient under the tested normal-path conditions, then the digest is deleted (business rule). Duplicate delivery remains possible during ambiguous delivery outcomes, cleanup failures, interruptions, or concurrent executions (MCFITUR-37A; wording clarified under MCFITUR-37A-PHASE-3-OWNER-APPROVAL, values unchanged).",
   "readOnly": "Opening a project is read-only.",
   "cron": "Scheduled-handler cost on empty mocked datasets (lower bound of real data-dependent calls); must not go up."
  },
@@ -52,7 +52,7 @@
   "cronHourly": { "source": "scenarios S20-hourly", "metrics": { "kvReads": ["budget", 7, "cron"], "kvWrites": ["budget", 0, "cron"], "notion": ["budget", 18, "cron"] } },
   "cronHourlyGoogle": { "source": "scenarios S20-hourly-google", "metrics": { "kvReads": ["budget", 9, "cron"], "kvWrites": ["budget", 1, "cron"], "notion": ["budget", 18, "cron"], "googleToken": ["budget", 1, "cron"], "googleApi": ["budget", 2, "cron"] } },
   "cronDaily":  { "source": "scenarios S20-daily", "metrics": { "kvReads": ["budget", 10, "cron"], "kvWrites": ["budget", 3, "cron"], "notion": ["budget", 19, "cron"] } },
-  "cronDailyDigest": { "source": "scenarios S20-daily-google-digest14", "metrics": { "gmailMessages": ["exact", 14, "digestDelivery"], "kvDeletes": ["exact", 14, "digestDelivery"], "kvReads": ["budget", 38, "cron"], "notion": ["budget", 33, "cron"], "googleToken": ["budget", 3, "cron"] } },
+  "cronDailyDigest": { "source": "scenarios S20-daily-google-digest14", "change": "MCFITUR-37A-PHASE-2-OWNER-APPROVAL: kvReads budget 38 -> 53 = +14 conservative digest re-reads before cleanup + 1 index re-read (measured on the MCFITUR-37A candidate; KV writes, deletes, Gmail and Notion unchanged)", "metrics": { "gmailMessages": ["exact", 14, "digestDelivery"], "kvDeletes": ["exact", 14, "digestDelivery"], "kvReads": ["budget", 53, "cron"], "notion": ["budget", 33, "cron"], "googleToken": ["budget", 3, "cron"] } },
   "history60/28": { "source": "history hist60", "metrics": { "kvWrites": ["characterized", 28, "fanout"], "kvReads": ["budget", 59, "reads"] } }
  }
 }

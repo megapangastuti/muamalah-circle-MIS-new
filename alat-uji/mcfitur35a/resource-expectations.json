@@ -300,5 +300,83 @@
    "maxGetsPerKey": 1,
    "retryDelays": 0
   }
+ },
+ "mcfitur37a": {
+  "about": "MCFITUR-37A reviewed overrides (MCFITUR-37A-PHASE-2-OWNER-APPROVAL), applied by test-notif-integrity.mjs (A10) and, for cron-digest-14-success, by runtime-reads.mjs (AE-NOTIF-READS; MCFITUR-37A-PHASE-3-OWNER-APPROVAL) only when digest-profile.mjs validates the approved MCFITUR-37A Qn (reviewed Qn sha256 + exact read structure; never a comment or label). Measured on the MCFITUR-37A candidate and compared with the baseline artifact 58074722... (d048ad3): the only differences are the approved conservative re-reads (one raw re-read per cleaned-up digest + one index re-read); KV writes, deletes, Gmail and token calls are identical. maxGetsPerKey 2 = snapshot read + pre-cleanup re-read (no retry: no delay, no repeated read on failure). The base 'workloads' values stay unchanged (pre-MCFITUR-37A implementation; used unchanged by A10 and by the runtime part of AE-NOTIF-READS for pre-MCFITUR-37A artifacts).",
+  "workloads": {
+   "cron-digest-14-success": {
+    "origin": "MCFITUR-37A daily cron success: baseline 38 KV reads + 14 digest re-reads + 1 index re-read = 53; puts (digestidx, health), 14 deletes and 1 Gmail batch unchanged",
+    "status": null,
+    "totals": {
+     "get": 53,
+     "put": 2,
+     "putOk": 2,
+     "delete": 14
+    },
+    "kv": {
+     "delete digest:*": 14,
+     "get admin_div": 1,
+     "get admin_remind": 1,
+     "get digest:*": 28,
+     "get digestidx": 2,
+     "get div_calendars": 1,
+     "get google_account": 1,
+     "get google_refresh_token": 1,
+     "get kendali_db": 1,
+     "get nmail:*": 14,
+     "get notifcfg": 1,
+     "get proj:*": 1,
+     "get projidx": 1,
+     "put digestidx": 1,
+     "put health": 1
+    },
+    "net": {
+     "gmail messages": 14,
+     "google gmail batch": 1,
+     "google gmail send": 0,
+     "google token refresh_token": 3,
+     "push send": 0
+    },
+    "maxGetsPerKey": 2,
+    "retryDelays": 0
+   },
+   "cron-digest-14-two-read-failures": {
+    "origin": "MCFITUR-37A daily cron, 2 digest reads fail: baseline 36 KV reads + 12 re-reads (delivered digests) + 1 index re-read = 49; 12 deletes, puts and Gmail unchanged; the 2 unreadable digests kept and indexed",
+    "status": null,
+    "totals": {
+     "get": 49,
+     "put": 2,
+     "putOk": 2,
+     "delete": 12
+    },
+    "kv": {
+     "delete digest:*": 12,
+     "get admin_div": 1,
+     "get admin_remind": 1,
+     "get digest:* FAIL": 2,
+     "get digest:*": 24,
+     "get digestidx": 2,
+     "get div_calendars": 1,
+     "get google_account": 1,
+     "get google_refresh_token": 1,
+     "get kendali_db": 1,
+     "get nmail:*": 12,
+     "get notifcfg": 1,
+     "get proj:*": 1,
+     "get projidx": 1,
+     "put digestidx": 1,
+     "put health": 1
+    },
+    "net": {
+     "gmail messages": 12,
+     "google gmail batch": 1,
+     "google gmail send": 0,
+     "google token refresh_token": 3,
+     "push send": 0
+    },
+    "maxGetsPerKey": 2,
+    "retryDelays": 0
+   }
+  }
  }
 }

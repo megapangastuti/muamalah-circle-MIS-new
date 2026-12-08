@@ -1364,3 +1364,38 @@ Disetujui pemilik setelah checkpoint R0 `4e6cf4044a9fdc9fe7c0caf21b17c11b2a71498
 - **verify-all penuh** run `2026-12-08T090242322Z-26300` (Node v24.14.0 termasuk child process): **15 PASS, 0 FAIL, 0 NOT RUN, 1 NOT APPLICABLE**. H3 666/0/23; A4 556 lulus + 11 divergensi terdeklarasi / 0 gagal / 20 skip, ekuivalen 10/10, semua deklarasi terpakai dan `historicallyReverified`; A5 34/34 / 156 cek / network tak terduga 0, polling 25/48/6; A6 101; A7 8+1+1 (CH-01 BROWSER PENDING); A8 30/30; A9 51/51; A10 46/46; A11 41/41.
 - **Identitas tidak berubah:** fragmen `c68041a9…`, Fn `afc910c1…`, artefak `58074722…` (1.368.637 byte). Sumber aplikasi tidak disentuh di fase ini.
 - **Tertunda:** UAT browser pemilik (dokumen MCFITUR-36 §9, perintah local-dev + DevTools), CI hosted, integrasi Git (dengan persetujuan; `AGENTS.md` dikecualikan), snapshot rilis/deployment (persetujuan pemilik), Notion. NOT VERIFIED: E7, A37, determinisme encode Linux, browser nyata/ponsel, penghematan produksi. Ditunda: MCFITUR-35B, 37, 37A, 38.
+
+## MCFITUR-37A — Keandalan pengiriman digest (8 Des 2026) — status **Blocked** (implementasi + tes selesai; gerbang wajib menunggu approval perluasan AE-NOTIF-READS; belum di-stage/commit)
+
+- **Branch:** `fix/mcfitur-37a-digest-delivery-reliability` dari `development` `d048ad3` (baseline artifact `58074722…`, verify-all baseline run `2026-12-08T113010489Z-7240`: 15 PASS / 0 FAIL / 0 NOT RUN / 1 NOT APPLICABLE). Dokumen: `docs/MCFITUR-37A-DIGEST-DELIVERY-ANALYSIS.md` (Phase 0–1), `docs/MCFITUR-37A-DIGEST-DELIVERY-RELIABILITY.md` (Phase 2).
+- **Approval:** `MCFITUR-37A-PHASE-2-OWNER-APPROVAL` (Design A+B: kirim dulu, cleanup per hasil, isolasi per penerima, baca ulang sebelum cleanup, penekanan hanya bila eksplisit; counter `sendFail`/`deleteFail`).
+- **Aplikasi:** hanya `Qn` di `src/legacy/14-legacy-t.js` (sebelum: sha256 `4ba59c5a…`, sesudah `16ff7fa4…`). Kandidat `dist/worker.js` `306a2c569208dbaebb3020e481a33f16750a9d001cc3773919e8beac0ae3bac3` (1.371.268 byte, build berulang identik). Tanpa kunci/format/TTL baru; `Ze`, `Xn`, `Q`, handler cron tidak berubah.
+- **Harness:** baru `alat-uji/mcfitur35a/digest-reliability.mjs`, `gmail-model.mjs`; diubah `test-notif-integrity.mjs` (C07 ekspektasi aktif baru, section F2 + `MUT-37A-mutants`, allowlist privasi), `evidence.mjs` (`DIGEST_37A_REQUIRED`), `resource-expectations.json` (section `mcfitur37a`, nilai dasar tetap), `alat-uji/mcfitur34/resource-baseline.json` (`cronDailyDigest.kvReads` budget 38 → 53), `scripts/verify-all.mjs` (A10 83/341), `scripts/tests/transition.test.mjs` (T5.5 +2 kasus). Alat analisis `alat-uji/mcfitur37a/` (bukan stage).
+- **Tes fokus:** 36 skenario baru / 140 cek PASS; 9/9 mutan terdeteksi; 23/36 skenario gagal pada artifact baseline (bukti diskriminasi). A10 total 83/83, 341 cek, 63 asersi resource.
+- **Resource (mock):** jalur normal +1 baca ulang per penerima + 1 baca ulang indeks (28 penerima: 58 → 87 get); put, delete, Gmail tidak bertambah.
+- **verify-all kandidat** run `2026-12-08T122220373Z-16168`: **13 PASS / 2 FAIL (A4, A9) / 0 NOT RUN / 1 NOT APPLICABLE**. H3 666/0/23 tetap. Kedua kegagalan berasal dari satu blocker: ekuivalen AE-NOTIF-READS (HC24) mengunci jumlah `.MC_KV.get(` dan ekspektasi runtime cron pra-37A. Tidak diubah tanpa approval; usulan perluasan presisi di dokumen Phase 2 §9.
+- **Tetap:** CH-01 BROWSER PENDING; MCFITUR-35B ditunda; MCFITUR-37/38 terpisah; Notion belum diperbarui.
+
+## MCFITUR-37A Phase 3 — penyelesaian gerbang (8 Des 2026) — status **Implementation in Progress** (verify-all penuh belum selesai; belum di-stage/commit)
+
+- **Approval:** `MCFITUR-37A-PHASE-3-OWNER-APPROVAL`. Kandidat tetap `306a2c56…` (1.371.268 byte); aplikasi tidak diubah.
+- **AE-NOTIF-READS:** profil `mc37a` diikat ke sha256 badan `Qn` yang direview dan struktur baca persisnya
+  (`alat-uji/mcfitur35a/digest-profile.mjs`). Aturan pra-37A dan kanonik tidak berubah. Runtime memakai ekspektasi
+  `mcfitur37a` yang divalidasi terhadap nilai dasar.
+- **T3.16:** +4 mutan 37A, total 10/10 ditolak. Tes transisi 51/51.
+- **Review kontrak:** +6 skenario. A10 89/89, 362 cek, 63 asersi resource.
+- **Teks:** rationale `digestDelivery` diperjelas (tanpa klaim exactly-once).
+- **verify-all penuh dihentikan sistem (memori)** setelah A8. Lulus: H1–H4 (H3 666/0/23) dan A1–A8, termasuk
+  **A4 0 gagal, ekuivalen 10/10**. A9–A11 dan P1 belum jalan dalam run penuh. Perlu diulang.
+- Detail: `docs/MCFITUR-37A-DIGEST-DELIVERY-RELIABILITY.md` §10.
+
+## MCFITUR-37A — verifikasi akhir (8 Des 2026) — status **Ready for Git Integration** (belum di-stage/commit)
+
+- **Approval:** `MCFITUR-37A-FINAL-VERIFICATION-OWNER-APPROVAL`.
+- **verify-all penuh** run `2026-12-08T134639428Z-12672` (Node v24.14.0): **15 PASS / 0 FAIL / 0 NOT RUN / 1 NOT
+  APPLICABLE**, `ok: true` (exit code 0 disimpulkan dari `report.ok` dan logika `process.exit(report.ok ? 0 : 1)`, tidak diamati langsung), `inputsUnchanged: true`.
+  - H3 666/0/23; A4 ekuivalen 10/10; A6 101; A9 51/51; A10 89/89 dan 362 cek; A11 41/41.
+- **Artifact:** `306a2c56…` (1.371.268 byte).
+- **Evidence:** A10 dan A11 terikat ke run dan artifact; digest 37A 42/161; mutan 9/9.
+- **Tetap:** CH-01 browser-pending; MCFITUR-35B ditunda; risiko sisa sesuai dokumen Phase 2 §4. Detail:
+  `docs/MCFITUR-37A-DIGEST-DELIVERY-RELIABILITY.md` §11.
