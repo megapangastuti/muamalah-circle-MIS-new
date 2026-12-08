@@ -27,7 +27,8 @@
 //   A7 known-issue characterization (test-known-issues.mjs)   A8 original negative paths (test-negative.mjs --only original)
 //   A9 transition tests (scripts/tests/transition.test.mjs: provenance, staleness, release eligibility, isolation)
 //   A10 MCFITUR-35A notification integrity (alat-uji/mcfitur35a/test-notif-integrity.mjs: focused correctness scenarios and
-//      exact resource assertions in one process; evidence validated by alat-uji/mcfitur35a/evidence.mjs)
+//      exact resource assertions in one process; evidence validated by alat-uji/mcfitur35a/evidence.mjs; since MCFITUR-37A
+//      it includes the digest delivery reliability scenarios and their mutation check — no separate stage)
 //   A11 MCFITUR-36-P0A runtime configuration integrity (alat-uji/mcfitur36p0a/test-alert-recipients.mjs: MC_ALERT_EMAILS
 //      recipient semantics, authorization isolation, resource and former-hardcoded-list equivalence, mutation protection;
 //      evidence validated by alat-uji/mcfitur36p0a/evidence.mjs)
@@ -57,7 +58,7 @@ import crypto from "node:crypto";
 import { spawnSync, execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { verifyGzipProvenance, readGzipLog } from "../alat-uji/mcfitur34/gzip-os-adapter.mjs";
-import { notifIntegrityEvidenceErrors } from "../alat-uji/mcfitur35a/evidence.mjs";
+import { notifIntegrityEvidenceErrors, DIGEST_37A_REQUIRED } from "../alat-uji/mcfitur35a/evidence.mjs";
 import { runtimeConfigEvidenceErrors } from "../alat-uji/mcfitur36p0a/evidence.mjs";
 import { pollingEvidenceErrors, POLLING_EXPECT } from "../alat-uji/mcfitur36/evidence.mjs";
 import { SOURCE_OF_TRUTH, sourceIdentity, provenancePath, STEP_STATUS, POLICY_STEP, POLICY_STEP_NOT_APPLICABLE_REASON, evaluateGateSteps } from "./source-policy.mjs";
@@ -88,7 +89,10 @@ const EXPECT = {
   knownIssues: { entries: 10, reproduced: 8, partiallyMitigated: 2, resolvedVerified: 1, resolvedPendingBrowser: 1, reviewRequired: 0, failed: 0 },
   negative: { cases: 30, failed: 0, adapterCases: 0, adapterFailed: 0 },
   transition: [TRANSITION_PASS, 0],
-  notifIntegrity: { scenarios: 46, checks: 191, resourceWorkloads: 9, resourceAssertions: 63 },
+  // MCFITUR-37A: + 42 digest delivery reliability scenarios (161 checks; Phase 2: 36/140, Phase 3 contract review: +6/+21)
+  // + MUT-37A-mutants (10 checks: validated approved Qn profile + 9 mutants); C07 active expectation replaced (same scenario
+  // count, 6 checks as before)
+  notifIntegrity: { scenarios: 89, checks: 362, resourceWorkloads: 9, resourceAssertions: 63, requiredIds: DIGEST_37A_REQUIRED },
   // MCFITUR-36-P0A (A11): 32 scenarios / 172 checks (recipients, health alerts, channels, authorization, resources,
   // static) + 9 scenarios / 36 checks (former-hardcoded-list equivalence); 4 mutants, all must be killed
   runtimeConfig: { scenarios: 41, checks: 208, mutants: 4 },

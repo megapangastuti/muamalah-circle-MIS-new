@@ -9,11 +9,18 @@
 // Mandatory Track A step A10 (scripts/verify-all.mjs): the focused correctness scenarios AND the exact resource assertions
 // (resource-expectations.json, shared workloads.mjs) run in this one process; the result records the verify-all run id
 // (MC34_RUN_ID) and the sha256 of the artifact under test, so verify-all rejects missing, stale or foreign evidence.
+//
+// MCFITUR-37A (MCFITUR-37A-PHASE-2-OWNER-APPROVAL): section F2 adds the focused digest delivery reliability scenarios
+// (digest-reliability.mjs, per-recipient Gmail model gmail-model.mjs) and a mutation check (MUT-37A, every approved
+// safety property removed in turn must be detected). C07 carries the approved active expectation (delivery before
+// cleanup); the historical C07 reproduction stays documented in docs/MCFITUR-35A-NOTIFICATION-INTEGRITY.md §3.5–3.6.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { F, loadArtifact, scenario, warmup, members, GOOGLE, notifs, proj, nmail, projSeed, fmt } from "../mcfitur34/lib.mjs";
 import { pinDay, runWorkloads, compareWorkloads } from "./workloads.mjs";
+import { runDigestReliability, hookedText, loadModule, MUTANTS_37A, mutantText } from "./digest-reliability.mjs";
+import { digestProfile } from "./digest-profile.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const t0 = performance.now();
@@ -349,30 +356,54 @@ await T("C05-cron-malformed-index", "cron", M28, projSeed(M28, { ...GOOGLE, dige
     ck(sc.net.gmailMessages === 14 && JSON.stringify(sc.kv.json("digestidx")) === "[]", "next run: no duplicate email (stale entries have no digest), index reset", sc.net.gmailMessages);
   }, { kvOpts: { faults: { put: (k) => idxFail.on && k === "digestidx" } }, after: (r, extra, s) => sumIs(extra, s, { scope: "cron-digest", total: 14, idxWriteFail: 1, sent: 14 }, "summary: idxWriteFail 1, sent 14") });
 }
-// Digest delete failure (UNCHANGED pre-existing behaviour, characterised, not fixed — no retry / policy change approved):
-// the delete exception aborts Qn before the index write and before any email is sent (emails are sent after the loop).
-// Digests deleted before the failing one are lost without an email; the failing digest and the later ones stay and are
-// mailed by the next run. The scheduled handler catches the exception; other cron work continues.
+// Digest delete failure. HISTORICAL behaviour (before MCFITUR-37A, kept as evidence in docs/MCFITUR-35A-NOTIFICATION-
+// INTEGRITY.md §3.5–3.6 and docs/MCFITUR-37A-DIGEST-DELIVERY-ANALYSIS.md F07): the delete exception aborted Qn before
+// sending; the 4 digests deleted before the failing one were lost. ACTIVE expectation (MCFITUR-37A-PHASE-2-OWNER-APPROVAL):
+// no digest is deleted before confirmed delivery, one recipient's cleanup failure does not abort the batch, the failure is
+// reported, and the pending digest and its index entry are retained (re-sent by the next run: duplicate preferred over loss).
 {
   const delFail = { on: false }, cut = 4;
   await T("C07-cron-digest-delete-failure", "cron", M28, cronSeed(14), async (sc, ck) => {
     pinDay();
-    const idx = raw(sc, "digestidx");
+    const kept = raw(sc, "digest:" + R27[cut].email);
     delFail.on = true;
     const r1 = await sc.cron("0 0 * * *");
-    ck(sc.net.gmailMessages === 0, "failing run sends no digest email (exception before sending)", sc.net.gmailMessages);
-    ck(R27.slice(0, cut).every((u) => !sc.kv.store.has("digest:" + u.email)) && R27.slice(cut, 14).every((u) => sc.kv.store.has("digest:" + u.email)), "digests before the failing delete (4) are gone; the failing and later ones (10) are kept");
-    ck(raw(sc, "digestidx") === idx && puts(sc, /^digestidx$/) === 0, "index not rewritten in the failing run");
-    ck(r1.bgRejected === 0, "the exception is contained by the scheduled handler", r1.bgRejected);
+    ck(sc.net.gmailMessages === 14, "failing run still delivers all 14 digests (no digest deleted before confirmed delivery)", sc.net.gmailMessages);
+    ck(R27.slice(0, 14).every((u, i) => (i === cut ? raw(sc, "digest:" + u.email) === kept : !sc.kv.store.has("digest:" + u.email))), "only the digest whose cleanup failed is kept (byte-identical); the 13 others are cleaned up — the batch is not aborted");
+    ck(JSON.stringify(sc.kv.json("digestidx")) === JSON.stringify([R27[cut].email]), "the index keeps exactly the recipient whose cleanup failed");
+    ck(r1.bgRejected === 0, "no exception escapes the scheduled handler", r1.bgRejected);
     delFail.on = false;
     F.advance(86400e3);
     await sc.cron("0 0 * * *");
-    ck(sc.net.gmailMessages === 14 - cut && JSON.stringify(sc.kv.json("digestidx")) === "[]", "next run mails the 10 kept digests once; the 4 deleted digests were never mailed (pre-existing loss)", sc.net.gmailMessages);
-  }, { kvOpts: { faults: { delete: (k) => delFail.on && k === "digest:" + R27[cut].email } }, after: (r, extra, s) => extra(s.length === 0, "no failure summary: the aborted run never reaches the report (failure visible only through the cron health record), the next run has no failure", JSON.stringify(s)) });
+    ck(sc.net.gmailMessages === 15 && JSON.stringify(sc.kv.json("digestidx")) === "[]", "next run re-sends the kept digest once (approved: possible duplicate instead of loss); index reset", sc.net.gmailMessages);
+  }, { kvOpts: { faults: { delete: (k) => delFail.on && k === "digest:" + R27[cut].email } }, after: (r, extra, s) => sumIs(extra, s, { scope: "cron-digest", total: 14, deleteFail: 1, sendFail: 0, sent: 14 }, "failed cleanup reported: summary deleteFail 1, sent 14 (the next run has no failure)") });
+}
+
+// ============================================================ F2. MCFITUR-37A digest delivery reliability (+ mutation check)
+{
+  const text = A.bytes.toString("utf8");
+  const dp37 = digestProfile(text), is37a = dp37.profile === "mc37a" && dp37.ok;
+  const hooked = await loadModule(hookedText(text), "mc37a-ze-hook");
+  const own = await F.quiet(() => runDigestReliability(mod, hooked));
+  results.push(...own.r);
+  const mut = { id: "MUT-37A-mutants", area: "digest-37a", checks: [], logs: [] };
+  mut.checks.push({ ok: is37a, label: "artifact contains the approved MCFITUR-37A Qn (validated Qn sha256 + read structure)", info: dp37.ok ? dp37.info : dp37.errs.join("; ") });
+  for (const mu of MUTANTS_37A) {
+    let killedBy = [], err = "";
+    try {
+      const m = await loadModule(mutantText(hookedText(text), mu), "mc37a-" + mu[0]);
+      const q = await F.quiet(() => runDigestReliability(m, m));
+      killedBy = q.r.filter((x) => !x.ok).map((x) => x.id.split("-")[0]);
+    } catch (e) { err = e.message; }
+    mut.checks.push({ ok: killedBy.length > 0, label: `mutant ${mu[0]} (${mu[1]}) detected`, info: err || [...new Set(killedBy)].join(",") });
+  }
+  mut.ok = mut.checks.every((c) => c.ok);
+  results.push(mut);
 }
 
 // ============================================================ G. privacy of the failure reporting
-const ALLOWED = /^(scope|kind|total|ok|sent|readFail|jsonBad|shapeBad|writeFail|unexpectedError|idxReadFail|idxBad|idxWriteFail|digest(Total|Ok|ReadFail|JsonBad|ShapeBad|WriteFail|IdxReadFail|IdxBad|IdxWriteFail|Error))$/;
+// MCFITUR-37A-PHASE-2-OWNER-APPROVAL: + sendFail, deleteFail (aggregate cron-digest counters)
+const ALLOWED = /^(scope|kind|total|ok|sent|readFail|jsonBad|shapeBad|writeFail|unexpectedError|idxReadFail|idxBad|idxWriteFail|sendFail|deleteFail|digest(Total|Ok|ReadFail|JsonBad|ShapeBad|WriteFail|IdxReadFail|IdxBad|IdxWriteFail|Error))$/;
 {
   const all = results.flatMap((r) => r.logs);
   const sums = results.flatMap((r) => summaries(r));
@@ -388,7 +419,11 @@ const ALLOWED = /^(scope|kind|total|ok|sent|readFail|jsonBad|shapeBad|writeFail|
 }
 
 // ============================================================ H. exact resource assertions (reviewed expectations, mandatory)
-const EXPECTED_RES = JSON.parse(fs.readFileSync(path.join(HERE, "resource-expectations.json"), "utf8")).workloads;
+// MCFITUR-37A: the reviewed overrides apply only to an artifact that contains the approved MCFITUR-37A Qn
+const RES_FILE = JSON.parse(fs.readFileSync(path.join(HERE, "resource-expectations.json"), "utf8"));
+// MCFITUR-37A overrides only for a validated MCFITUR-37A Qn (digest-profile.mjs: reviewed Qn sha256 + exact read structure)
+const DP = digestProfile(A.bytes.toString("utf8"));
+const EXPECTED_RES = { ...RES_FILE.workloads, ...(DP.profile === "mc37a" && DP.ok ? RES_FILE.mcfitur37a.workloads : {}) };
 const resWorkloads = Object.keys(EXPECTED_RES).length;
 let resRows;
 try {

@@ -21,6 +21,7 @@ import { fileURLToPath } from "node:url";
 import os from "node:os";
 import { readProvenance, validateProvenance, LINEAGE } from "../../scripts/source-policy.mjs";
 import { pollingEvidenceErrors } from "../mcfitur36/evidence.mjs";
+import { digestProfile } from "../mcfitur35a/digest-profile.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");
@@ -40,7 +41,7 @@ export const EQUIVALENTS = {
   "AE-PRESENCE-FLAG": "the presence switch is exactly one server line 'var MC31_PRESENCE = !1;' (OFF) and does not occur in app.js",
   "AE-CRITICAL-READS": "no critical-key read reverted to the non-strict M() fallback (count ≤ reference)",
   "AE-POLLING-LIFECYCLE": "MCFITUR-36 (HC25, HC26): without the mcfitur36 polling helpers, app.js listener registrations and the forum / Hari H polling statements equal the reference; with them, exactly one additional listener (the page-lifetime visibilitychange listener of mc36Resume), every reference listener registration still present, forum interval 45e3 with the initial read POST and Hari H 2e4 unchanged, notification and ping statements unchanged, and the focused polling verification (alat-uji/mcfitur36/test-polling.mjs: S01, S02, S09, S13 required among all 25 scenarios / 48 checks, 6/6 mutants) passes on THIS artifact in a fresh run",
-  "AE-NOTIF-READS": "MCFITUR-35A (HC24): every raw KV get beyond the reference is the single one inside mc35ReadList; no new delay/retry construct; M(), U(), the strict-key rule and its cache bypass unchanged and mc35Put delegates strict keys to U(); runtime: successful-path KV counts equal the reviewed expectations, failure paths read each key at most once and schedule no retry delay",
+  "AE-NOTIF-READS": "MCFITUR-35A (HC24): every raw KV get beyond the reference is the single one inside mc35ReadList (MCFITUR-37A profile, only for the reviewed Qn validated by alat-uji/mcfitur35a/digest-profile.mjs: plus exactly the 1 snapshot read and the 2 approved re-reads in Qn); no new delay/retry construct; M(), U(), the strict-key rule and its cache bypass unchanged and mc35Put delegates strict keys to U(); runtime: successful-path KV counts equal the reviewed expectations, failure paths read each key at most once and schedule no retry delay",
 };
 
 // Structural validation of the reviewed divergence declarations. An invalid declaration is never used (neither to accept a
@@ -138,6 +139,9 @@ export function evaluateEquivalents(artifactFile, registry, declarations = []) {
 // ---------------------------------------------------------------- AE-NOTIF-READS (MCFITUR-35A, HC24)
 // Source part: attribution of every additional raw KV get, absence of new delay / retry constructs, unchanged helper
 // contracts. Runtime part: alat-uji/mcfitur35a/runtime-reads.mjs on the same artifact (separate process, mock KV/network).
+// MCFITUR-37A (MCFITUR-37A-PHASE-3-OWNER-APPROVAL): when digestProfile() identifies the MCFITUR-37A Qn (validated by the
+// reviewed Qn sha256 and its exact read structure, not by a comment) exactly one more raw get is attributed to Qn; an
+// invalid MCFITUR-37A Qn is an error. Pre-MCFITUR-37A artifacts (canonical, 35A, 36) keep the unchanged rule.
 const RAW_GET = /\.MC_KV\.get\(/g;
 const DELAY = /\b(?:setTimeout|setInterval|scheduler\.wait)\(/g;
 const count = (s, re) => (s.match(re) || []).length;
@@ -159,8 +163,10 @@ export function notifReadsSource(artText, refText) {
   const body = fnBody(artText, "async function mc35ReadList(a, e) {");
   const putBody = fnBody(artText, "async function mc35Put(a, e, i, t) {");
   const rawA = count(artText, RAW_GET), rawR = count(refText, RAW_GET), inBody = body ? count(body, RAW_GET) : 0;
-  info.push(`raw KV get ${rawA} (reference ${rawR}, in mc35ReadList ${inBody})`);
-  if (body ? !(inBody === 1 && rawA - inBody === rawR) : rawA !== rawR) errs.push(`raw KV get calls not attributable to mc35ReadList: ${rawA} vs reference ${rawR} (+${inBody} in mc35ReadList)`);
+  const dp = digestProfile(artText), inQn = dp.profile === "mc37a" ? 1 : 0;
+  info.push(`raw KV get ${rawA} (reference ${rawR}, in mc35ReadList ${inBody}${inQn ? ", approved in MCFITUR-37A Qn 1" : ""})`, `digest profile ${dp.profile}: ${dp.info}`);
+  errs.push(...dp.errs);
+  if (body ? !(inBody === 1 && rawA - inBody - inQn === rawR) : rawA !== rawR || inQn) errs.push(`raw KV get calls not attributable to mc35ReadList${inQn ? " / the approved Qn" : ""}: ${rawA} vs reference ${rawR} (+${inBody} in mc35ReadList${inQn ? ", +1 in Qn" : ""})`);
   const dA = count(artText, DELAY), dR = count(refText, DELAY);
   info.push(`delay constructs ${dA} (reference ${dR})`);
   if (dA > dR) errs.push(`new delay construct(s): ${dA} > reference ${dR}`);
