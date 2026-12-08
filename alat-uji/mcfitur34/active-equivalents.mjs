@@ -18,7 +18,9 @@ import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import os from "node:os";
 import { readProvenance, validateProvenance, LINEAGE } from "../../scripts/source-policy.mjs";
+import { pollingEvidenceErrors } from "../mcfitur36/evidence.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");
@@ -37,6 +39,7 @@ export const EQUIVALENTS = {
   "AE-LINEAGE": "validated provenance: record matches the artifact bytes and carries the MCFITUR-31 fragment lineage (stage T2c)",
   "AE-PRESENCE-FLAG": "the presence switch is exactly one server line 'var MC31_PRESENCE = !1;' (OFF) and does not occur in app.js",
   "AE-CRITICAL-READS": "no critical-key read reverted to the non-strict M() fallback (count ≤ reference)",
+  "AE-POLLING-LIFECYCLE": "MCFITUR-36 (HC25, HC26): without the mcfitur36 polling helpers, app.js listener registrations and the forum / Hari H polling statements equal the reference; with them, exactly one additional listener (the page-lifetime visibilitychange listener of mc36Resume), every reference listener registration still present, forum interval 45e3 with the initial read POST and Hari H 2e4 unchanged, notification and ping statements unchanged, and the focused polling verification (alat-uji/mcfitur36/test-polling.mjs: S01, S02, S09, S13 required among all 25 scenarios / 48 checks, 6/6 mutants) passes on THIS artifact in a fresh run",
   "AE-NOTIF-READS": "MCFITUR-35A (HC24): every raw KV get beyond the reference is the single one inside mc35ReadList; no new delay/retry construct; M(), U(), the strict-key rule and its cache bypass unchanged and mc35Put delegates strict keys to U(); runtime: successful-path KV counts equal the reviewed expectations, failure paths read each key at most once and schedule no retry delay",
 };
 
@@ -128,6 +131,7 @@ export function evaluateEquivalents(artifactFile, registry, declarations = []) {
     return { ok: a <= r, info: `${a} non-strict critical reads (reference ${r})` };
   });
   put("AE-NOTIF-READS", () => notifReads(artifactFile, artText, refText));
+  put("AE-POLLING-LIFECYCLE", () => pollingLifecycle(artifactFile, art, blob(artLines, "Fn"), blob(refLines, "Fn")));
   return { results: R, reference: { file: ref.file, sha256: ref.sha256 } };
 }
 
@@ -191,6 +195,53 @@ function notifReads(artifactFile, artText, refText) {
   const s = notifReadsSource(artText, refText);
   const r = notifReadsRuntime(artifactFile);
   return { ok: s.ok && r.ok, info: `${s.info}; ${r.info}` };
+}
+
+// ---------------------------------------------------------------- AE-POLLING-LIFECYCLE (MCFITUR-36, HC25 + HC26)
+// Source part (self-contained text checks, no sandbox import) and, for the mcfitur36 implementation, a fresh run of the
+// focused polling verification on this artifact (own run id, own temporary evidence file: independent of step A5).
+const MC36_DECL = "const mc36P={};let mc36L=0;";
+const MC36_REQUIRED = ["S01", "S02", "S09", "S13"];
+const HIST_POLL = ["mc19Reads(u,t,a,!1)},45e3)", "window.__mcXpoll=setInterval(async()=>"];
+const KEEP_POLL = ['$.notifTimer=setInterval(()=>document.visibilityState==="visible"&&we(),12e4)', "mc19S.timer=setInterval(mc19Ping,6e4)", "Date.now()-mc19S.last>2e4&&mc19Ping()", "mc19Reads(u,t,a,!0)"];
+const cntStr = (t, s) => t.split(s).length - 1;
+const listenerSites = (t) => { const m = new Map(); for (let i = t.indexOf("addEventListener("); i >= 0; i = t.indexOf("addEventListener(", i + 1)) { const k = t.slice(i, i + 60); m.set(k, (m.get(k) || 0) + 1); } return m; };
+export function pollingLifecycle(artifactFile, artBytes, aFn, rFn) {
+  const nA = cntStr(aFn, "addEventListener("), nR = cntStr(rFn, "addEventListener(");
+  const vis = (t) => cntStr(t, 'addEventListener("visibilitychange"');
+  if (!cntStr(aFn, MC36_DECL)) {
+    const same = nA === nR && vis(aFn) === vis(rFn) && HIST_POLL.every((x) => cntStr(rFn, x) === 1 && cntStr(aFn, x) === 1);
+    return { ok: same, info: same ? `no MCFITUR-36 polling helpers: ${nA} listener registrations and the polling statements = reference` : `listener count (${nA} vs reference ${nR}) or polling statements changed without the MCFITUR-36 lifecycle helpers` };
+  }
+  const errs = [];
+  if (nA !== nR + 1) errs.push(`listener registrations ${nA}, expected reference ${nR} + 1`);
+  if (vis(aFn) !== vis(rFn) + 1 || cntStr(aFn, 'document.addEventListener("visibilitychange",mc36Resume)') !== 1) errs.push("not exactly one additional visibilitychange listener (mc36Resume)");
+  const ra = listenerSites(rFn), aa = listenerSites(aFn);
+  const lost = [...ra].filter(([k, n]) => (aa.get(k) || 0) < n).map(([k]) => k.slice(0, 40));
+  if (lost.length) errs.push("reference listener registration(s) missing: " + lost.slice(0, 3).join(" | "));
+  if (cntStr(aFn, 'mc36Poll("forum",45e3,') !== 1 || cntStr(aFn, "mc36Tick(mc36f)},45e3)") !== 1 || cntStr(aFn, "mc19Reads(u,t,a,!0);clearInterval(mc19S.rdT);const mc36f=") !== 1) errs.push("forum: 45e3 interval / initial read POST statement not found exactly once");
+  if (cntStr(aFn, 'mc36Poll("harih",2e4,') !== 1 || cntStr(aFn, "mc36Tick(mc36h)},2e4)") !== 1) errs.push("Hari H: 2e4 interval statement not found exactly once");
+  for (const x of KEEP_POLL) if (cntStr(aFn, x) !== cntStr(rFn, x) || !cntStr(rFn, x)) errs.push(`statement changed: ${x.slice(0, 50)}`);
+  // runtime: fresh focused run on this artifact
+  const script = path.join(ROOT, "alat-uji", "mcfitur36", "test-polling.mjs");
+  if (!fs.existsSync(script)) return { ok: false, info: [...errs, "focused polling verification alat-uji/mcfitur36/test-polling.mjs missing"].join("; ") };
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ae-polling-")), out = path.join(tmp, "polling.json");
+  const runId = `ae-polling-${process.pid}-${crypto.randomBytes(6).toString("hex")}`;
+  const env = { ...process.env, MC34_DIST: artifactFile, MC34_RUN_ID: runId, MC36_POLLING_OUT: out };
+  for (const k of ["MC34_GZIP_LOG", "MC34_GZIP_CONTEXT"]) delete env[k];
+  env.NODE_OPTIONS = (env.NODE_OPTIONS || "").split(/\s+/).filter((o) => o && !o.includes("gzip-os-adapter")).join(" ");
+  let j = null;
+  try {
+    const r = spawnSync(process.execPath, [script], { cwd: ROOT, env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 10 * 60e3 });
+    if (r.status !== 0) errs.push(`focused polling verification exit ${r.status}`);
+    try { j = JSON.parse(fs.readFileSync(out, "utf8")); } catch { errs.push("focused polling verification produced no evidence"); }
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  if (j) {
+    errs.push(...pollingEvidenceErrors(j, { runId, artifactSha256: sha(artBytes) }).map((e) => "runtime: " + e));
+    const bad = MC36_REQUIRED.filter((id) => !(j.results || []).some((x) => x.id === id && x.ok === true));
+    if (bad.length) errs.push("required scenario(s) not passing: " + bad.join(", "));
+  }
+  return { ok: !errs.length, info: errs.length ? errs.join("; ") : `${nA} listener registrations (reference ${nR} + 1 visibilitychange); forum 45e3 + initial POST, Hari H 2e4; runtime ${j.summary.pass}/${j.summary.scenarios} scenarios, ${j.summary.checks} checks, mutants ${j.mutation.killed}/${j.mutation.total} (${MC36_REQUIRED.join(", ")} passing)` };
 }
 
 // Pure decision for one failing dist-mode check (exported for the negative-path / transition tests).

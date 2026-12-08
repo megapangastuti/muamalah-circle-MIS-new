@@ -9,7 +9,7 @@
 // Groups: T1 source/provenance · T2 Track H independence · T3 Track A acceptance and rejection (dist compatibility,
 // equivalents, functional / authorization / resource regressions) · T4 release eligibility (incl. T4.13/T4.14: P1 policy,
 // malformed evidence, NOT APPLICABLE only for P1; mandatory A10 and A11) · T5 failure propagation, gzip-adapter isolation,
-// (T5.4) P1 classification by verify-all, (T5.5) A10 and (T5.6) A11 evidence validation. Fixtures set their source-of-truth policy explicitly where a test depends on it, so the
+// (T5.4) P1 classification by verify-all, (T5.5) A10, (T5.6) A11 and (T5.7) A5 MCFITUR-36 polling evidence validation. Fixtures set their source-of-truth policy explicitly where a test depends on it, so the
 // tests hold before and after the G5 activation of the real scripts/source-policy.mjs.
 //
 // Gzip adapter: this process is an ACTIVE verification process and never loads the historical gzip OS-byte adapter. Only
@@ -89,9 +89,9 @@ function fixture({ harness = false, policy, repo = false } = {}) {
   fs.cpSync(path.join(ROOT, "scripts"), path.join(F, "scripts"), { recursive: true });
   P.exportHistoricalSource(F, ["--git-dir=" + GIT_DIR]);
   for (const f of HIST_INPUTS) { fs.mkdirSync(path.dirname(path.join(F, f)), { recursive: true }); fs.copyFileSync(path.join(ROOT, f), path.join(F, f)); }
-  if (harness) for (const h of ["mcfitur34", "mcfitur35a", "mcfitur36p0a"]) fs.cpSync(path.join(ROOT, "alat-uji", h), path.join(F, "alat-uji", h), { recursive: true, filter: (s) => !/[\\/]work([\\/]|$)/.test(path.relative(path.join(ROOT, "alat-uji", h), s)) });
+  if (harness) for (const h of ["mcfitur34", "mcfitur35a", "mcfitur36p0a", "mcfitur36"]) fs.cpSync(path.join(ROOT, "alat-uji", h), path.join(F, "alat-uji", h), { recursive: true, filter: (s) => !/[\\/]work([\\/]|$)/.test(path.relative(path.join(ROOT, "alat-uji", h), s)) });
   if (policy !== undefined) setFixturePolicy(F, policy === "active");
-  fs.writeFileSync(path.join(F, ".gitignore"), "dist/\nalat-uji/mcfitur34/work/\nalat-uji/mcfitur35a/work/\nalat-uji/mcfitur36p0a/work/\n");
+  fs.writeFileSync(path.join(F, ".gitignore"), "dist/\nalat-uji/mcfitur34/work/\nalat-uji/mcfitur35a/work/\nalat-uji/mcfitur36p0a/work/\nalat-uji/mcfitur36/work/\n");
   if (repo) { gitIn(F, ["init", "-q"]); gitIn(F, ["add", "-A"]); gitIn(F, ["commit", "-q", "--no-verify", "-m", "fixture"]); }
   return F;
 }
@@ -517,6 +517,42 @@ try {
     ok(v(good()).length === 0 && accepted.length === 0,
       `T5.6 MCFITUR-36-P0A evidence (A11): complete passing evidence accepted; missing, malformed, failed, stale, foreign, incomplete, skipped or mutation-less evidence rejected (${Object.keys(cases).length} cases)`,
       accepted.length ? "accepted: " + accepted.join(", ") : `${Object.keys(cases).length}/${Object.keys(cases).length} rejected; valid: ${JSON.stringify(v(good()))}`);
+  }
+  // T5.7 — MCFITUR-36 focused polling evidence (alat-uji/mcfitur36/evidence.mjs, mandatory part of A5): missing, malformed,
+  // failed, incomplete, skipped, stale, foreign or working-copy evidence is rejected; every required scenario and mutant is
+  // required by id; surviving or missing mutants never count as PASS
+  {
+    const EV = await import(pathToFileURL(path.join(ROOT, "alat-uji", "mcfitur36", "evidence.mjs")).href);
+    const exp = { scenarios: 2, checks: 3, mutants: 2 }, scenarioIds = ["S01", "S02"], mutantIds = ["MU1", "MU2"];
+    const good = () => ({ suite: EV.POLLING_SUITE, runId: "run-1", source: "artifact", artifact: { sha256: "a".repeat(64) }, ok: true, summary: { scenarios: 2, pass: 2, fail: 0, checks: 3, failedChecks: 0 }, mutation: { total: 2, killed: 2, rows: [{ id: "MU1", ok: true, failedScenarios: ["S01"] }, { id: "MU2", ok: true, failedScenarios: ["S02"] }] }, results: [{ id: "S01", ok: true, checks: [{ ok: true }, { ok: true }] }, { id: "S02", ok: true, checks: [{ ok: true }] }] });
+    const v = (j) => EV.pollingEvidenceErrors(j, { runId: "run-1", artifactSha256: "a".repeat(64), expect: exp, scenarioIds, mutantIds });
+    const mut = (f) => { const j = good(); f(j); return j; };
+    const cases = {
+      missing: v(null), array: v([good()]), primitive: v("PASS"),
+      otherSuite: v(mut((j) => { j.suite = "mcfitur36p0a/test-alert-recipients"; })),
+      failedRun: v(mut((j) => { j.ok = false; j.summary.pass = 1; j.summary.fail = 1; j.results[1].ok = false; })),
+      failedCheckOnly: v(mut((j) => { j.results[0].checks[1].ok = false; })),
+      stale: v(mut((j) => { j.runId = "run-0"; })), noRunId: v(mut((j) => { delete j.runId; })),
+      otherArtifact: v(mut((j) => { j.artifact.sha256 = "b".repeat(64); })), noArtifact: v(mut((j) => { delete j.artifact; })),
+      workingCopy: v(mut((j) => { j.source = "decoded-working-copy"; })),
+      fewerScenarios: v(mut((j) => { j.results.pop(); j.summary.scenarios = 1; j.summary.pass = 1; j.summary.checks = 2; })),
+      requiredScenarioRenamed: v(mut((j) => { j.results[1].id = "S99"; })),
+      summaryMissing: v(mut((j) => { delete j.summary; })), resultsMissing: v(mut((j) => { delete j.results; })),
+      skippedScenario: v(mut((j) => { j.results[1] = { id: "S02", ok: true, skipped: true, checks: [{ ok: true }] }; })),
+      emptyChecks: v(mut((j) => { j.results[1] = { id: "S02", ok: true, checks: [] }; })),
+      duplicateIds: v(mut((j) => { j.results[1].id = "S01"; })),
+      mutationMissing: v(mut((j) => { delete j.mutation; })),
+      mutantSurvived: v(mut((j) => { j.mutation.killed = 1; j.mutation.rows[1].ok = false; })),
+      mutantWithoutDetectingScenario: v(mut((j) => { j.mutation.rows[1].failedScenarios = []; })),
+      mutantRowsMissing: v(mut((j) => { j.mutation.rows = []; })),
+      requiredMutantRenamed: v(mut((j) => { j.mutation.rows[1].id = "MU9"; })),
+      fewerMutants: v(mut((j) => { j.mutation.total = 1; j.mutation.killed = 1; j.mutation.rows.pop(); })),
+    };
+    const accepted = Object.entries(cases).filter(([, e]) => !e.length).map(([k]) => k);
+    const real = EV.POLLING_EXPECT.scenarios === EV.POLLING_SCENARIOS.length && EV.POLLING_EXPECT.mutants === EV.POLLING_MUTANTS.length && EV.POLLING_SCENARIOS.length === 25 && EV.POLLING_MUTANTS.length === 6 && EV.POLLING_EXPECT.checks === 48;
+    ok(v(good()).length === 0 && accepted.length === 0 && real,
+      `T5.7 MCFITUR-36 polling evidence (A5): complete passing evidence accepted; missing, malformed, failed, stale, foreign, working-copy, incomplete, skipped or mutation-less evidence rejected (${Object.keys(cases).length} cases); required 25 scenarios / 48 checks / 6 mutants`,
+      accepted.length ? "accepted: " + accepted.join(", ") : `${Object.keys(cases).length}/${Object.keys(cases).length} rejected; valid: ${JSON.stringify(v(good()))}; required set ok: ${real}`);
   }
 } catch (e) {
   ok(false, "transition test aborted", e.stack || e.message);

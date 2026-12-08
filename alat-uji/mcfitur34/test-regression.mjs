@@ -4,7 +4,10 @@
 //
 // usage (from notion-setup/, after `node scripts/build.mjs`):  node alat-uji/mcfitur34/test-regression.mjs
 //   env MC34_DIST=<file> tests another generated artifact (used by the negative-path tests with temp copies).
-import { F, ROOT, loadArtifact, loadInstrumented, scenario, warmup, members, GOOGLE, notifs, proj, nmail, projSeed, writeResult, fmt, unhandledRejections } from "./lib.mjs";
+import fs from "node:fs";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { F, ROOT, RUN_ID, artifactPath, loadArtifact, loadInstrumented, scenario, warmup, members, GOOGLE, notifs, proj, nmail, projSeed, writeResult, fmt, unhandledRejections } from "./lib.mjs";
 import { decodeAppJs, count, POLL_ANCHORS, STOP_ANCHOR, simulate } from "./frontend.mjs";
 
 const t0 = performance.now();
@@ -274,7 +277,8 @@ const js = decodeAppJs(A.bytes);
 const fe = [];
 for (const [k, a] of Object.entries(POLL_ANCHORS)) fe.push({ ok: count(js, a) === 1, label: `static: ${k} polling statement present exactly once (interval constant in the anchor)` });
 fe.push({ ok: count(js, STOP_ANCHOR) === 1 && count(js, "clearInterval(mc19S.timer);clearInterval(mc19S.rdT)") === 1 && count(js, "clearInterval(window.__mcXpoll)") >= 2, label: "static: mc31Stop clears notif, ping, forum and Hari H timers" });
-const expectSim = { notif: { visible: 31, hidden: 1 }, ping: { visible: 61, hidden: 1 }, forum: { visible: 81 }, harih: { visible: 180 } };
+// MCFITUR-36: forum hidden = the initial read POST only; Hari H hidden = no request (visible counts unchanged)
+const expectSim = { notif: { visible: 31, hidden: 1 }, ping: { visible: 61, hidden: 1 }, forum: { visible: 81, hidden: 1 }, harih: { visible: 180, hidden: 0 } };
 for (const [mech, vis] of Object.entries(expectSim))
   for (const [v, n] of Object.entries(vis)) {
     const s = await simulate(js, mech, 60, v);
@@ -282,6 +286,26 @@ for (const [mech, vis] of Object.entries(expectSim))
     fe.push({ ok: s.activeTimersAfterDoubleStart === 1, label: `simulated: starting ${mech} twice leaves exactly 1 timer (${v})`, info: s.activeTimersAfterDoubleStart });
   }
 results.push({ category: "G", area: "frontend polling", section13: 9, id: "FE-polling", ok: fe.every((c) => c.ok), checks: fe, metrics: null });
+
+// ======================================================================= MCFITUR-36 focused polling verification — category G (mandatory in A5)
+// alat-uji/mcfitur36/test-polling.mjs runs on THIS artifact (same MC34_DIST, same run id) in a child process; its evidence
+// must be complete, passing, fresh and for this artifact (alat-uji/mcfitur36/evidence.mjs). One check per focused scenario
+// and per mutation-detection case, plus the evidence validation itself; a missing or rejected evidence file fails A5.
+{
+  // loaded here (not statically) so that a missing MCFITUR-33 fixture still fails the suite at load time with its own error (N29)
+  const { POLLING_SUITE, pollingEvidenceErrors } = await import("../mcfitur36/evidence.mjs");
+  const ev = path.join(ROOT, "alat-uji", "mcfitur36", "work", "polling-results.json");
+  const started = performance.timeOrigin + performance.now() - 1; // real time (lib.mjs installs a fixture Date)
+  const r = spawnSync(process.execPath, [path.join(ROOT, "alat-uji", "mcfitur36", "test-polling.mjs")], { cwd: ROOT, env: { ...process.env, MC34_RUN_ID: RUN_ID, MC34_DIST: artifactPath() }, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 10 * 60e3 });
+  let j = null, readErr = null;
+  try { if (!(fs.statSync(ev).mtimeMs > started)) throw new Error("stale evidence file"); j = JSON.parse(fs.readFileSync(ev, "utf8")); } catch (e) { readErr = e.message; }
+  const errs = readErr ? [readErr] : pollingEvidenceErrors(j, { runId: RUN_ID, artifactSha256: A.meta.sha256 });
+  const pc = [{ ok: r.status === 0, label: `${POLLING_SUITE} exits 0`, info: r.status === 0 ? undefined : String(r.status) + " " + ((r.stdout || "") + (r.stderr || "")).trim().split("\n").slice(-3).join(" | ") }];
+  pc.push({ ok: !errs.length, label: "focused polling evidence complete, passing, from this run and for this artifact", info: errs.length ? errs.slice(0, 3).join("; ") : undefined });
+  for (const x of (j && j.results) || []) pc.push({ ok: x.ok === true, label: `focused ${x.id}: ${x.title} (${x.checks.length} checks)` });
+  for (const m of (j && j.mutation && j.mutation.rows) || []) pc.push({ ok: m.ok === true, label: `mutant ${m.id} detected (${m.what})`, info: m.ok ? m.failedScenarios.join(",") : m.error || "not detected" });
+  results.push({ category: "G", area: "frontend polling (MCFITUR-36 visibility-aware)", section13: 9, id: "FE-visibility-polling", ok: pc.every((c) => c.ok), checks: pc, metrics: j ? { focusedScenarios: j.summary.scenarios, focusedChecks: j.summary.checks, mutantsDetected: j.mutation.killed } : null });
+}
 
 // ======================================================================= report
 const pass = results.filter((r) => r.ok).length, failN = results.length - pass;

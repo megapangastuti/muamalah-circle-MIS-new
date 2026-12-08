@@ -20,8 +20,10 @@
 //      assets, source structure, validated provenance, determinism, freshness; 22 checks)
 //   A3 generated-artifact smoke test (alat-uji/mcfitur31/test-dist.mjs, 31 checks)
 //   A4 dist-compatibility legacy mode (5 mixed suites, 587 checks executed: 567 passed + declared divergences, 0 failed,
-//      20 skipped; Track A equivalents 9/9; declared divergences only through approved registry entries)
-//   A5 functional regression (test-regression.mjs)   A6 resource regression (test-resources.mjs)
+//      20 skipped; Track A equivalents 10/10; declared divergences only through approved registry entries)
+//   A5 functional regression (test-regression.mjs; since MCFITUR-36 it includes the mandatory focused polling verification
+//      alat-uji/mcfitur36/test-polling.mjs, evidence validated by alat-uji/mcfitur36/evidence.mjs — no separate stage)
+//   A6 resource regression (test-resources.mjs)
 //   A7 known-issue characterization (test-known-issues.mjs)   A8 original negative paths (test-negative.mjs --only original)
 //   A9 transition tests (scripts/tests/transition.test.mjs: provenance, staleness, release eligibility, isolation)
 //   A10 MCFITUR-35A notification integrity (alat-uji/mcfitur35a/test-notif-integrity.mjs: focused correctness scenarios and
@@ -57,6 +59,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { verifyGzipProvenance, readGzipLog } from "../alat-uji/mcfitur34/gzip-os-adapter.mjs";
 import { notifIntegrityEvidenceErrors } from "../alat-uji/mcfitur35a/evidence.mjs";
 import { runtimeConfigEvidenceErrors } from "../alat-uji/mcfitur36p0a/evidence.mjs";
+import { pollingEvidenceErrors, POLLING_EXPECT } from "../alat-uji/mcfitur36/evidence.mjs";
 import { SOURCE_OF_TRUTH, sourceIdentity, provenancePath, STEP_STATUS, POLICY_STEP, POLICY_STEP_NOT_APPLICABLE_REASON, evaluateGateSteps } from "./source-policy.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -70,16 +73,19 @@ const RUN_ID = `${new Date().toISOString().replace(/[:.]/g, "")}-${process.pid}`
 const CANON = { bytes: 1362976, sha256: "6ef747134808b376ea00829387d606205c06d9924267cd8748d8733ff5ac6ab0" };
 // Expected counts. A change here is a reviewed change (never automatic).
 // exact number of transition tests (scripts/tests/transition.test.mjs); T3.16 and T5.5 added by MCFITUR-35A, T5.6 by
-// MCFITUR-36-P0A
-const TRANSITION_PASS = 50;
+// MCFITUR-36-P0A, T5.7 by MCFITUR-36 (A5 polling evidence)
+const TRANSITION_PASS = 51;
 const EXPECT = {
   historicalArtifact: [17, 0], identityNeg: [27, 0], historical: [666, 0, 23], adapter: { cases: 0, failed: 0, adapterCases: 13, adapterFailed: 0 },
-  activeArtifact: [22, 0], testDist: [31, 0, 0], dist: { executed: 587, passedPlusDeclared: 567, failed: 0, skipped: 20 }, equivalents: 9,
-  regression: { scenarios: 33, failed: 0, checks: 119, checksFailed: 0, exact: 31, instrumented: 1, frontend: 1 },
+  activeArtifact: [22, 0], testDist: [31, 0, 0], dist: { executed: 587, passedPlusDeclared: 567, failed: 0, skipped: 20 }, equivalents: 10,
+  // MCFITUR-36: + FE-polling hidden counts for forum and Hari H (4 checks) + scenario FE-visibility-polling (33 checks: exit,
+  // evidence, 25 focused scenarios, 6 mutants), whose evidence is validated separately below (POLLING_EXPECT)
+  regression: { scenarios: 34, failed: 0, checks: 156, checksFailed: 0, exact: 31, instrumented: 1, frontend: 2 },
   resources: { scenarios: 31, assertions: 101, exact: 14, budget: 58, characterized: 29, failed: 0, reviewRequired: 0 },
   // MCFITUR-35A lifecycle (known-issues.json): KI-01 resolved (RESOLVED — VERIFIED, correctness evidence A10), KI-02 and
-  // KI-03 partially mitigated (still open, reproduced); the other 7 unchanged
-  knownIssues: { entries: 10, reproduced: 9, partiallyMitigated: 2, resolvedVerified: 1, reviewRequired: 0, failed: 0 },
+  // KI-03 partially mitigated (still open, reproduced); MCFITUR-36: CH-01 resolved in simulation, browser check pending
+  // (RESOLVED — SIMULATION VERIFIED (BROWSER PENDING), not counted as resolvedVerified); the other 6 unchanged
+  knownIssues: { entries: 10, reproduced: 8, partiallyMitigated: 2, resolvedVerified: 1, resolvedPendingBrowser: 1, reviewRequired: 0, failed: 0 },
   negative: { cases: 30, failed: 0, adapterCases: 0, adapterFailed: 0 },
   transition: [TRANSITION_PASS, 0],
   notifIntegrity: { scenarios: 46, checks: 191, resourceWorkloads: 9, resourceAssertions: 63 },
@@ -91,7 +97,7 @@ const EXPECT = {
 };
 const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
 const env = { ...process.env, MC34_RUN_ID: RUN_ID };
-for (const k of ["MC34_DIST", "MC34_RESOURCE_BASELINE", "MC34_KNOWN_ISSUES", "MC34_GZIP_LOG", "MC34_GZIP_CONTEXT", "MC34_LEGACY_REGISTRY", "MC34_PROVENANCE", "MC34_SUITE", "MC36_MUTANT"]) delete env[k];
+for (const k of ["MC34_DIST", "MC34_RESOURCE_BASELINE", "MC34_KNOWN_ISSUES", "MC34_GZIP_LOG", "MC34_GZIP_CONTEXT", "MC34_LEGACY_REGISTRY", "MC34_PROVENANCE", "MC34_SUITE", "MC36_MUTANT", "MC36_POLLING_OUT"]) delete env[k];
 const GZIP_IMPORT = "--import=" + pathToFileURL(path.join(ROOT, "alat-uji", "mcfitur34", "gzip-os-adapter.mjs")).href + "?install"; // file URL: no spaces
 if ((process.env.NODE_OPTIONS || "").includes("gzip-os-adapter")) { console.error("FAIL  NODE_OPTIONS already loads the gzip adapter: it must be added per historical step only"); process.exit(2); }
 const GZIP_DIR = path.join(W34, "gzip-provenance", RUN_ID); // run-specific, git-ignored
@@ -107,7 +113,7 @@ function fingerprint() {
   const h = crypto.createHash("sha256"), files = [];
   const walk = (d) => { if (!fs.existsSync(d)) return; for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) { if (e.name !== "work" && e.name !== "node_modules") walk(p); } else files.push(p); } };
   for (const f of fs.readdirSync(ROOT)) if (/^worker.*\.js$/.test(f)) files.push(path.join(ROOT, f));
-  ["src", "alat-uji/mcfitur31", "alat-uji/mcfitur33", "alat-uji/mcfitur34", "alat-uji/mcfitur35a", "alat-uji/mcfitur36p0a", "scripts"].forEach((d) => walk(path.join(ROOT, d)));
+  ["src", "alat-uji/mcfitur31", "alat-uji/mcfitur33", "alat-uji/mcfitur34", "alat-uji/mcfitur35a", "alat-uji/mcfitur36p0a", "alat-uji/mcfitur36", "scripts"].forEach((d) => walk(path.join(ROOT, d)));
   files.sort().forEach((f) => h.update(path.relative(ROOT, f) + "\0" + sha(fs.readFileSync(f)) + "\n"));
   return { count: files.length, digest: h.digest("hex") };
 }
@@ -254,7 +260,12 @@ if (RUN_A) {
     const net = j.results.reduce((a, r) => a + (r.metrics?.unexpectedNetwork || 0), 0);
     if (net) throw new Error(`unexpected network access: ${net}`);
     if (j.unhandledRejections) throw new Error(`unhandled rejections: ${j.unhandledRejections}`);
-    return { detail: `${j.summary.passed}/${j.summary.scenarios} scenarios, ${j.summary.checks} checks, unexpected network 0`, summary: j.summary };
+    // MCFITUR-36 focused polling verification (mandatory part of A5): fresh, complete, passing evidence for THIS artifact
+    const pj = freshJson(path.join(ROOT, "alat-uji", "mcfitur36", "work", "polling-results.json"), s);
+    const perr = pollingEvidenceErrors(pj, { runId: RUN_ID, artifactSha256: ART.sha256, expect: POLLING_EXPECT });
+    if (perr.length) throw new Error("MCFITUR-36 polling evidence rejected: " + perr.join("; "));
+    if (!j.results.some((r) => r.id === "FE-visibility-polling" && r.ok)) throw new Error("scenario FE-visibility-polling missing or failed");
+    return { detail: `${j.summary.passed}/${j.summary.scenarios} scenarios, ${j.summary.checks} checks, unexpected network 0; MCFITUR-36 polling ${pj.summary.pass}/${pj.summary.scenarios} scenarios, ${pj.summary.checks} checks, mutants ${pj.mutation.killed}/${pj.mutation.total}`, summary: { ...j.summary, polling: { ...pj.summary, mutantsKilled: pj.mutation.killed, mutants: pj.mutation.total } } };
   }, { skip: needBuild, readsArtifact: true });
   step("A6", "active", "resource regression", [path.join(ROOT, "alat-uji", "mcfitur34", "test-resources.mjs")], (out, s) => {
     const j = freshJson(path.join(W34, "resource-results.json"), s);
@@ -268,7 +279,7 @@ if (RUN_A) {
     const j = freshJson(path.join(W34, "known-issue-results.json"), s);
     artifactSha("known issues", j.artifact?.sha256);
     same("known-issues", j.summary, EXPECT.knownIssues);
-    return { detail: `${j.summary.reproduced}/${j.summary.entries} KNOWN ISSUE REPRODUCED (not correctness passes; ${j.summary.partiallyMitigated} partially mitigated), ${j.summary.resolvedVerified} RESOLVED — VERIFIED`, summary: j.summary };
+    return { detail: `${j.summary.reproduced}/${j.summary.entries} KNOWN ISSUE REPRODUCED (not correctness passes; ${j.summary.partiallyMitigated} partially mitigated), ${j.summary.resolvedVerified} RESOLVED — VERIFIED, ${j.summary.resolvedPendingBrowser} RESOLVED — SIMULATION VERIFIED (BROWSER PENDING)`, summary: j.summary };
   }, { skip: needBuild, readsArtifact: true });
   step("A8", "active", "original negative-path verification", [path.join(ROOT, "alat-uji", "mcfitur34", "test-negative.mjs"), "--only", "original"], (out, s) => {
     const j = freshJson(path.join(W34, "negative-results-original.json"), s);
