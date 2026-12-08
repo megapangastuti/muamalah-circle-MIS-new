@@ -12,6 +12,11 @@
 //     'partially-mitigated' stay open: KNOWN ISSUE REPRODUCED (partially mitigated). An entry with lifecycle 'resolved' is
 //     RESOLVED — VERIFIED only when observation and mitigation match AND the correctness rule holds; anything else is
 //     BEHAVIOR CHANGED — REVIEW REQUIRED. Its correctness evidence (mandatory step A10) is listed in the result.
+//   MCFITUR-36 (approval MCFITUR-36-PHASE-3-RECONSTRUCTION-OWNER-APPROVAL): lifecycle 'resolved-pending-browser' is for an
+//     entry whose removal criteria need a simulation AND a browser check (CH-01). On the active artifact it is reported as
+//     RESOLVED — SIMULATION VERIFIED (BROWSER PENDING) only when the observation equals 'expected' and the correctness rule
+//     holds; it is NOT counted as RESOLVED — VERIFIED (nor as reproduced) and needs 'browserVerification' (the pending
+//     manual check). Promoting it to 'resolved' after the browser check is a separate reviewed registry change.
 //
 // usage: node alat-uji/mcfitur34/test-known-issues.mjs
 //   env MC34_DIST=<file> · env MC34_KNOWN_ISSUES=<file> (negative-path tests)
@@ -27,9 +32,10 @@ const REG = JSON.parse(fs.readFileSync(regFile, "utf8")).entries;
 const A = await loadArtifact();
 const REFERENCE_SHA = JSON.parse(fs.readFileSync(path.join(HERE, "historical-only.json"), "utf8")).activeReference.sha256;
 const CANONICAL = A.meta.sha256 === REFERENCE_SHA;
-const LIFECYCLES = new Set(["open", "partially-mitigated", "resolved"]);
-const badLife = Object.entries(REG).filter(([, e]) => (e.lifecycle !== undefined && !LIFECYCLES.has(e.lifecycle)) || (e.lifecycle && e.lifecycle !== "open" && (!e.historicalExpected || !e.approval || !Array.isArray(e.correctnessEvidence) || !e.correctnessEvidence.length)) || (e.lifecycle === "resolved" && !e.mitigationExpected)).map(([k]) => k);
-if (badLife.length) { console.error("FAIL  invalid lifecycle record (unknown lifecycle, or mitigated/resolved without historicalExpected, approval, correctnessEvidence; resolved without mitigationExpected): " + badLife.join(", ")); process.exit(1); }
+const LIFECYCLES = new Set(["open", "partially-mitigated", "resolved", "resolved-pending-browser"]);
+const PENDING = "RESOLVED — SIMULATION VERIFIED (BROWSER PENDING)";
+const badLife = Object.entries(REG).filter(([, e]) => (e.lifecycle !== undefined && !LIFECYCLES.has(e.lifecycle)) || (e.lifecycle && e.lifecycle !== "open" && (!e.historicalExpected || !e.approval || !Array.isArray(e.correctnessEvidence) || !e.correctnessEvidence.length)) || (e.lifecycle === "resolved" && !e.mitigationExpected) || (e.lifecycle === "resolved-pending-browser" && (typeof e.browserVerification !== "string" || !e.browserVerification.trim()))).map(([k]) => k);
+if (badLife.length) { console.error("FAIL  invalid lifecycle record (unknown lifecycle, or mitigated/resolved without historicalExpected, approval, correctnessEvidence; resolved without mitigationExpected; resolved-pending-browser without browserVerification): " + badLife.join(", ")); process.exit(1); }
 // MCFITUR-35A aggregate PII-free server-side summary (one log line per notification fan-out)
 const SUM_RE = /^MCFITUR-35A notifikasi tidak lengkap: (\{.*\})$/;
 const summariesOf = (s) => (s.logs || []).map((l) => String(l).match(SUM_RE)).filter(Boolean).map((m) => JSON.parse(m[1]));
@@ -173,18 +179,19 @@ for (const [id, e] of Object.entries(REG)) {
   if (!s.ok || !s.observed) status = "FAIL";
   else if (!deepEq(s.observed, expected) || !mitigationOk) status = "BEHAVIOR CHANGED — REVIEW REQUIRED";
   else if (!historical && lifecycle === "resolved") status = isCorrect ? "RESOLVED — VERIFIED" : "BEHAVIOR CHANGED — REVIEW REQUIRED";
+  else if (!historical && lifecycle === "resolved-pending-browser") status = isCorrect ? PENDING : "BEHAVIOR CHANGED — REVIEW REQUIRED";
   else status = "KNOWN ISSUE REPRODUCED";
-  rows.push({ id, title: e.title, source: e.source, ticket: e.ticket, classification: e.classification, category: s.category || "F (exact artifact)", lifecycle, comparedWith: historical ? "historicalExpected (canonical artifact)" : "expected (active artifact)", status, possiblyFixed: isCorrect, expected, observed: s.observed, historicalExpected: e.historicalExpected, mitigationExpected: mitigationRequired ? e.mitigationExpected : undefined, mitigationObserved: mitigationRequired ? s.mitigation ?? null : undefined, correctnessEvidence: e.correctnessEvidence, failedChecks: (s.checks || []).filter((c) => !c.ok) });
+  rows.push({ id, title: e.title, source: e.source, ticket: e.ticket, classification: e.classification, category: s.category || "F (exact artifact)", lifecycle, comparedWith: historical ? "historicalExpected (canonical artifact)" : "expected (active artifact)", status, possiblyFixed: isCorrect, expected, observed: s.observed, historicalExpected: e.historicalExpected, mitigationExpected: mitigationRequired ? e.mitigationExpected : undefined, mitigationObserved: mitigationRequired ? s.mitigation ?? null : undefined, correctnessEvidence: e.correctnessEvidence, browserVerification: e.browserVerification, failedChecks: (s.checks || []).filter((c) => !c.ok) });
 }
 for (const r of rows) {
-  const tag = r.status === "KNOWN ISSUE REPRODUCED" ? "KNOWN" : r.status === "RESOLVED — VERIFIED" ? "RESOLVED" : r.status === "FAIL" ? "FAIL" : "REVIEW";
-  const note = r.status === "KNOWN ISSUE REPRODUCED" && r.lifecycle === "partially-mitigated" ? " (partially mitigated — still open; mitigation verified)" : r.status === "RESOLVED — VERIFIED" ? ` (correctness evidence: ${(r.correctnessEvidence || []).join("; ")})` : r.possiblyFixed && r.status !== "KNOWN ISSUE REPRODUCED" ? " (correct behaviour observed — possible fix)" : "";
+  const tag = r.status === "KNOWN ISSUE REPRODUCED" ? "KNOWN" : r.status === "RESOLVED — VERIFIED" ? "RESOLVED" : r.status === PENDING ? "PENDING" : r.status === "FAIL" ? "FAIL" : "REVIEW";
+  const note = r.status === "KNOWN ISSUE REPRODUCED" && r.lifecycle === "partially-mitigated" ? " (partially mitigated — still open; mitigation verified)" : r.status === "RESOLVED — VERIFIED" ? ` (correctness evidence: ${(r.correctnessEvidence || []).join("; ")})` : r.status === PENDING ? ` (simulation evidence: ${(r.correctnessEvidence || []).join("; ")}; browser check: ${r.browserVerification})` : r.possiblyFixed && r.status !== "KNOWN ISSUE REPRODUCED" ? " (correct behaviour observed — possible fix)" : "";
   console.log(fmt(tag, `${r.id} ${r.title}  [${r.status}]${note}`));
   if (r.historicalExpected && !CANONICAL) console.log(`           historical (canonical MCFITUR-31) ${JSON.stringify(r.historicalExpected)} — preserved; compared only when this suite runs on the canonical artifact (not in this run)`);
-  if (r.status !== "KNOWN ISSUE REPRODUCED" && r.status !== "RESOLVED — VERIFIED") console.log(`           expected ${JSON.stringify(r.expected)}\n           observed ${JSON.stringify(r.observed)}${r.mitigationExpected ? `\n           mitigation expected ${JSON.stringify(r.mitigationExpected)} observed ${JSON.stringify(r.mitigationObserved)}` : ""}`);
+  if (r.status !== "KNOWN ISSUE REPRODUCED" && r.status !== "RESOLVED — VERIFIED" && r.status !== PENDING) console.log(`           expected ${JSON.stringify(r.expected)}\n           observed ${JSON.stringify(r.observed)}${r.mitigationExpected ? `\n           mitigation expected ${JSON.stringify(r.mitigationExpected)} observed ${JSON.stringify(r.mitigationObserved)}` : ""}`);
   for (const c of r.failedChecks) console.log("           ✗ " + c.label + (c.info ? "  — " + c.info : ""));
 }
 const cnt = (s) => rows.filter((r) => r.status === s).length;
-const file = writeResult("known-issue-results", { suite: "test-known-issues", artifact: A.meta, registry: path.basename(regFile), canonical: CANONICAL, summary: { entries: rows.length, reproduced: cnt("KNOWN ISSUE REPRODUCED"), partiallyMitigated: rows.filter((r) => r.status === "KNOWN ISSUE REPRODUCED" && r.lifecycle === "partially-mitigated").length, resolvedVerified: cnt("RESOLVED — VERIFIED"), reviewRequired: cnt("BEHAVIOR CHANGED — REVIEW REQUIRED"), failed: cnt("FAIL") }, elapsedMs: Math.round(performance.now() - t0), rows });
-console.log(`\n${cnt("KNOWN ISSUE REPRODUCED")}/${rows.length} KNOWN ISSUE REPRODUCED (not correctness passes), ${cnt("RESOLVED — VERIFIED")} RESOLVED — VERIFIED, ${cnt("BEHAVIOR CHANGED — REVIEW REQUIRED")} review required, ${cnt("FAIL")} FAIL [${CANONICAL ? "canonical artifact: historical expectations" : "active artifact"}] → ${file}`);
-process.exit(cnt("KNOWN ISSUE REPRODUCED") + cnt("RESOLVED — VERIFIED") === rows.length ? 0 : 1);
+const file = writeResult("known-issue-results", { suite: "test-known-issues", artifact: A.meta, registry: path.basename(regFile), canonical: CANONICAL, summary: { entries: rows.length, reproduced: cnt("KNOWN ISSUE REPRODUCED"), partiallyMitigated: rows.filter((r) => r.status === "KNOWN ISSUE REPRODUCED" && r.lifecycle === "partially-mitigated").length, resolvedVerified: cnt("RESOLVED — VERIFIED"), resolvedPendingBrowser: cnt(PENDING), reviewRequired: cnt("BEHAVIOR CHANGED — REVIEW REQUIRED"), failed: cnt("FAIL") }, elapsedMs: Math.round(performance.now() - t0), rows });
+console.log(`\n${cnt("KNOWN ISSUE REPRODUCED")}/${rows.length} KNOWN ISSUE REPRODUCED (not correctness passes), ${cnt("RESOLVED — VERIFIED")} RESOLVED — VERIFIED, ${cnt(PENDING)} ${PENDING}, ${cnt("BEHAVIOR CHANGED — REVIEW REQUIRED")} review required, ${cnt("FAIL")} FAIL [${CANONICAL ? "canonical artifact: historical expectations" : "active artifact"}] → ${file}`);
+process.exit(cnt("KNOWN ISSUE REPRODUCED") + cnt("RESOLVED — VERIFIED") + cnt(PENDING) === rows.length ? 0 : 1);
