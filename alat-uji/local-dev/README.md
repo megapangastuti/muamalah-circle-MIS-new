@@ -76,7 +76,7 @@ node scripts/verify-all.mjs --track all
   memakai data sementara. Hasil yang diharapkan:
   - Fase 1: 85 PASS, 0 FAIL, 1 NOT VERIFIED;
   - Fase 2: 60 PASS, 0 FAIL, 1 NOT VERIFIED.
-- `verify-all` adalah regresi utama proyek. Hasil yang diharapkan: 13 PASS, 0 FAIL, 0 NOT RUN, 1 NOT APPLICABLE.
+- `verify-all` adalah regresi utama proyek. Ikuti `MANDATORY_STEPS` dan `evaluateGateSteps()` di `scripts/source-policy.mjs`: setiap tahap wajib PASS, 0 FAIL, 0 NOT RUN, dan P1 NOT APPLICABLE setelah G5. Lihat `docs/DEVELOPER_GUIDE.md` untuk alias root dan batas penggunaan tes.
 
 ## 6. Menghapus data lokal (reset)
 

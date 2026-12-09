@@ -241,6 +241,8 @@ Detail lengkap ada di Notion (Peta Fitur → 🆕 Riwayat Perubahan) dan di `CLA
 
 ### Sumber kebenaran (Engineering Gate G1–G5) — **G5 aktif dan terintegrasi** (7 Des 2026: PR #12 ke `development`, PR #13 ke `main`; CI hosted `verify-all (generated artifact)` success)
 
+Untuk onboarding dan perintah developer saat ini, lihat `docs/DEVELOPER_GUIDE.md`; untuk serah terima operasional lihat `docs/PRODUCTION_HANDOVER.md`. Browser UAT dilakukan terpisah oleh pemilik.
+
 > **Pembaruan 7 Des 2026:**
 > - Sumber pengembangan otoritatif adalah `src/legacy/`.
 > - Snapshot rilis baru hanya lewat `scripts/release.mjs`. Deploy tetap manual dan butuh persetujuan pemilik.
@@ -253,14 +255,14 @@ Detail lengkap ada di Notion (Peta Fitur → 🆕 Riwayat Perubahan) dan di `CLA
 - Baseline historis MCFITUR-31 (`worker-v2-MCFITUR-31.js`, `6ef74713…`, 1.362.976 byte) tetap immutable dan dikunci oleh Track H.
 - Gerbang wajib: `node scripts/verify-all.mjs`, sama dengan `--track all`:
   - **Track H** (`--track historical`, H1–H4): baseline MCFITUR-31 yang immutable, direkonstruksi dari tree Git tersemat;
-  - **Track A** (`--track active`, A1–A9): artefak `dist/worker.js` saat ini beserta catatan provenance-nya, tanpa syarat hash MCFITUR-31;
+  - **Track A** (`--track active`, A1–A11 saat ini): artefak `dist/worker.js` saat ini beserta catatan provenance-nya, tanpa syarat hash MCFITUR-31;
   - **P1** (gerbang identitas pra-aktivasi): sesudah G5 dicatat **NOT APPLICABLE**, tidak pernah dihitung PASS.
-  - Hasil wajib sesudah G5: **13 PASS, 0 FAIL, 0 NOT RUN, 1 NOT APPLICABLE**. Sebelum G5: 14 PASS.
+  - Hasil wajib mengikuti `MANDATORY_STEPS` dan `evaluateGateSteps()` di `scripts/source-policy.mjs`: semua tahap wajib PASS, 0 FAIL, 0 NOT RUN, dan P1 NOT APPLICABLE sesudah G5. Saat ini H1–H4 dan A1–A11 wajib.
 - Setiap perubahan sumber membuat cek historis lintas-build (minimal HC21) divergen. Perubahan itu hanya lulus dengan entri `declaredDivergences` yang punya alasan, scope sempit, dan referensi persetujuan manusia.
 - Snapshot rilis hanya dibuat oleh `node scripts/release.mjs --id <n>`. Snapshot **bukan** bukti deploy; deploy tetap manual dan butuh persetujuan: `docs/RELEASE_CHECKLIST.md` §H.
 - Rincian lengkap (tiga identitas, pemetaan asersi historis, provenance, checklist G5) ada di `docs/ENGINEERING-GATE-SOURCE-OF-TRUTH.md`.
 
-### Identity build dari fragmen (MCFITUR-32 F0)
+### Identity build dari fragmen (MCFITUR-32 F0 — catatan historis sebelum G5)
 
 Fondasi untuk modularisasi bertahap. **Belum menjadi sumber kebenaran:** baseline rilis tetap `worker-v2-MCFITUR-31.js` (sha256 `6ef74713…`, 1.362.976 byte), dan deploy tetap tempel manual. Semua perintah dijalankan dari `notion-setup/`, hanya memakai Node.js bawaan (tanpa dependensi).
 

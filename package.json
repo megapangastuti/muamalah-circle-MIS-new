@@ -1,0 +1,18 @@
+{
+  "name": "muamalah-circle-mis-developer-tools",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "npm --prefix alat-uji/local-dev run dev",
+    "smoke": "npm --prefix alat-uji/local-dev run smoke",
+    "test": "node scripts/verify-all.mjs --track all",
+    "test:full": "node scripts/verify-all.mjs --track all",
+    "test:quick": "node scripts/verify-all.mjs --quick",
+    "test:functional": "node alat-uji/mcfitur34/test-regression.mjs",
+    "test:resources": "node alat-uji/mcfitur34/test-resources.mjs",
+    "test:known-issues": "node alat-uji/mcfitur34/test-known-issues.mjs",
+    "test:notifications": "node alat-uji/mcfitur35a/test-notif-integrity.mjs",
+    "verify:artifact": "node scripts/verify-artifact.mjs --track active",
+    "release:check": "node scripts/release.mjs --check"
+  }
+}
