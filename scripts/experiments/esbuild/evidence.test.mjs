@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import { compare, validate, EXPECTED, SCENARIOS, STEPS } from './evidence.mjs';
+
+const context = { runId: '12345', attempt: 2, commit: 'a'.repeat(40), tree: 'b'.repeat(40), lockfileSha256: 'c'.repeat(64), identities: { source: { manifestSha256: 'd'.repeat(64), fragments: 37, fragmentsDigest: 'e'.repeat(64) }, testInputs: [{ path: 'fixture', sha256: 'f'.repeat(64) }] } };
+const make = (platform, nonce) => ({ format: 'mcfitur-42a-evidence/1', runId: context.runId, attempt: context.attempt, nonce, started: '2026-12-09T00:00:00.000Z', completed: '2026-12-09T00:01:00.000Z', git: { commit: context.commit, tree: context.tree }, platform, arch: 'x64', node: EXPECTED.node, esbuild: EXPECTED.esbuild, lockfileSha256: context.lockfileSha256, identities: structuredClone(context.identities), artifacts: structuredClone({ production: EXPECTED.production, experimental: EXPECTED.experimental }), steps: STEPS.map(id => ({ id, exitCode: 0, status: 'PASS' })), results: { initial: 'PASS', differential: 'PASS', workerd: 'PASS', scenarios: [...SCENARIOS], runtime: { preflight: 'PASS', syntheticSeed: true, unexpectedApplicationEgress: 0, statuses: { '/': 200, '/app.js': 200, '/app.css': 200, '/logo.png': 200, '/manifest.webmanifest': 200, '/api/me': 401 } } } });
+const linux = make('linux', '1'.repeat(32)), windows = make('win32', '2'.repeat(32));
+assert.deepEqual(compare([linux, windows], context), []);
+const bad = (name, mutate) => { const records = structuredClone([linux, windows]); mutate(records); assert(compare(records, context).length, name + ' must be rejected'); console.log('PASS', name); };
+bad('stale run', r => { r[0].runId = 'old'; });
+bad('missing platform', r => { r.pop(); });
+bad('duplicate platform', r => { r[1].platform = 'linux'; });
+bad('artifact hash', r => { r[0].artifacts.experimental.sha256 = '0'.repeat(64); });
+bad('artifact size', r => { r[0].artifacts.production.bytes++; });
+bad('source identity', r => { r[0].identities.source.fragmentsDigest = '0'.repeat(64); });
+bad('wrong Node', r => { r[0].node = 'v24.11.1'; });
+bad('wrong esbuild', r => { r[0].esbuild = '0.1.0'; });
+bad('failed subprocess', r => { r[0].steps[1].exitCode = 1; });
+bad('missing scenario', r => { r[0].results.scenarios.pop(); });
+bad('duplicate scenario', r => { r[0].results.scenarios[1] = r[0].results.scenarios[0]; });
+bad('preflight failure', r => { r[0].results.runtime.preflight = 'FAIL'; });
+bad('unexpected egress', r => { r[0].results.runtime.unexpectedApplicationEgress = 1; });
+bad('wrong workflow attempt', r => { r[0].attempt++; });
+bad('duplicate step', r => { r[0].steps[1].id = r[0].steps[0].id; });
+bad('missing route', r => { delete r[0].results.runtime.statuses['/app.js']; });
+assert(validate(null, context).length);
+console.log('PASS evidence validation');
