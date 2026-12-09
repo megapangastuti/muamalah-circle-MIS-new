@@ -315,7 +315,13 @@ function Da(a) {
       try {
         d = JSON.parse(y).error?.message || y;
       } catch {}
-      throw new Error("Google: " + d);
+      /* MCFITUR-37: HTTP status attached for callers (Ze); the message text is unchanged */
+      let er = new Error("Google: " + d);
+      try {
+        let reasons = JSON.parse(y).error?.errors;
+        if (Array.isArray(reasons) && reasons.length && reasons.every((v) => ["domainPolicy", "dailyLimitExceeded", "userRateLimitExceeded", "rateLimitExceeded"].includes(v?.reason))) er.googleReasons = reasons.map((v) => v.reason);
+      } catch {}
+      throw ((er.status = l.status), er);
     }
     return (l.headers.get("content-type") || "").includes("json") ? l.json() : l.text();
   }
@@ -510,7 +516,15 @@ ${r}\r
             `\r
 --${l}--`,
         });
-      if (!y.ok) throw new Error("Gmail batch " + y.status);
+      if (!y.ok) {
+        let er = new Error("Gmail batch " + y.status);
+        er.status = y.status;
+        try {
+          let reasons = (await y.json()).error?.errors;
+          if (Array.isArray(reasons) && reasons.length && reasons.every((v) => ["domainPolicy", "dailyLimitExceeded", "userRateLimitExceeded", "rateLimitExceeded"].includes(v?.reason))) er.googleReasons = reasons.map((v) => v.reason);
+        } catch {}
+        throw er;
+      }
       let d = await y.text(),
         g = o.map(() => !1);
       for (let c of d.matchAll(/Content-ID:\s*<response-m(\d+)>[\s\S]*?HTTP\/1\.1 (\d{3})/gi))

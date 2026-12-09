@@ -58,7 +58,7 @@ import crypto from "node:crypto";
 import { spawnSync, execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { verifyGzipProvenance, readGzipLog } from "../alat-uji/mcfitur34/gzip-os-adapter.mjs";
-import { notifIntegrityEvidenceErrors, DIGEST_37A_REQUIRED } from "../alat-uji/mcfitur35a/evidence.mjs";
+import { notifIntegrityEvidenceErrors, DIGEST_37A_REQUIRED, EMAIL_37_REQUIRED, EMAIL_37_PHASE3_REQUIRED, EMAIL_37_PHASE31_REQUIRED } from "../alat-uji/mcfitur35a/evidence.mjs";
 import { runtimeConfigEvidenceErrors } from "../alat-uji/mcfitur36p0a/evidence.mjs";
 import { pollingEvidenceErrors, POLLING_EXPECT } from "../alat-uji/mcfitur36/evidence.mjs";
 import { SOURCE_OF_TRUTH, sourceIdentity, provenancePath, STEP_STATUS, POLICY_STEP, POLICY_STEP_NOT_APPLICABLE_REASON, evaluateGateSteps } from "./source-policy.mjs";
@@ -92,7 +92,8 @@ const EXPECT = {
   // MCFITUR-37A: + 42 digest delivery reliability scenarios (161 checks; Phase 2: 36/140, Phase 3 contract review: +6/+21)
   // + MUT-37A-mutants (10 checks: validated approved Qn profile + 9 mutants); C07 active expectation replaced (same scenario
   // count, 6 checks as before)
-  notifIntegrity: { scenarios: 89, checks: 362, resourceWorkloads: 9, resourceAssertions: 63, requiredIds: DIGEST_37A_REQUIRED },
+  // MCFITUR-37 (Alt 1): + 23 Gmail delivery-path scenarios E01–E19 (85 checks) + MUT-37-mutants (6 mutants)
+  notifIntegrity: { scenarios: 131, checks: 552, resourceWorkloads: 9, resourceAssertions: 63, requiredIds: [...DIGEST_37A_REQUIRED, ...EMAIL_37_REQUIRED, ...EMAIL_37_PHASE3_REQUIRED, ...EMAIL_37_PHASE31_REQUIRED] },
   // MCFITUR-36-P0A (A11): 32 scenarios / 172 checks (recipients, health alerts, channels, authorization, resources,
   // static) + 9 scenarios / 36 checks (former-hardcoded-list equivalence); 4 mutants, all must be killed
   runtimeConfig: { scenarios: 41, checks: 208, mutants: 4 },
