@@ -1444,6 +1444,8 @@ Disetujui pemilik setelah checkpoint R0 `4e6cf4044a9fdc9fe7c0caf21b17c11b2a71498
 
 ## 9 Des 2026 — MCFITUR-39A pemisahan fragmen URL proyek
 
+**MCFITUR-40 Phase 2.1 — implementasi menunggu pengujian pemilik.** Modul `mcPjU` dan bridge satu input ditambahkan; identitas sumber, provenance, verifier dan A9 disesuaikan. Tidak ada build atau tes yang dijalankan oleh agen. Target identitas dan rollback dijelaskan di `docs/MCFITUR-40-MODULE-BRIDGE.md`; tidak ada klaim kesiapan rilis.
+
 - Persetujuan `MCFITUR-39A-OWNER-APPROVAL`; branch `refactor/mcfitur-39a-project-fragment-extraction` dari `development` `f13c8e9` setelah PR #30 merged dan CI hosted lulus. `mcPjU` dipindah byte demi byte dari awal `15-mcpj-project-helpers.js` ke `15-mcpj-url.js`; manifest build menempatkan fragmen baru tepat sebelumnya. Fragmen tetap satu script global, bukan ES module independen.
 - Dua build independen dan artifact aktif sama secara biner dengan baseline: SHA-256 `2b72af786e9478d81f9da6d51f976bbda7c5ed06a15674908cbd11f0bf3ee28e`, 1.373.610 byte; provenance memakai 37 fragmen baru.
 - Verifikasi penuh `2026-12-09T012204036Z-32724`: 15 PASS / 0 FAIL / 0 NOT RUN / 1 NOT APPLICABLE, exit 0; H3 666/0/23, A10 131/131 dan 552 cek; inputsUnchanged true, tanpa error policy/isolasi. Lihat `docs/MCFITUR-39A-PROJECT-FRAGMENT-EXTRACTION.md` untuk dependensi, batasan dan rollback. Tidak ada stage, commit, push, deployment atau update Notion.

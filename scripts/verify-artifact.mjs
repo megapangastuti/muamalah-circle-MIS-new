@@ -304,9 +304,18 @@ function activeTrack() {
   let manifest = null, source = null;
   try { manifest = JSON.parse(fs.readFileSync(MANIFEST, "utf8")); } catch (e) { check(false, "manifest readable", e.message); }
   const list = manifest?.build?.fragments || [];
-  const missing = list.filter((f) => !fs.existsSync(path.join(LEGACY_DIR, f)));
-  const total = list.reduce((n, f) => n + (fs.existsSync(path.join(LEGACY_DIR, f)) ? fs.statSync(path.join(LEGACY_DIR, f)).size : 0), 0);
-  check(list.length > 0 && !missing.length && total === art.length, "every listed fragment exists and the fragment sizes sum to the artifact size", missing.length ? "missing: " + missing.join(", ") : `${list.length} fragments, ${total} bytes`);
+  const chunks = [], missing = [];
+  for (const f of list) {
+    const p = f === "@mc-pj-url-v1" ? path.join(ROOT, "src/features/projects/domain/mc-pj-url.mjs") : path.join(LEGACY_DIR, f);
+    if (!fs.existsSync(p)) { missing.push(f); continue; }
+    const raw = fs.readFileSync(p);
+    if (f === "@mc-pj-url-v1") {
+      if (!raw.subarray(0, 7).equals(Buffer.from("export "))) { missing.push("invalid module prefix"); continue; }
+      chunks.push(raw.subarray(7));
+    } else chunks.push(raw);
+  }
+  const reconstructed = Buffer.concat(chunks);
+  check(list.length > 0 && !missing.length && reconstructed.length === art.length && reconstructed.equals(art), "every listed fragment exists and the fragment sizes sum to the artifact size", missing.length ? "missing: " + missing.join(", ") : `${list.length} inputs, ${reconstructed.length} emitted bytes, independently reconstructed`);
   try { source = sourceIdentity(LEGACY_DIR); } catch (e) { check(false, "current source identity computed", e.message); }
 
   section(`Provenance (${path.basename(provenancePath(ARTIFACT))})`);

@@ -75,7 +75,7 @@ const CANON = { bytes: 1362976, sha256: "6ef747134808b376ea00829387d606205c06d99
 // Expected counts. A change here is a reviewed change (never automatic).
 // exact number of transition tests (scripts/tests/transition.test.mjs); T3.16 and T5.5 added by MCFITUR-35A, T5.6 by
 // MCFITUR-36-P0A, T5.7 by MCFITUR-36 (A5 polling evidence)
-const TRANSITION_PASS = 51;
+const TRANSITION_PASS = 53;
 const EXPECT = {
   historicalArtifact: [17, 0], identityNeg: [27, 0], historical: [666, 0, 23], adapter: { cases: 0, failed: 0, adapterCases: 13, adapterFailed: 0 },
   activeArtifact: [22, 0], testDist: [31, 0, 0], dist: { executed: 587, passedPlusDeclared: 567, failed: 0, skipped: 20 }, equivalents: 10,
