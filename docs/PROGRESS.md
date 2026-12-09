@@ -1399,3 +1399,39 @@ Disetujui pemilik setelah checkpoint R0 `4e6cf4044a9fdc9fe7c0caf21b17c11b2a71498
 - **Evidence:** A10 dan A11 terikat ke run dan artifact; digest 37A 42/161; mutan 9/9.
 - **Tetap:** CH-01 browser-pending; MCFITUR-35B ditunda; risiko sisa sesuai dokumen Phase 2 §4. Detail:
   `docs/MCFITUR-37A-DIGEST-DELIVERY-RELIABILITY.md` §11.
+
+## MCFITUR-37 — Optimasi pengiriman email, Alt 1 (8 Des 2026) — status **Ready for Testing** (belum di-stage/commit)
+
+- **Branch:** `perf/mcfitur-37-email-delivery-optimization` dari `development` `2dee90c`.
+  - Baseline: `306a2c56…`, verify-all run `2026-12-08T143208082Z-17556`, 15/0/0/1, exit 0.
+- **Analisis:** `docs/MCFITUR-37-EMAIL-DELIVERY-ANALYSIS.md` mendaftar 9 pemanggil `Ze`. Keputusan owner ada di §13
+  (Alt 1, tanpa Alt 2, `mcDeadline` ke MCFITUR-38, paket Paid, properti `status`).
+- **Aplikasi:**
+  - `Ze`: pre-cek token sekali; tanpa fallback setelah batch 401/403; loop single berhenti di 401/403/429.
+  - `n()` di `Da`: error membawa `status`, teks tetap.
+  - Kandidat `0404e2f8e3aa3eeebc5768a835c27adfa6b45df96a91aafc5d1589c9fb163f75` (1.372.565 byte).
+- **Hasil (mock):**
+  - jalur normal identik;
+  - token gagal: 29 → 1 request token, 59 → 31 get KV;
+  - batch 401/403: 29 → 1 request;
+  - kuota habis: 43 → 22 dan 82 → 3 request;
+  - jumlah terkirim, gagal dan duplikat sama.
+- **Tes:**
+  - A10 + F3: 23 skenario, 85 cek, mutan 6/6; daya beda 7/23 gagal pada baseline.
+  - verify-all run `2026-12-08T150223790Z-6220`: **15/0/0/1, exit 0**; A10 113/453.
+- **Detail:** `docs/MCFITUR-37-EMAIL-DELIVERY-OPTIMIZATION.md`.
+
+## MCFITUR-37 Phase 3 — koreksi klasifikasi (8 Des 2026)
+
+- Approval: `MCFITUR-37-PHASE-3-TARGETED-CORRECTION-OWNER-APPROVAL`.
+- Backup kandidat Phase 2 dan evidence: `tmp/mc37-phase3-recovery-20261208/`. Hash kandidat yang dipulihkan `0404e2f8e3aa3eeebc5768a835c27adfa6b45df96a91aafc5d1589c9fb163f75`.
+- `Ze` membedakan kegagalan global dari 403/429 yang tidak diketahui melalui alasan terstruktur yang dibatasi. Hasil ambigu tetap memiliki risiko duplikat; daftar sembilan pemanggil dan batas pengujiannya ada pada dokumen optimasi.
+- `Qn` tetap sha256 `16ff7fa4ba7dfb77b8a966b6d68eb127a8d4623764325eb38f0dfc7228ea0224`. Tes terfokus kandidat: 127 skenario / 531 cek, termasuk mutasi 37 dan 37A. Verify-all penuh run `2026-12-08T153928423Z-6420`: 15 PASS / 0 FAIL / 0 NOT RUN / 1 NOT APPLICABLE, exit 0; H3 666/0/23, A10 127/531, A11 41/41. Evidence terikat kandidat dan `inputsUnchanged: true`.
+- Kandidat saat ini `50431573703b306a61113a2007f29087d3658a0ee48202ed6e90a43c0743098b`, 1.373.652 byte. Belum ada stage, commit, push, rilis, deploy atau perubahan Notion.
+- CH-01 browser-pending; 35B dan finance tetap ditunda. Perbedaan contoh jumlah tahap `AGENTS.md`/`CLAUDE.md` adalah item handover; kebijakan aktif tetap sumber kebenaran.
+
+## 9 Des 2026 — MCFITUR-37 Phase 3.1
+
+- `MCFITUR-37-PHASE-3.1-TOKEN-RECOVERY-OWNER-APPROVAL`: mock jam terkontrol mereproduksi 401 yang menghentikan pemulihan token; `Ze` kini meneruskan 401 sesuai baseline, tanpa mengubah `Da`. Token awal gagal tetap satu permintaan untuk 28 penerima; tidak ada Gmail request.
+- Tes terfokus 131/131 skenario, 552/552 cek. Gerbang penuh `2026-12-08T212254908Z-32752`: 15 PASS / 0 FAIL / 0 NOT RUN / 1 NOT APPLICABLE, exit 0; H3 666/0/23, A10 131/131. Input 110 tidak berubah; policy dan isolasi tanpa error.
+- Artifact `2b72af786e9478d81f9da6d51f976bbda7c5ed06a15674908cbd11f0bf3ee28e`, 1.373.610 byte. Detail dan keterbatasan: `docs/MCFITUR-37-EMAIL-DELIVERY-OPTIMIZATION.md` Phase 3.1. Tidak ada stage, commit, push, release, deployment atau update Notion; integrasi Git menunggu persetujuan berikutnya.
