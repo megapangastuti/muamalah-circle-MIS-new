@@ -5,8 +5,8 @@
 //   node scripts/build.mjs --out FILE    -> FILE (e.g. a temp path for determinism checks)
 //
 // The build:
-// - reads the ordered manifest and its legacy fragments, plus the one explicitly approved module bridge if present;
-// - concatenates emitted bytes (no separators, newline changes, formatting or minification);
+// - reads ONLY src/legacy/manifest.json ("build" section) and the fragment files it lists, in that order;
+// - concatenates the fragment bytes exactly (no separators, no newline changes, no formatting, no minification);
 // - writes the result through a temporary file + rename, so a failed build never leaves a partial artifact;
 // - never reads the historical release artifact, never uses Git, never runs extraction, never writes to src/;
 // - writes a deterministic provenance record next to the artifact (<out>.provenance.json, e.g.
@@ -19,7 +19,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { provenancePath, provenanceRecord, MANIFEST_FORMAT, sourceIdentity, transitionalInputs } from "./source-policy.mjs";
+import { provenancePath, provenanceRecord, MANIFEST_FORMAT } from "./source-policy.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FRAGMENT_DIR = path.join(ROOT, "src", "legacy");
@@ -58,10 +58,7 @@ function fragmentList(m) {
   if (!Array.isArray(list) || !list.length) throw new BuildError(["manifest build.fragments must be a non-empty array"]);
   const errors = [], seen = new Set();
   list.forEach((f, i) => {
-    if (f === "@mc-pj-url-v1" && m.build.moduleBridge === "mc-pj-url-export-prefix/1") {
-      if (seen.has(f)) errors.push(`fragment ${i + 1}: duplicate entry ${f}`);
-      else seen.add(f);
-    } else if (typeof f !== "string" || !SAFE_NAME.test(f)) errors.push(`fragment ${i + 1}: unsafe or invalid path ${JSON.stringify(f)} (expected a plain name like 01-header.js)`);
+    if (typeof f !== "string" || !SAFE_NAME.test(f)) errors.push(`fragment ${i + 1}: unsafe or invalid path ${JSON.stringify(f)} (expected a plain name like 01-header.js)`);
     else if (seen.has(f.toLowerCase())) errors.push(`fragment ${i + 1}: duplicate entry ${f}`);
     else seen.add(f.toLowerCase());
   });
@@ -85,18 +82,20 @@ export function build(argv = []) {
   const out = resolveOut(argv);
   const manifest = readManifest();
   const list = fragmentList(manifest.m);
-  const bridge = transitionalInputs(FRAGMENT_DIR, manifest.m);
   const errors = [], parts = [];
   for (const f of list) {
     try {
-      parts.push(f === "@mc-pj-url-v1" ? bridge.emitted : fs.readFileSync(path.join(FRAGMENT_DIR, f)));
+      parts.push(fs.readFileSync(path.join(FRAGMENT_DIR, f)));
     } catch (e) {
       errors.push(`fragment ${f}: ${e.code === "ENOENT" ? "missing" : "unreadable (" + (e.code || e.message) + ")"}`);
     }
   }
   if (errors.length) throw new BuildError(errors);
   const bytes = Buffer.concat(parts);
-  const record = provenanceRecord(bytes, sourceIdentity(FRAGMENT_DIR));
+  const h = (b) => crypto.createHash("sha256").update(b).digest("hex");
+  const digest = crypto.createHash("sha256");
+  list.forEach((f, i) => digest.update(`${f}\0${h(parts[i])}\n`));
+  const record = provenanceRecord(bytes, { manifestSha256: manifest.sha256, fragments: list.length, fragmentsDigest: digest.digest("hex") });
   fs.mkdirSync(path.dirname(out), { recursive: true });
   const prov = provenancePath(out);
   fs.rmSync(prov, { force: true }); // never leave a record that describes other bytes

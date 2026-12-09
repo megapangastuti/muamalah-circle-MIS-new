@@ -5,7 +5,6 @@
     "purpose": "Normal build input (scripts/build.mjs reads only this section).",
     "fragmentDir": "src/legacy",
     "output": "dist/worker.js",
-    "moduleBridge": "mc-pj-url-export-prefix/1",
     "fragments": [
       "01-header.js",
       "02-config-constants.js",
@@ -21,7 +20,7 @@
       "12-asset-gi-png.js",
       "13-asset-Hn-knowledge.js",
       "14-legacy-t.js",
-      "@mc-pj-url-v1",
+      "15-mcpj-url.js",
     "15-mcpj-project-helpers.js",
       "16-mc18-project-workpackage.js",
       "17-mc19-confirm-forum-survey.js",

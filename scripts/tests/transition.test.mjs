@@ -330,22 +330,6 @@ try {
   // a refusal must be a controlled REFUSED report (exit 1, nothing written), never an uncaught exception
   const controlledRefusal = (x, re) => x.code === 1 && /release: REFUSED — nothing was written/.test(x.out) && re.test(x.out) && !/TypeError|ReferenceError|SyntaxError|\n\s+at /.test(x.out);
   const R = fixture({ policy: "active", repo: true });
-  const RM = fixture({ policy: "active", repo: true });
-  fs.cpSync(path.join(ROOT, "src"), path.join(RM, "src"), { recursive: true, force: true });
-  fs.rmSync(frag(RM, "15-mcpj-url.js"), { force: true });
-  gitIn(RM, ["add", "-A"]); gitIn(RM, ["commit", "-qm", "transitional fixture"]);
-  const builtModule = build(RM); evidence(RM);
-  const eligibleModule = release(RM, ["--id", "32", "--check"]);
-  const modulePath = path.join(RM, "src/features/projects/domain/mc-pj-url.mjs");
-  const moduleBytes = fs.readFileSync(modulePath);
-  fs.appendFileSync(modulePath, "\n// modified module\n");
-  const staleModule = release(RM, ["--id", "32", "--check"]);
-  fs.writeFileSync(modulePath, moduleBytes);
-  fs.appendFileSync(path.join(RM, "scripts/build.mjs"), "\n// modified bridge\n");
-  const staleBridge = release(RM, ["--id", "32", "--check"]);
-  ok(builtModule.code === 0 && eligibleModule.code === 0 && /"eligible": true/.test(eligibleModule.out)
-    && controlledRefusal(staleModule, /current source identity unavailable/) && controlledRefusal(staleBridge, /invalid provenance|stale verification evidence/),
-    "T4.15 transitional release evidence rejects module and transformation changes");
   editFrag(R, "22-legacy-ms.js", (s) => s + "// approved fixture change\n"); gitIn(R, ["commit", "-qam", "fixture change"]); build(R); evidence(R);
   r = release(R, ["--id", "32", "--check"]);
   ok(r.code === 0 && /"eligible": true/.test(r.out), "T4.1 verified, clean, matching evidence → eligible (--check writes nothing)", last(r.out, /eligible|REFUSED|-/));
@@ -439,9 +423,6 @@ try {
 
   // ======================================================================= T5
   section("T5 failure propagation and adapter isolation");
-  const moduleTest = await import(pathToFileURL(path.join(ROOT, "scripts/tests/mc-pj-url.test.mjs")));
-  try { await moduleTest.testMcPjUrl(); ok(true, "T5.8 independent mcPjU module and bridge integrity"); }
-  catch (e) { ok(false, "T5.8 independent mcPjU module and bridge integrity", e.stack || e.message); }
   r = node([path.join(ROOT, "scripts", "verify-all.mjs"), "--track", "bogus"]);
   ok(r.code === 2 && /usage/.test(r.out), "T5.1 unknown verification track → non-zero exit (usage)");
   const Fv = fixture({ harness: true }); fs.rmSync(frag(Fv, "20-notifications-Q.js"));
