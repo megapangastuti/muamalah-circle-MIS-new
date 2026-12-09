@@ -14,6 +14,9 @@
 // (digest-reliability.mjs, per-recipient Gmail model gmail-model.mjs) and a mutation check (MUT-37A, every approved
 // safety property removed in turn must be detected). C07 carries the approved active expectation (delivery before
 // cleanup); the historical C07 reproduction stays documented in docs/MCFITUR-35A-NOTIFICATION-INTEGRITY.md §3.5–3.6.
+//
+// MCFITUR-37 (Alt 1, owner-approved): section F3 adds the Gmail delivery-path scenarios E01–E19 (email-delivery.mjs: Ze
+// called through an instrumented temporary copy, plus caller-level Qn and forum scenarios) and a mutation check (MUT-37).
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,6 +24,7 @@ import { F, loadArtifact, scenario, warmup, members, GOOGLE, notifs, proj, nmail
 import { pinDay, runWorkloads, compareWorkloads } from "./workloads.mjs";
 import { runDigestReliability, hookedText, loadModule, MUTANTS_37A, mutantText } from "./digest-reliability.mjs";
 import { digestProfile } from "./digest-profile.mjs";
+import { runEmailDelivery, loadZe, MUTANTS_37, mutantText37 } from "./email-delivery.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const t0 = performance.now();
@@ -393,6 +397,26 @@ await T("C05-cron-malformed-index", "cron", M28, projSeed(M28, { ...GOOGLE, dige
     try {
       const m = await loadModule(mutantText(hookedText(text), mu), "mc37a-" + mu[0]);
       const q = await F.quiet(() => runDigestReliability(m, m));
+      killedBy = q.r.filter((x) => !x.ok).map((x) => x.id.split("-")[0]);
+    } catch (e) { err = e.message; }
+    mut.checks.push({ ok: killedBy.length > 0, label: `mutant ${mu[0]} (${mu[1]}) detected`, info: err || [...new Set(killedBy)].join(",") });
+  }
+  mut.ok = mut.checks.every((c) => c.ok);
+  results.push(mut);
+}
+
+// ============================================================ F3. MCFITUR-37 Gmail delivery path (Alt 1, owner-approved; + mutation check)
+{
+  const text = A.bytes.toString("utf8");
+  const zm = await loadZe(text, "mc37-ze");
+  const own = await F.quiet(() => runEmailDelivery(zm));
+  results.push(...own.r);
+  const mut = { id: "MUT-37-mutants", area: "email-37", checks: [], logs: [] };
+  for (const mu of MUTANTS_37) {
+    let killedBy = [], err = "";
+    try {
+      const m = await loadZe(mutantText37(text, mu), "mc37-" + mu[0]);
+      const q = await F.quiet(() => runEmailDelivery(m));
       killedBy = q.r.filter((x) => !x.ok).map((x) => x.id.split("-")[0]);
     } catch (e) { err = e.message; }
     mut.checks.push({ ok: killedBy.length > 0, label: `mutant ${mu[0]} (${mu[1]}) detected`, info: err || [...new Set(killedBy)].join(",") });
