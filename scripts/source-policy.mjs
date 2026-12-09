@@ -24,7 +24,7 @@ import { execFileSync } from "node:child_process";
 export const SOURCE_OF_TRUTH = Object.freeze({
   active: true,
   // derived from `active`, so a fixture that sets the policy inactive still reports the pre-activation reference
-  get authoritative() { return this.active ? "src/legacy/ (ordered fragments + manifest build section; activated in Engineering Gate G5)" : "worker-v2-MCFITUR-31.js (historical MCFITUR-31 release artifact)"; },
+  get authoritative() { return this.active ? "src/legacy/ (ordered manifest and fragments) + approved mcPjU module" : "worker-v2-MCFITUR-31.js (historical MCFITUR-31 release artifact)"; },
   pending: "G5 — explicit owner activation of src/legacy/ as the authoritative development source",
 });
 
@@ -93,14 +93,54 @@ const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
 export const sha256 = sha;
 export const provenancePath = (artifact) => artifact + ".provenance.json";
 
+// The only supported transitional input. The fixed emitted hash deliberately
+// requires review before this bridge can accept a different function body.
+const MODULE_MARKER = "@mc-pj-url-v1";
+const MODULE_PATH = "src/features/projects/domain/mc-pj-url.mjs";
+const MODULE_HASH = "a0fc5c2412eba3e0474a003c420c250fa06065f5a89b27bba6a2dff60d127d8f";
+export function transitionalInputs(fragmentDir, manifest) {
+  const list = manifest?.build?.fragments;
+  if (!Array.isArray(list) || !list.length) throw new Error("manifest build.fragments must be a non-empty array");
+  const indexes = list.flatMap((v, i) => v === MODULE_MARKER ? [i] : []);
+  const transitional = indexes.length > 0 || Object.hasOwn(manifest.build, "moduleBridge");
+  if (!transitional) {
+    if (list.includes("15-mcpj-project-helpers.js") && !list.includes("15-mcpj-url.js")) {
+      const helper = fs.readFileSync(path.join(fragmentDir, "15-mcpj-project-helpers.js"), "utf8");
+      if (!helper.startsWith("function mcPjU(u) {\n")) throw new Error("missing mcPjU module bridge or historical definition");
+    }
+    return null;
+  }
+  if (manifest.build.moduleBridge !== "mc-pj-url-export-prefix/1" || indexes.length !== 1) throw new Error("invalid transitional module bridge");
+  const seen = new Set();
+  for (const entry of list) {
+    if (typeof entry !== "string" || (entry !== MODULE_MARKER && !/^[0-9]{2}-[A-Za-z0-9][A-Za-z0-9.-]*\.js$/.test(entry))) throw new Error("invalid transitional input path");
+    const key = entry.toLowerCase();
+    if (seen.has(key)) throw new Error("duplicate transitional input");
+    seen.add(key);
+  }
+  const pos = indexes[0];
+  if (list[pos - 1] !== "14-legacy-t.js" || list[pos + 1] !== "15-mcpj-project-helpers.js" || list.includes("15-mcpj-url.js")) throw new Error("invalid module integration position");
+  const root = path.resolve(fragmentDir, "../..");
+  const file = path.join(root, ...MODULE_PATH.split("/"));
+  const raw = fs.readFileSync(file);
+  const prefix = Buffer.from("export ");
+  if (!raw.subarray(0, prefix.length).equals(prefix) || sha(raw.subarray(prefix.length)) !== MODULE_HASH) throw new Error("unsupported mcPjU module structure or contents");
+  const emitted = raw.subarray(prefix.length);
+  const toolFiles = ["scripts/build.mjs", "scripts/source-policy.mjs", "scripts/verify-artifact.mjs", "scripts/verify-all.mjs"];
+  const tooling = toolFiles.map((p) => ({ path: p, sha256: sha(fs.readFileSync(path.join(root, ...p.split("/")))) }));
+  return { pos, raw, emitted, info: { path: MODULE_PATH, sourceBytes: raw.length, sourceSha256: sha(raw), emittedBytes: emitted.length, emittedSha256: sha(emitted), transform: manifest.build.moduleBridge, position: pos, tooling } };
+}
+
 // Identity of a fragment source directory: manifest digest + ordered fragment digest. Throws on unreadable input.
 export function sourceIdentity(fragmentDir) {
   const manifestBytes = fs.readFileSync(path.join(fragmentDir, "manifest.json"));
   const m = JSON.parse(manifestBytes.toString("utf8"));
   const list = (m.build && m.build.fragments) || [];
+  const bridge = transitionalInputs(fragmentDir, m);
   const h = crypto.createHash("sha256");
-  for (const f of list) h.update(`${f}\0${sha(fs.readFileSync(path.join(fragmentDir, f)))}\n`);
-  return { manifestSha256: sha(manifestBytes), fragments: list.length, fragmentsDigest: h.digest("hex") };
+  for (const f of list) h.update(`${f}\0${sha(f === MODULE_MARKER ? bridge.raw : fs.readFileSync(path.join(fragmentDir, f)))}\n`);
+  if (bridge) h.update(JSON.stringify(bridge.info));
+  return { manifestSha256: sha(manifestBytes), fragments: list.length, fragmentsDigest: h.digest("hex"), ...(bridge ? { module: bridge.info } : {}) };
 }
 
 // Provenance record written next to a generated artifact. Deterministic: no time, host or path information.
@@ -133,6 +173,7 @@ export function validateProvenance(record, bytes, source) {
     const s = record.source || {};
     if (s.manifestSha256 !== source.manifestSha256) errs.push("provenance manifest digest ≠ current src/legacy/manifest.json (stale artifact)");
     if (s.fragmentsDigest !== source.fragmentsDigest || s.fragments !== source.fragments) errs.push("provenance fragment digest ≠ current src/legacy/ fragments (stale artifact)");
+    if (JSON.stringify(s.module) !== JSON.stringify(source.module)) errs.push("provenance module metadata differs from current authoritative source");
   }
   return errs;
 }
