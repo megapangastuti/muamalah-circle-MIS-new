@@ -1,5 +1,7 @@
 # MCFITUR-41: eksperimen esbuild (bukan untuk deployment)
 
+MCFITUR-42A menambahkan workflow `.github/workflows/esbuild-experimental.yml` yang terpisah dari gate produksi. Panduan evidence run-scoped dan perintah pemilik ada di `CI-42A.md`; hasil lintas platform belum diverifikasi sampai workflow dijalankan dan lulus.
+
 Hasil run pemilik 9 Desember 2026: build dan verifikasi awal PASS; 13/13 skenario diferensial PASS dan local workerd PASS dengan preflight PASS serta unexpected application egress 0. Bundle `944e47ea6ecccd8427219754c80ff5ab2d78bdab54c3d05ef02ec593f4dcd191` (1.323.347 byte); baseline produksi `2b72af786e9478d81f9da6d51f976bbda7c5ed06a15674908cbd11f0bf3ee28e` (1.373.610 byte). Detail bukti, review false-positive, dan batas hasil ada di `PHASE3.md`; proposal CI terpisah ada di `CI-PROPOSAL.md`. Hasil ini bukan persetujuan deployment atau adopsi bundler produksi.
 
 Baseline: sumber aktif pasca-revert, `src/legacy/manifest.json` dan 37 fragmen. `mcPjU` adalah fragmen satu fungsi yang murni; modul eksperimen dihasilkan dari seluruh isi fragmen dengan awalan `export `. Fragmen itu dikeluarkan dari gabungan dan diganti satu static import. Fragmen lain tetap berurutan dan bergabung sebagai satu modul, sehingga state legacy tetap satu scope. Static import dievaluasi lebih awal; perubahan ini bergantung pada modul tersebut tidak memiliki efek samping. Hash fragmen dikunci untuk eksperimen ini; perubahan apa pun memerlukan review kemurnian dan transformasi sebelum hash diperbarui.
