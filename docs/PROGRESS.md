@@ -1435,3 +1435,9 @@ Disetujui pemilik setelah checkpoint R0 `4e6cf4044a9fdc9fe7c0caf21b17c11b2a71498
 - `MCFITUR-37-PHASE-3.1-TOKEN-RECOVERY-OWNER-APPROVAL`: mock jam terkontrol mereproduksi 401 yang menghentikan pemulihan token; `Ze` kini meneruskan 401 sesuai baseline, tanpa mengubah `Da`. Token awal gagal tetap satu permintaan untuk 28 penerima; tidak ada Gmail request.
 - Tes terfokus 131/131 skenario, 552/552 cek. Gerbang penuh `2026-12-08T212254908Z-32752`: 15 PASS / 0 FAIL / 0 NOT RUN / 1 NOT APPLICABLE, exit 0; H3 666/0/23, A10 131/131. Input 110 tidak berubah; policy dan isolasi tanpa error.
 - Artifact `2b72af786e9478d81f9da6d51f976bbda7c5ed06a15674908cbd11f0bf3ee28e`, 1.373.610 byte. Detail dan keterbatasan: `docs/MCFITUR-37-EMAIL-DELIVERY-OPTIMIZATION.md` Phase 3.1. Tidak ada stage, commit, push, release, deployment atau update Notion; integrasi Git menunggu persetujuan berikutnya.
+
+## 9 Des 2026 — MCFITUR-38 analisis konkurensi
+
+- Branch `docs/mcfitur-38-concurrency-analysis` dari `development` `3034bf457e0183d48a2fdc53d11c09b46828fb14`. PR #28 merged dan hosted `verify-all (generated artifact)` sukses; API menunjukkan development tanpa branch protection klasik maupun ruleset efektif. Status review independen tidak terverifikasi.
+- Analisis dan prioritas, bukti mock, keterbatasan, roadmap dan usulan ekstraksi MCFITUR-39: `docs/MCFITUR-38-CONCURRENCY-ANALYSIS.md`. Lost update proyek/notifikasi dan race digest/cron yang direproduksi dibedakan dari risiko indeks dan `mcDeadline` yang disimpulkan dari kode. Tidak ada mitigasi, perubahan aplikasi, baseline atau kebijakan tes.
+- Artifact sebelum dan sesudah perubahan dokumentasi: SHA-256 `2b72af786e9478d81f9da6d51f976bbda7c5ed06a15674908cbd11f0bf3ee28e`, 1.373.610 byte. Tidak ada tes regresi penuh baru untuk analisis dokumentasi. CH-01 tetap browser-pending; 35B deferred. Tidak ada stage, commit, push, release, deployment atau perubahan Notion.
