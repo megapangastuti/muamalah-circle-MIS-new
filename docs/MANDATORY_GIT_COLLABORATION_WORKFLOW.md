@@ -1,5 +1,7 @@
 # Mandatory Git Collaboration Workflow
 
+Developer yang bekerja mandiri dapat menjalankan langkah Git di bawah secara langsung dengan mengikuti aturan dan persetujuan yang sama; penggunaan AI tidak diwajibkan. Perintah pengembangan dan tes terbaru tersedia di `docs/DEVELOPER_GUIDE.md`. Contoh prompt Claude tetap berlaku bagi kontributor yang memilihnya.
+
 ## Panduan singkat (Bahasa Indonesia) — untuk kontributor yang memakai Claude CLI
 
 Panduan ini untuk kontributor yang tidak terbiasa dengan Git. Anda cukup mengetik kalimat dalam kotak ke Claude CLI.
@@ -48,7 +50,7 @@ Panduan lengkap: `alat-uji/local-dev/README.md`.
 ```
 Jalankan npm --prefix alat-uji/local-dev run smoke, lalu node scripts/verify-all.mjs --track all. Laporkan hasil apa adanya.
 ```
-Hasil wajib `verify-all`: **15 PASS, 0 FAIL, 0 NOT RUN, 1 NOT APPLICABLE** (sejak MCFITUR-36-P0A menambah stage wajib A11; 14 PASS sejak MCFITUR-35A menambah A10; sebelumnya 13 PASS). Angka ini selalu mengikuti `MANDATORY_STEPS`. Tes yang tidak dijalankan jangan ditulis PASS.
+Hasil wajib `verify-all`: semua tahap dalam `MANDATORY_STEPS` PASS, 0 FAIL, 0 NOT RUN, dan P1 NOT APPLICABLE sesudah G5, mengikuti `evaluateGateSteps()` di `scripts/source-policy.mjs`. Tes yang tidak dijalankan jangan ditulis PASS.
 
 **7. Periksa file yang berubah**
 ```
