@@ -8,6 +8,7 @@
     "test": "node scripts/verify-all.mjs --track all",
     "test:full": "node scripts/verify-all.mjs --track all",
     "test:quick": "node scripts/verify-all.mjs --quick",
+    "test:unit": "node scripts/run-unit-tests.mjs",
     "test:functional": "node alat-uji/mcfitur34/test-regression.mjs",
     "test:resources": "node alat-uji/mcfitur34/test-resources.mjs",
     "test:known-issues": "node alat-uji/mcfitur34/test-known-issues.mjs",
