@@ -1698,3 +1698,79 @@ Two contributors work on this repository with Claude CLI: a developer and a cont
 - Bring a task branch up to date by merging `development` into it (with explicit approval); never rebase or rewrite shared history.
 
 **Approval boundaries remain:** MCFITUR-35B stays DEFERRED — PENDING OWNER APPROVAL; MCFITUR-37 business-rule changes need separate owner approval (see §33).
+
+## 34. Parallel Feature Development and Incremental Architecture Refactoring
+
+### Development Strategy
+
+The application follows incremental Clean Architecture refactoring while feature development continues.
+
+There are two independent but coordinated workstreams:
+
+- Feature development: new features, business requirements, UI improvements, and bug fixes.
+- Architecture refactoring: modularization, separation of responsibilities, dependency management, testability, maintainability, and performance improvements.
+
+Feature development normally takes place during weekdays. Architecture refactoring is primarily scheduled for weekends.
+
+This schedule is a coordination preference, not a restriction on urgent fixes.
+
+### Feature Development Rules
+
+- Follow the current approved architecture and authoritative source structure.
+- Reuse existing extracted modules, adapters, and utilities.
+- Do not move modularized code back into legacy implementations.
+- Do not perform unrelated architectural refactoring.
+- Avoid introducing unnecessary global state, duplicated business logic, or tightly coupled dependencies.
+- Document new technical debt when immediate architectural improvement is outside the approved scope.
+- Preserve existing resource budgets, security requirements, and regression protections.
+
+### Architecture Refactoring Rules
+
+- Refactor coherent, independently reviewable batches.
+- Preserve existing business behavior unless a behavior change is separately approved.
+- Prefer explicit dependencies and clear module boundaries.
+- Use domain, application, infrastructure, and presentation separation where appropriate.
+- Avoid unnecessary abstractions for simple features.
+- Run focused tests during implementation and the mandatory full engineering gate before integration.
+- Do not weaken validators, historical assertions, resource budgets, or mutation coverage.
+
+### Parallel Workstream Coordination
+
+- Announce affected modules and shared files before implementation.
+- Avoid concurrent changes to the same legacy fragment or manifest ordering.
+- Keep feature and architecture changes in separate task branches and pull requests.
+- Follow all existing Git Collaboration Rules and approval boundaries.
+- Never block unrelated feature development solely because an architecture milestone remains incomplete.
+
+### Safe Pause and Checkpoint
+
+When architecture refactoring must be paused:
+
+1. Preserve the current task branch and legitimate changes.
+2. Record the current implementation status and baseline commit.
+3. Record completed, failed, pending, and unexecuted tests.
+4. Record artifact identities and applicable approvals.
+5. Document remaining blockers and exact resume instructions.
+6. Commit and push a checkpoint only with explicit human approval.
+7. Never merge incomplete or failing work into development.
+
+A checkpoint is not a completed milestone or a release candidate.
+
+Do not switch a shared dirty working tree to another task; coordinate a separate clean workspace or an explicitly approved checkpoint first.
+
+### Resume Workflow
+
+Before resuming a paused architecture task:
+
+1. Read the latest progress and handover documentation.
+2. Inspect the current branch and working tree.
+3. Review changes introduced into development since the checkpoint.
+4. Synchronize the task branch with development using the approved merge workflow.
+5. Identify conflicts and overlapping feature changes.
+6. Revalidate affected behavior, artifact identities, resource expectations, and approval scope.
+7. Reuse previous test evidence only when it remains applicable to the current candidate.
+8. Continue from the documented checkpoint.
+
+Never assume previous approvals or test results remain valid after the candidate changes.
+
+All existing production safety, source ownership, testing, Git collaboration, and human approval requirements remain mandatory.
