@@ -1,0 +1,22 @@
+diff --git a/alat-uji/mcfitur34/active-equivalents.mjs b/alat-uji/mcfitur34/active-equivalents.mjs
+--- a/alat-uji/mcfitur34/active-equivalents.mjs
++++ b/alat-uji/mcfitur34/active-equivalents.mjs
+@@ -24,1 +24,2 @@
+ import { digestProfile } from "../mcfitur35a/digest-profile.mjs";
++import { proposedCheck } from "../../scripts/experiments/arch03a/scoped-attribution-proposal.mjs";
+@@ -212,4 +213,14 @@
+ function notifReads(artifactFile, artText, refText) {
+-  const s = notifReadsSource(artText, refText);
++  let s = notifReadsSource(artText, refText);
++  if (!s.ok) {
++    try {
++      const p = proposedCheck({ candidate: artifactFile, reference: path.join(ROOT, "worker-v2-MCFITUR-31.js"),
++        runId: process.env.MC34_RUN_ID || "standalone", sourceCheck: notifReadsSource });
++      if (p.ok) s = { ok: true, info: "ARCH-03A scoped attribution; " + s.info };
++      else s = { ok: false, info: s.info + "; ARCH-03A: " + p.issues.join("; ") };
++    } catch (e) {
++      s = { ok: false, info: s.info + "; ARCH-03A: " + String(e.message || e) };
++    }
++  }
+   const r = notifReadsRuntime(artifactFile);
+   return { ok: s.ok && r.ok, info: `${s.info}; ${r.info}` };

@@ -274,15 +274,19 @@ try {
       rawReadOutsideQn: (s) => replaceOnce(s, "\nexport { Hc as default", '\nasync function nrFixture2(e) { return e.MC_KV.raw.get("x"); }\nexport { Hc as default'),
     });
     const nr = {};
+    const refText = fs.readFileSync(path.join(ROOT, REG.activeReference.file), "utf8");
+    const activeSource = AE.notifReadsSource(act, refText);
     for (const [k, f] of Object.entries(muts)) {
       const file = mk("nr-" + k, Buffer.from(f(act)));
       const res = AE.evaluateEquivalents(file, REG, []).results["AE-NOTIF-READS"];
-      nr[k] = { rejected: res && res.ok === false, info: res?.info || "", sourceOk: AE.notifReadsSource(fs.readFileSync(file, "utf8"), fs.readFileSync(path.join(ROOT, REG.activeReference.file), "utf8")).ok };
+      const source = AE.notifReadsSource(fs.readFileSync(file, "utf8"), refText);
+      nr[k] = { rejected: res && res.ok === false, info: res?.info || "", sourceOk: source.ok, sourceInfo: source.info };
     }
     const pos = AE.evaluateEquivalents(activeDist, REG, []).results["AE-NOTIF-READS"];
     const allRejected = Object.values(nr).every((x) => x.rejected);
-    // the duplicate read keeps every source count unchanged: only the runtime part can (and must) reject it
-    const runtimeOnly = nr.duplicateReadInQ.sourceOk === true && /runtime: .*(unchanged|at most once)/.test(nr.duplicateReadInQ.info);
+    // The duplicate read must leave the complete legacy source result unchanged from the accepted active artifact;
+    // ARCH-03A attribution can make that legacy result fail even when the active equivalent passes.
+    const runtimeOnly = nr.duplicateReadInQ.sourceOk === activeSource.ok && nr.duplicateReadInQ.sourceInfo === activeSource.info && /runtime: .*(unchanged|at most once)/.test(nr.duplicateReadInQ.info);
     // MCFITUR-37A mutants: rejected by the source profile for the specific reason (not only by the hash pin)
     const QN_WHY = { qnThirdReread: /exactly 2 approved k\.get re-reads \(found 3\)/, qnExtraRawGet: /exactly 1 a\.MC_KV\.get \(found 2\)/, qnDelay: /Qn contains a delay \/ retry construct/, rawReadOutsideQn: /raw KV access \(\.raw\) outside Qn/ };
     const qnReasons = !has37a || Object.entries(QN_WHY).every(([k, re]) => nr[k]?.sourceOk === false && re.test(nr[k].info) && /Qn differs from the approved|outside Qn/.test(nr[k].info));

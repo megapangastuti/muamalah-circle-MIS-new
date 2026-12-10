@@ -26,6 +26,7 @@
       "17-mc19-confirm-forum-survey.js",
       "18-legacy-os.js",
       "19-legacy-ye-mc31-kv.js",
+      "19-kv-json-reader.js",
       "20-notifications-Q.js",
       "21-mc20-agenda-delete-sync.js",
       "22-legacy-ms.js",

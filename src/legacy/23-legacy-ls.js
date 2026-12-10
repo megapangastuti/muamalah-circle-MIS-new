@@ -768,8 +768,8 @@ async function Qr(a, e) {
     })),
   ];
 }
-async function ys(a) {
-  return ((await M(a, "lp_proj", { items: [] })).items || [])
+async function ys(readJson) {
+  return ((await readJson("lp_proj", { items: [] })).items || [])
     .filter((i) => i.show && i.title)
     .sort(
       (i, t) =>

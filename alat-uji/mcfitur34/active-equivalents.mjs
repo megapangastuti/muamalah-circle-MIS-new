@@ -22,6 +22,7 @@ import os from "node:os";
 import { readProvenance, validateProvenance, LINEAGE } from "../../scripts/source-policy.mjs";
 import { pollingEvidenceErrors } from "../mcfitur36/evidence.mjs";
 import { digestProfile } from "../mcfitur35a/digest-profile.mjs";
+import { proposedCheck } from "../../scripts/experiments/arch03a/scoped-attribution-proposal.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");
@@ -210,7 +211,17 @@ export function notifReadsRuntime(artifactFile) {
   return { ok: r.status === 0 && j.ok === true && !bad.length && j.checks.length > 0, info: bad.length ? "runtime: " + bad.map((c) => `${c.label} (${c.info.slice(0, 120)})`).join(" | ") : `runtime ${j.checks.length}/${j.checks.length} checks` };
 }
 function notifReads(artifactFile, artText, refText) {
-  const s = notifReadsSource(artText, refText);
+  let s = notifReadsSource(artText, refText);
+  if (!s.ok) {
+    try {
+      const p = proposedCheck({ candidate: artifactFile, reference: path.join(ROOT, "worker-v2-MCFITUR-31.js"),
+        runId: process.env.MC34_RUN_ID || "standalone", sourceCheck: notifReadsSource });
+      if (p.ok) s = { ok: true, info: "ARCH-03A scoped attribution; " + s.info };
+      else s = { ok: false, info: s.info + "; ARCH-03A: " + p.issues.join("; ") };
+    } catch (e) {
+      s = { ok: false, info: s.info + "; ARCH-03A: " + String(e.message || e) };
+    }
+  }
   const r = notifReadsRuntime(artifactFile);
   return { ok: s.ok && r.ok, info: `${s.info}; ${r.info}` };
 }

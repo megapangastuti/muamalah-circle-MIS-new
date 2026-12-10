@@ -669,7 +669,7 @@ async function oo(a, e, i) {
     visi: t.visi,
     misi: t.misi,
     programs: await (async () => {
-      let b = await ys(a).catch(() => []),
+      let b = await ys(mcCreateJsonReader(a.MC_KV ? (key) => a.MC_KV.get(key) : null)).catch(() => []),
         f = new Set(b.map((k) => k.title.toLowerCase()));
       return [...b, ...t.programs.filter((k) => !f.has(String(k.title).toLowerCase()))];
     })(),
