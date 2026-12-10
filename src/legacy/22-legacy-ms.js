@@ -1,3 +1,41 @@
+/* MCFITUR-43: daily check-in popup support.
+   - mc43DayBefore(n): WIB date (YYYY-MM-DD) n days before today, same clock as Te().
+   - mc43PendingOut(): newest own check-in of the previous 7 days, returned only when it has no check-out.
+     Called only by GET checkin/today?pending=1 (the once-a-day popup check), never by the default call.
+   - mc43Remind(): in-app reminder in notif:<email> only (same item shape as Q()); deliberately no push and no
+     email/digest, so notification delivery policy is unchanged. A failed write never fails the check-in. */
+const MC43_LOOKBACK_DAYS = 7;
+function mc43DayBefore(n) {
+  return new Date(Date.now() + 7 * 36e5 - n * 864e5).toISOString().slice(0, 10);
+}
+async function mc43PendingOut(e, email) {
+  for (let n = 1; n <= MC43_LOOKBACK_DAYS; n++) {
+    let date = mc43DayBefore(n),
+      mine = (await M(e, "ci:" + date, [])).find((x) => x.email === email);
+    if (mine) return mine.tout ? null : { date, entry: mine };
+  }
+  return null;
+}
+async function mc43Remind(e, email, title, body) {
+  if (!e.MC_KV || !email) return;
+  try {
+    let key = "notif:" + ye(email),
+      r = await mc35ReadList(e, key);
+    if (!r.ok) return;
+    let list = r.v;
+    list.unshift({
+      id: crypto.randomUUID().slice(0, 8),
+      t: new Date().toISOString(),
+      kind: "checkin",
+      title: String(title).slice(0, 200),
+      body: String(body).slice(0, 400),
+      link: "#/",
+      read: !1,
+    });
+    await mc35Put(e, key, list.slice(0, 60), 60 * 86400);
+  } catch {}
+}
+
 async function ms(a, e, i, t, n, s, u, o, r) {
   let [m, l, w, y] = o,
     {
@@ -70,10 +108,13 @@ async function ms(a, e, i, t, n, s, u, o, r) {
             ? !0
             : t.level === "PIC" && ["Staff", "Volunteer"].includes(T.level) && T.divKey === t.divKey;
     if (l === "today" && _ === "GET") {
-      let L = (await M(e, "ci:" + Te(), [])).find((O) => O.email === t.email) || null,
+      // MCFITUR-43: lite=1 skips the Notion page read (row); pending=1 adds pendingOut. Default response unchanged.
+      let lite = i.searchParams.get("lite") === "1",
+        wantPending = i.searchParams.get("pending") === "1",
+        L = (await M(e, "ci:" + Te(), [])).find((O) => O.email === t.email) || null,
         $ = null;
       return (
-        L && ($ = J((await n.getPage(L.id).catch(() => null)) || { properties: {} })),
+        L && !lite && ($ = J((await n.getPage(L.id).catch(() => null)) || { properties: {} })),
         d({
           date: Te(),
           mine: L,
@@ -81,6 +122,7 @@ async function ms(a, e, i, t, n, s, u, o, r) {
           approver: await C({ level: t.level, divKey: t.divKey }),
           deadlines: { in: si, out: ri },
           divisi: t.divisi || "",
+          ...(wantPending ? { pendingOut: L ? null : await mc43PendingOut(e, t.email) } : {}),
         })
       );
     }
@@ -213,14 +255,31 @@ ${$.co.evaluasi}`
 Rencana: ${T.rencana}`.slice(0, 300),
           link: "#/laporan?tab=checkin",
         }),
+        await mc43Remind(
+          e,
+          t.email,
+          "⏰ Jangan lupa check-out",
+          `Check-out maksimal pukul ${ri.replace(":", ".")} WIB hari ini.`,
+        ),
         d({ ok: !0, id: G.id })
       );
     }
     if (l === "out" && _ === "POST") {
-      let T = await a.json().catch(() => ({})),
-        L = await M(e, "ci:" + Te(), []),
+      // MCFITUR-43: ?date=YYYY-MM-DD allows a late check-out of one's own check-in from the previous 7 days.
+      let od = i.searchParams.get("date") || "",
+        past = !!od && od !== Te();
+      if (past) {
+        /^\d{4}-\d{2}-\d{2}$/.test(od) || c("Tanggal tidak valid");
+        let age = Math.round((Date.parse(Te()) - Date.parse(od)) / 864e5);
+        (age >= 1 && age <= MC43_LOOKBACK_DAYS) ||
+          c(`Check-out susulan hanya untuk ${MC43_LOOKBACK_DAYS} hari terakhir`);
+      }
+      let ck = "ci:" + (past ? od : Te()),
+        T = await a.json().catch(() => ({})),
+        L = await M(e, ck, []),
         $ = L.find((G) => G.email === t.email);
-      $ || c("Anda belum check-in hari ini");
+      $ || c(past ? "Tidak ada check-in Anda pada tanggal tersebut" : "Anda belum check-in hari ini");
+      past && $.tout && c("Check-out untuk tanggal tersebut sudah diisi");
       let O = (Array.isArray(T.selesaiList) ? T.selesaiList : [])
           .map((G) => String(G || "").trim())
           .filter(Boolean),
@@ -281,11 +340,12 @@ ${$.co.evaluasi}`
           Z(p.properties, { Realisasi: T.realisasi, Blocker: T.blocker || "", Status: "Submit" }),
         ),
         ($.tout = ua().slice(11)),
-        ($.lateOut = $.tout > ri),
-        await U(e, "ci:" + Te(), L, 120 * 86400),
+        ($.lateOut = past || $.tout > ri),
+        past && ($.toutOn = Te()),
+        await U(e, ck, L, 120 * 86400),
         await Q(e, await I(), {
           kind: "checkin",
-          title: `\u{1F3C1} ${t.name} check-out`,
+          title: past ? `\u{1F3C1} ${t.name} check-out susulan (${od})` : `\u{1F3C1} ${t.name} check-out`,
           body: `Realisasi: ${T.realisasi}${
             T.blocker
               ? `
