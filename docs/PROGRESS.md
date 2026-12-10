@@ -1518,3 +1518,11 @@ Native ES module produksi tetap ditunda: pipeline aktif menggabungkan fragmen da
 Usulan ARCH-03A: pilih satu pemanggil non-kritis, karakterisasi fallback dan operasi resource dengan KV mock, lalu review kontrak dan dependency wiring sebelum mengusulkan perubahan runtime; jangan migrasikan semua KV atau lifecycle konfigurasi sekaligus. Rollback usulan implementasi: revert commit dan build ulang; rollback kode tidak memulihkan data yang telah berubah.
 
 **Usulan kebijakan verifikasi refaktor struktural — belum diaktifkan:** karakterisasi dan uji unit; perbandingan perilaku, error, otorisasi dan resource; gate wajib penuh pada kandidat; review identitas/provenance Worker dan bundle eksperimen; deklarasi historis hanya melalui prosedur review yang berlaku; review independen dan persetujuan manusia untuk perubahan relevan; serta referensi rollback. Tidak ada perubahan pin, baseline, mandatory gate atau kebijakan verifikasi pada fase ini.
+
+## 10 Des 2026 — MCFITUR-43 popup check-in/check-out harian
+
+Status **Ready for Testing** di branch `feature/mcfitur-43-daily-checkin-popup` (dari `development` `f3f5f62`); belum di-commit, belum di-deploy. Detail, keputusan pemilik, dampak sumber daya dan usulan review aset: `docs/MCFITUR-43-DAILY-CHECKIN-POPUP.md`.
+
+- Diubah: `src/legacy/22-legacy-ms.js` (opsi `lite`/`pending` pada `checkin/today`, check-out susulan `?date=` maks 7 hari, pengingat in-app tanpa push/email), `src/legacy/11-asset-Fn-app-js.js` (kartu Beranda, popup wajib, urutan popup). Baru: `alat-uji/mcfitur43/test-checkin-popup.mjs`.
+- Tes: MCFITUR-43 15/15 PASS. Gate penuh di macOS: 7 FAIL yang identik dengan `development` tanpa perubahan (lingkungan), kecuali satu kegagalan baru yang diharapkan: **AE-ASSET-Fn** (menunggu persetujuan manusia untuk `reviewedAssets.Fn` = `1920ccef…59d5`). CI Linux belum dijalankan.
+- Blocker merge: persetujuan AE-ASSET-Fn oleh reviewer/pemilik (Claude tidak boleh menyetujui sendiri), CI hosted hijau, review kontributor lain.
