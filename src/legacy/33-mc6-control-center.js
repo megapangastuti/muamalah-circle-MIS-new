@@ -41,6 +41,7 @@ var mcKCfgKeys = [
   "lp_ops",
   "acc_ops",
   "fin_rek",
+  "mc43_popup",
 ];
 function mcKReplace(a, b) {
   if (!a || !b || a === b) return;
@@ -194,7 +195,7 @@ async function mcKApi(a, e, l, f, n, g, w, adm) {
       overrides: Object.keys(over || {}).length,
       menuOff: Object.values((await M(e, "kendali_menu", {})).items || {}).filter((v) => v.off).length,
       ops,
-      version: "MCFITUR-21b",
+      version: "MCFITUR-43",
     });
   }
   if (d === "refresh" && a.method === "POST") return (Pa.clear(), await mcKApply(e, !0), V({ ok: !0 }));
@@ -222,6 +223,16 @@ async function mcKApi(a, e, l, f, n, g, w, adm) {
         }));
     }
     return V(await M(e, "kendali_bid", { on: !0 }));
+  }
+  if (d === "checkin") {
+    // MCFITUR-43: popup check-in/check-out settings (tab "Check-in harian"). Deadlines stay in /admin.
+    if (a.method === "PUT") {
+      let c = mc43PopupClean(await J2());
+      (await mcKSnap(e, who, "Ubah popup check-in harian"),
+        await U(e, "mc43_popup", { ...c, by: who, at: new Date().toISOString() }));
+    }
+    let cur = await M(e, "mc43_popup", null);
+    return V({ cfg: mc43PopupClean(cur), def: MC43_POPUP_DEF, by: cur?.by || "", at: cur?.at || "", deadlines: { in: si, out: ri } });
   }
   if (d === "menu") {
     if (a.method === "PUT") {

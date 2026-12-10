@@ -35,6 +35,26 @@ async function mc43Remind(e, email, title, body) {
     await mc35Put(e, key, list.slice(0, 60), 60 * 86400);
   } catch {}
 }
+/* MCFITUR-43 popup settings (Pusat Kendali tab "Check-in harian"), KV key "mc43_popup".
+   in/out: whether the check-in / check-out popups are mandatory; levels: role letters that get them
+   (K Koordinator, P PIC, S Staff, V Volunteer; Pembina is never included); msgIn/msgOut: optional popup text.
+   A missing key means the defaults below = the behaviour before this setting existed. Read only by
+   GET checkin/today?pending=1 (the once-a-day popup check) and by the Pusat Kendali tab. */
+var MC43_POPUP_DEF = { in: !0, out: !0, levels: ["K", "P", "S", "V"], msgIn: "", msgOut: "" };
+function mc43PopupClean(c) {
+  c = c && typeof c == "object" ? c : {};
+  let lv = Array.isArray(c.levels) ? c.levels.filter((x) => MC43_POPUP_DEF.levels.includes(x)) : MC43_POPUP_DEF.levels;
+  return {
+    in: c.in !== !1,
+    out: c.out !== !1,
+    levels: [...new Set(lv)],
+    msgIn: String(c.msgIn || "").trim().slice(0, 300),
+    msgOut: String(c.msgOut || "").trim().slice(0, 300),
+  };
+}
+async function mc43Popup(e) {
+  return mc43PopupClean(await M(e, "mc43_popup", null));
+}
 
 async function ms(a, e, i, t, n, s, u, o, r) {
   let [m, l, w, y] = o,
@@ -122,7 +142,7 @@ async function ms(a, e, i, t, n, s, u, o, r) {
           approver: await C({ level: t.level, divKey: t.divKey }),
           deadlines: { in: si, out: ri },
           divisi: t.divisi || "",
-          ...(wantPending ? { pendingOut: L ? null : await mc43PendingOut(e, t.email) } : {}),
+          ...(wantPending ? { pendingOut: L ? null : await mc43PendingOut(e, t.email), popup: await mc43Popup(e) } : {}),
         })
       );
     }
