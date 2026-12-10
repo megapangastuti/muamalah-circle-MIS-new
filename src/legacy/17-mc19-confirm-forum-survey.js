@@ -348,14 +348,14 @@ async function mc19Api(a, e, url, u, real, notion, google, origin, w) {
     let k = mc19Key(body.route);
     if (!k) return V({ ok: !0 });
     let key = "notif:" + mc19Low(u.email),
-      L = await M(e, key, []),
+      L = await mcRelNotifRead(e, key),
       n = 0;
     for (let x of L) {
       if (x.read) continue;
       let q = mc19Key(x.link);
       q && q.path === k.path && (k.proj ? (q.tab || "ringkasan") === (k.tab || "ringkasan") : !k.tab || !q.tab || q.tab === k.tab) && ((x.read = !0), n++);
     }
-    n && (await U(e, key, L, 60 * 86400));
+    n && (await mcRelNotifWrite(e, key, L));
     return V({ ok: !0, marked: n, badges: await mc19Badges(e, u) });
   }
   /* konfirmasi pendaftaran / akses */

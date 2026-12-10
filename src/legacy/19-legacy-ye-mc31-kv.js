@@ -154,6 +154,21 @@ async function mc35Put(a, e, i, t) {
     return !1;
   }
 }
+// REL-01: local adapter for notification read markers; shared helper contracts remain unchanged.
+function mcRelNotifError(status, message) {
+  let error = new Error(message);
+  return ((error.status = status), (error.kvFail = !0), (error.kvKey = "notif:…"), error);
+}
+async function mcRelNotifRead(env, key) {
+  if (!env.MC_KV) throw mcRelNotifError(503, "Notifikasi belum dapat diperbarui. Periksa kembali lalu coba lagi.");
+  let result = await mc35ReadList(env, key);
+  if (!result.ok) throw mcRelNotifError(result.why === "read" ? 503 : 500, "Notifikasi belum dapat dibaca. Hubungi Koordinator jika masalah berlanjut.");
+  return result.v;
+}
+async function mcRelNotifWrite(env, key, items) {
+  if (!(await mc35Put(env, key, items, 60 * 86400)))
+    throw mcRelNotifError(503, "Status notifikasi belum dapat dipastikan. Muat ulang dan periksa sebelum mencoba lagi.");
+}
 /* MCFITUR-35A F1: one aggregate, PII-free log line per notification action, only when something failed. Fixed scope
    names, a sanitized kind and integer counts; never addresses, keys, content or exception text. Failure counters are the
    keys ending in Fail / Bad / Error. */

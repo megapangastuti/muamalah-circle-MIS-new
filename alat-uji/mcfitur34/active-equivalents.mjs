@@ -88,7 +88,7 @@ export function loadBuildModule() {
 }
 
 // Evaluate every equivalent. Returns { results: { id: { ok, info } }, reference }.
-export function evaluateEquivalents(artifactFile, registry, declarations = []) {
+export function evaluateEquivalents(artifactFile, registry, declarations = [], seenRunner = spawnSync) {
   const B = loadBuildModule();
   const ref = registry.activeReference;
   const refFile = path.join(ROOT, ref.file);
@@ -114,7 +114,19 @@ export function evaluateEquivalents(artifactFile, registry, declarations = []) {
     const files = ["t3-client.patch.txt", "t4-client.patch.txt", "t5-client.patch.txt"].map((f) => path.join(T31, f));
     const patches = files.flatMap((f) => B.loadClientPatches(f));
     const applicable = patches.filter((p) => rFn.includes(p.to));
-    const lost = applicable.filter((p) => !aFn.includes(p.to)).map((p) => p.label);
+    const seenPatch = applicable.filter(p => p.label.startsWith("T5-7b "));
+    const lost = applicable.filter(p => !p.label.startsWith("T5-7b ") && !aFn.includes(p.to)).map(p => p.label);
+    // Preserve the canonical historical exact-string path; newer candidate uses behavioral evidence.
+    if (seenPatch.length !== 1) lost.push("T5-7b reference missing or ambiguous");
+    else if (!aFn.includes(seenPatch[0].to)) {
+      const result = seenRunner(process.execPath, [path.join(HERE, "rel01-seen-behavior.mjs"), artifactFile], { encoding: "utf8", timeout: 30000 });
+      let proof;
+      try { proof = JSON.parse(String(result?.stdout || "").trim()); } catch {}
+      if (!result || result.error || result.signal || result.status !== 0 || !proof || proof.suite !== "REL-01-T5-7b" ||
+          proof.artifactSha256 !== sha(art) || proof.ok !== true || !Array.isArray(proof.normal) || proof.normal.length !== 0 ||
+          !Array.isArray(proof.mutant) || !proof.mutant.includes("old-session: response updated badge"))
+        lost.push("T5-7b behavioral evidence missing or invalid");
+    }
     return { ok: applicable.length > 0 && !lost.length, info: lost.length ? "reverted: " + lost.join(" | ") : `${applicable.length}/${patches.length} patch results present (as in the reference)` };
   });
   put("AE-LINEAGE", () => {
