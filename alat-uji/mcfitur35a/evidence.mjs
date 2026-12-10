@@ -34,3 +34,17 @@ export function notifIntegrityEvidenceErrors(j, { runId, artifactSha256, expect 
   if (rows.length !== expect.resourceAssertions || rows.some((x) => x.ok !== true)) errs.push("resource assertion records missing or not passing");
   return errs;
 }
+
+// REL-01: validate subprocess and evidence; the caller must supply this run and artifact.
+export const REL01_REQUIRED = Object.freeze(["read-one","read-all","read-missing","read-empty","read-already","read-absent-id","read-read-rejected","read-malformed","read-non-array","read-put-rejected","read-ambiguous-put","read-unauthenticated","read-recipient-isolation","seen-one","seen-all","seen-missing","seen-empty","seen-already","seen-absent-id","seen-read-rejected","seen-malformed","seen-non-array","seen-put-rejected","seen-ambiguous-put","seen-unauthenticated","seen-recipient-isolation"]);
+export function rel01EvidenceErrors(processResult, runId, sha256) {
+  const errors = [];
+  if (!processResult || processResult.status !== 0 || processResult.error || processResult.signal) errors.push("child failed");
+  let evidence;
+  try { evidence = JSON.parse(String(processResult?.stdout || "").trim().split(/\r?\n/).at(-1)); }
+  catch { return [...errors, "missing or malformed output"]; }
+  if (!evidence || evidence.suite !== "REL-01" || !runId || evidence.runId !== runId || !sha256 || evidence.artifactSha256 !== sha256 || evidence.scenarios !== 26 || evidence.failures !== 0 || evidence.ok !== true) errors.push("invalid identity or summary");
+  const rows = Array.isArray(evidence?.results) ? evidence.results : [];
+  if (rows.length !== 26 || new Set(rows.map(x => x?.id)).size !== 26 || rows.some(x => !x || x.ok !== true) || REL01_REQUIRED.some(id => !rows.some(x => x.id === id && x.ok === true))) errors.push("invalid scenario records");
+  return errors;
+}

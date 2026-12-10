@@ -1,0 +1,79 @@
+--- a/alat-uji/mcfitur35a/evidence.mjs
++++ b/alat-uji/mcfitur35a/evidence.mjs
+@@ -34,3 +34,17 @@ export function notifIntegrityEvidenceErrors(j, { runId, artifactSha256, expect
+   if (rows.length !== expect.resourceAssertions || rows.some((x) => x.ok !== true)) errs.push("resource assertion records missing or not passing");
+   return errs;
+ }
++
++// REL-01: validate subprocess and evidence; the caller must supply this run and artifact.
++export const REL01_REQUIRED = Object.freeze(["read-one","read-all","read-missing","read-empty","read-already","read-absent-id","read-read-rejected","read-malformed","read-non-array","read-put-rejected","read-ambiguous-put","read-unauthenticated","read-recipient-isolation","seen-one","seen-all","seen-missing","seen-empty","seen-already","seen-absent-id","seen-read-rejected","seen-malformed","seen-non-array","seen-put-rejected","seen-ambiguous-put","seen-unauthenticated","seen-recipient-isolation"]);
++export function rel01EvidenceErrors(processResult, runId, sha256) {
++  const errors = [];
++  if (!processResult || processResult.status !== 0 || processResult.error || processResult.signal) errors.push("child failed");
++  let evidence;
++  try { evidence = JSON.parse(String(processResult?.stdout || "").trim().split(/\r?\n/).at(-1)); }
++  catch { return [...errors, "missing or malformed output"]; }
++  if (!evidence || evidence.suite !== "REL-01" || !runId || evidence.runId !== runId || !sha256 || evidence.artifactSha256 !== sha256 || evidence.scenarios !== 26 || evidence.failures !== 0 || evidence.ok !== true) errors.push("invalid identity or summary");
++  const rows = Array.isArray(evidence?.results) ? evidence.results : [];
++  if (rows.length !== 26 || new Set(rows.map(x => x?.id)).size !== 26 || rows.some(x => !x || x.ok !== true) || REL01_REQUIRED.some(id => !rows.some(x => x.id === id && x.ok === true))) errors.push("invalid scenario records");
++  return errors;
++}
+--- a/scripts/verify-all.mjs
++++ b/scripts/verify-all.mjs
+@@ -58,7 +58,7 @@ import crypto from "node:crypto";
+ import { spawnSync, execFileSync } from "node:child_process";
+ import { fileURLToPath, pathToFileURL } from "node:url";
+ import { verifyGzipProvenance, readGzipLog } from "../alat-uji/mcfitur34/gzip-os-adapter.mjs";
+-import { notifIntegrityEvidenceErrors, DIGEST_37A_REQUIRED, EMAIL_37_REQUIRED, EMAIL_37_PHASE3_REQUIRED, EMAIL_37_PHASE31_REQUIRED } from "../alat-uji/mcfitur35a/evidence.mjs";
++import { rel01EvidenceErrors, notifIntegrityEvidenceErrors, DIGEST_37A_REQUIRED, EMAIL_37_REQUIRED, EMAIL_37_PHASE3_REQUIRED, EMAIL_37_PHASE31_REQUIRED } from "../alat-uji/mcfitur35a/evidence.mjs";
+ import { runtimeConfigEvidenceErrors } from "../alat-uji/mcfitur36p0a/evidence.mjs";
+ import { pollingEvidenceErrors, POLLING_EXPECT } from "../alat-uji/mcfitur36/evidence.mjs";
+ import { SOURCE_OF_TRUTH, sourceIdentity, provenancePath, STEP_STATUS, POLICY_STEP, POLICY_STEP_NOT_APPLICABLE_REASON, evaluateGateSteps } from "./source-policy.mjs";
+@@ -75,7 +75,7 @@ const CANON = { bytes: 1362976, sha256: "6ef747134808b376ea00829387d606205c06d99
+ // Expected counts. A change here is a reviewed change (never automatic).
+ // exact number of transition tests (scripts/tests/transition.test.mjs); T3.16 and T5.5 added by MCFITUR-35A, T5.6 by
+ // MCFITUR-36-P0A, T5.7 by MCFITUR-36 (A5 polling evidence)
+-const TRANSITION_PASS = 51;
++const TRANSITION_PASS = 52;
+ const EXPECT = {
+   historicalArtifact: [17, 0], identityNeg: [27, 0], historical: [666, 0, 23], adapter: { cases: 0, failed: 0, adapterCases: 13, adapterFailed: 0 },
+   activeArtifact: [22, 0], testDist: [31, 0, 0], dist: { executed: 587, passedPlusDeclared: 567, failed: 0, skipped: 20 }, equivalents: 10,
+@@ -93,7 +93,7 @@ const EXPECT = {
+   // + MUT-37A-mutants (10 checks: validated approved Qn profile + 9 mutants); C07 active expectation replaced (same scenario
+   // count, 6 checks as before)
+   // MCFITUR-37 (Alt 1): + 23 Gmail delivery-path scenarios E01–E19 (85 checks) + MUT-37-mutants (6 mutants)
+-  notifIntegrity: { scenarios: 131, checks: 552, resourceWorkloads: 9, resourceAssertions: 63, requiredIds: [...DIGEST_37A_REQUIRED, ...EMAIL_37_REQUIRED, ...EMAIL_37_PHASE3_REQUIRED, ...EMAIL_37_PHASE31_REQUIRED] },
++  notifIntegrity: { scenarios: 137, checks: 571, resourceWorkloads: 9, resourceAssertions: 63, requiredIds: ["REL01-read-json", "REL01-read-shape", "REL01-read-put-failure", "REL01-seen-json", "REL01-seen-shape", "REL01-seen-put-failure", ...DIGEST_37A_REQUIRED, ...EMAIL_37_REQUIRED, ...EMAIL_37_PHASE3_REQUIRED, ...EMAIL_37_PHASE31_REQUIRED] },
+   // MCFITUR-36-P0A (A11): 32 scenarios / 172 checks (recipients, health alerts, channels, authorization, resources,
+   // static) + 9 scenarios / 36 checks (former-hardcoded-list equivalence); 4 mutants, all must be killed
+   runtimeConfig: { scenarios: 41, checks: 208, mutants: 4 },
+@@ -297,7 +297,10 @@ if (RUN_A) {
+     if (!ART) throw new Error("no artifact identity recorded (A1 failed)");
+     const errs = notifIntegrityEvidenceErrors(j, { runId: RUN_ID, artifactSha256: ART.sha256, expect: EXPECT.notifIntegrity });
+     if (errs.length) throw new Error("MCFITUR-35A evidence rejected: " + errs.join("; "));
+-    return { detail: `${j.summary.pass}/${j.summary.scenarios} scenarios, ${j.summary.checks} checks, ${j.resources.assertions} exact resource assertions (${j.resources.workloads} workloads)`, summary: { ...j.summary, resourceAssertions: j.resources.assertions } };
++    const rel = spawnSync(process.execPath, [path.join(ROOT, "alat-uji", "mcfitur35a", "rel01-read-integrity.mjs")], { cwd: ROOT, env, encoding: "utf8", maxBuffer: 512 * 1024 * 1024, timeout: 30 * 60e3 });
++    const relErrors = rel01EvidenceErrors(rel, RUN_ID, ART.sha256);
++    if (relErrors.length) throw new Error("REL-01 evidence rejected: " + relErrors.join("; "));
++    return { detail: `${j.summary.pass}/${j.summary.scenarios} scenarios, ${j.summary.checks} checks, ${j.resources.assertions} resource assertions; REL-01 26/26`, summary: { ...j.summary, resourceAssertions: j.resources.assertions, rel01: { scenarios: 26, pass: 26, failures: 0, artifactSha256: ART.sha256 } } };
+   }, { skip: needBuild, readsArtifact: true });
+   step("A11", "active", "MCFITUR-36-P0A runtime configuration integrity (MC_ALERT_EMAILS recipients, authorization, equivalence, mutants)", [path.join(ROOT, "alat-uji", "mcfitur36p0a", "test-alert-recipients.mjs")], (out, s) => {
+     const j = freshJson(path.join(ROOT, "alat-uji", "mcfitur36p0a", "work", "runtime-config-results.json"), s);
+--- a/scripts/tests/transition.test.mjs
++++ b/scripts/tests/transition.test.mjs
+@@ -503,6 +503,15 @@ try {
+       `T5.5 MCFITUR-35A evidence (A10): complete passing evidence accepted; missing, failed, stale, foreign, incomplete, skipped or resource-less evidence rejected (${Object.keys(cases).length} cases)`,
+       accepted.length ? "accepted: " + accepted.join(", ") : `${Object.keys(cases).length}/${Object.keys(cases).length} rejected; valid: ${JSON.stringify(v(good()))}`);
+   }
++  // REL-01 evidence negative cases share A9 transition infrastructure.
++  {
++    const EV = await import(pathToFileURL(path.join(ROOT, "alat-uji", "mcfitur35a", "evidence.mjs")).href);
++    const good = () => ({ status: 0, stdout: JSON.stringify({ suite: "REL-01", runId: "run-1", artifactSha256: "a".repeat(64), scenarios: 26, failures: 0, ok: true, results: EV.REL01_REQUIRED.map(id => ({ id, ok: true })) }) });
++    const check = x => EV.rel01EvidenceErrors(x, "run-1", "a".repeat(64));
++    const mutate = f => { const p = good(), j = JSON.parse(p.stdout); f(j); p.stdout = JSON.stringify(j); return p; };
++    const cases = [null, { status: 0, stdout: "" }, { status: 0, stdout: "{" }, { ...good(), status: 1 }, { ...good(), error: new Error("spawn") }, { ...good(), signal: "SIGTERM" }, mutate(j => j.artifactSha256 = "b".repeat(64)), mutate(j => j.runId = "stale"), mutate(j => j.scenarios = 25), mutate(j => j.results[0].id = "missing"), mutate(j => j.results[0].ok = false), mutate(j => j.failures = 1), mutate(j => j.ok = false)];
++    ok(check(good()).length === 0 && cases.every(x => check(x).length > 0), "T5.5b REL-01 rejects missing, malformed, stale, foreign, failed, incomplete and child-error evidence");
++  }
+   // T5.6 — A11 evidence validation (alat-uji/mcfitur36p0a/evidence.mjs, used by verify-all): missing, malformed, failed,
+   // stale, foreign or incomplete MCFITUR-36-P0A evidence is rejected; skipped scenarios and surviving or missing mutants
+   // never count as PASS

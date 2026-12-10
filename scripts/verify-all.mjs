@@ -58,7 +58,7 @@ import crypto from "node:crypto";
 import { spawnSync, execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { verifyGzipProvenance, readGzipLog } from "../alat-uji/mcfitur34/gzip-os-adapter.mjs";
-import { notifIntegrityEvidenceErrors, DIGEST_37A_REQUIRED, EMAIL_37_REQUIRED, EMAIL_37_PHASE3_REQUIRED, EMAIL_37_PHASE31_REQUIRED } from "../alat-uji/mcfitur35a/evidence.mjs";
+import { rel01EvidenceErrors, notifIntegrityEvidenceErrors, DIGEST_37A_REQUIRED, EMAIL_37_REQUIRED, EMAIL_37_PHASE3_REQUIRED, EMAIL_37_PHASE31_REQUIRED } from "../alat-uji/mcfitur35a/evidence.mjs";
 import { runtimeConfigEvidenceErrors } from "../alat-uji/mcfitur36p0a/evidence.mjs";
 import { pollingEvidenceErrors, POLLING_EXPECT } from "../alat-uji/mcfitur36/evidence.mjs";
 import { SOURCE_OF_TRUTH, sourceIdentity, provenancePath, STEP_STATUS, POLICY_STEP, POLICY_STEP_NOT_APPLICABLE_REASON, evaluateGateSteps } from "./source-policy.mjs";
@@ -75,7 +75,7 @@ const CANON = { bytes: 1362976, sha256: "6ef747134808b376ea00829387d606205c06d99
 // Expected counts. A change here is a reviewed change (never automatic).
 // exact number of transition tests (scripts/tests/transition.test.mjs); T3.16 and T5.5 added by MCFITUR-35A, T5.6 by
 // MCFITUR-36-P0A, T5.7 by MCFITUR-36 (A5 polling evidence)
-const TRANSITION_PASS = 51;
+const TRANSITION_PASS = 53;
 const EXPECT = {
   historicalArtifact: [17, 0], identityNeg: [27, 0], historical: [666, 0, 23], adapter: { cases: 0, failed: 0, adapterCases: 13, adapterFailed: 0 },
   activeArtifact: [22, 0], testDist: [31, 0, 0], dist: { executed: 587, passedPlusDeclared: 567, failed: 0, skipped: 20 }, equivalents: 10,
@@ -93,7 +93,7 @@ const EXPECT = {
   // + MUT-37A-mutants (10 checks: validated approved Qn profile + 9 mutants); C07 active expectation replaced (same scenario
   // count, 6 checks as before)
   // MCFITUR-37 (Alt 1): + 23 Gmail delivery-path scenarios E01–E19 (85 checks) + MUT-37-mutants (6 mutants)
-  notifIntegrity: { scenarios: 131, checks: 552, resourceWorkloads: 9, resourceAssertions: 63, requiredIds: [...DIGEST_37A_REQUIRED, ...EMAIL_37_REQUIRED, ...EMAIL_37_PHASE3_REQUIRED, ...EMAIL_37_PHASE31_REQUIRED] },
+  notifIntegrity: { scenarios: 137, checks: 571, resourceWorkloads: 9, resourceAssertions: 63, requiredIds: ["REL01-read-json", "REL01-read-shape", "REL01-read-put-failure", "REL01-seen-json", "REL01-seen-shape", "REL01-seen-put-failure", ...DIGEST_37A_REQUIRED, ...EMAIL_37_REQUIRED, ...EMAIL_37_PHASE3_REQUIRED, ...EMAIL_37_PHASE31_REQUIRED] },
   // MCFITUR-36-P0A (A11): 32 scenarios / 172 checks (recipients, health alerts, channels, authorization, resources,
   // static) + 9 scenarios / 36 checks (former-hardcoded-list equivalence); 4 mutants, all must be killed
   runtimeConfig: { scenarios: 41, checks: 208, mutants: 4 },
@@ -297,7 +297,10 @@ if (RUN_A) {
     if (!ART) throw new Error("no artifact identity recorded (A1 failed)");
     const errs = notifIntegrityEvidenceErrors(j, { runId: RUN_ID, artifactSha256: ART.sha256, expect: EXPECT.notifIntegrity });
     if (errs.length) throw new Error("MCFITUR-35A evidence rejected: " + errs.join("; "));
-    return { detail: `${j.summary.pass}/${j.summary.scenarios} scenarios, ${j.summary.checks} checks, ${j.resources.assertions} exact resource assertions (${j.resources.workloads} workloads)`, summary: { ...j.summary, resourceAssertions: j.resources.assertions } };
+    const rel = spawnSync(process.execPath, [path.join(ROOT, "alat-uji", "mcfitur35a", "rel01-read-integrity.mjs")], { cwd: ROOT, env, encoding: "utf8", maxBuffer: 512 * 1024 * 1024, timeout: 30 * 60e3 });
+    const relErrors = rel01EvidenceErrors(rel, RUN_ID, ART.sha256);
+    if (relErrors.length) throw new Error("REL-01 evidence rejected: " + relErrors.join("; "));
+    return { detail: `${j.summary.pass}/${j.summary.scenarios} scenarios, ${j.summary.checks} checks, ${j.resources.assertions} resource assertions; REL-01 26/26`, summary: { ...j.summary, resourceAssertions: j.resources.assertions, rel01: { scenarios: 26, pass: 26, failures: 0, artifactSha256: ART.sha256 } } };
   }, { skip: needBuild, readsArtifact: true });
   step("A11", "active", "MCFITUR-36-P0A runtime configuration integrity (MC_ALERT_EMAILS recipients, authorization, equivalence, mutants)", [path.join(ROOT, "alat-uji", "mcfitur36p0a", "test-alert-recipients.mjs")], (out, s) => {
     const j = freshJson(path.join(ROOT, "alat-uji", "mcfitur36p0a", "work", "runtime-config-results.json"), s);

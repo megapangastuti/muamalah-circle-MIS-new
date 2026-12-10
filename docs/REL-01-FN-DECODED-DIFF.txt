@@ -1,0 +1,18 @@
+﻿before 1
+async function we(){try{const a=await T("notif");$.notif=a;const e=c("#bell-count");e&&(e.textContent=a.unread>9?"9+":a.unread,e.classList.toggle("hidden",!a.unread),a.unread&&$.lastUnread!==void 0&&a.unread>$.lastUnread&&c("#bell")?.classList.add("ring"),$.lastUnread=a.unread),c("#notif-panel")&&!c("#notif-panel").classList.contains("hidden")&&Ji()}catch{}}
+
+after 1
+async function we(){const rel=($.relNotifSeq=($.relNotifSeq||0)+1),gen=mc31Gen;try{const a=await T("notif");if(rel!==$.relNotifSeq||gen!==mc31Gen)return;$.notif=a;const e=c("#bell-count");e&&(e.textContent=a.unread>9?"9+":a.unread,e.classList.toggle("hidden",!a.unread),a.unread&&$.lastUnread!==void 0&&a.unread>$.lastUnread&&c("#bell")?.classList.add("ring"),$.lastUnread=a.unread),c("#notif-panel")&&!c("#notif-panel").classList.contains("hidden")&&Ji()}catch{}}
+
+before 2
+c("[data-readall]",a)&&(c("[data-readall]",a).onclick=async i=>{i.stopPropagation(),await T("notif/read",{method:"POST",body:{all:!0}}).catch(()=>{}),we()}),M("[data-nid]",a).forEach(i=>i.onclick=()=>{a.classList.add("hidden"),T("notif/read",{method:"POST",body:{ids:[i.dataset.nid]}}).then(we).catch(()=>{})})}
+
+after 2
+c("[data-readall]",a)&&(c("[data-readall]",a).onclick=async i=>{i.stopPropagation(),await T("notif/read",{method:"POST",body:{all:!0}}).then(j=>{if(!j||j.ok!==!0)throw Error();return we()}).catch(e=>y(e?.status===500?"Data notifikasi tidak dapat dibaca. Hubungi Koordinator.":"Status notifikasi belum dapat dipastikan. Muat ulang dan periksa sebelum mencoba lagi.","err"))}),M("[data-nid]",a).forEach(i=>i.onclick=()=>{a.classList.add("hidden"),T("notif/read",{method:"POST",body:{ids:[i.dataset.nid]}}).then(j=>{if(!j||j.ok!==!0)throw Error();return we()}).catch(e=>y(e?.status===500?"Data notifikasi tidak dapat dibaca. Hubungi Koordinator.":"Status notifikasi belum dapat dipastikan. Muat ulang dan periksa sebelum mencoba lagi.","err"))})}
+
+before 3
+!viewAs&&mc19S.ping&&mc19S.ping.badges&&Object.keys(mc19S.ping.badges.menu||{}).length&&T("mc19/seen",{method:"POST",body:{route:h}}).then(j=>{g31===mc31Gen&&j.marked&&mc19S.ping&&(mc19S.ping.badges=j.badges,mc19BdApply())}).catch(()=>{});
+
+after 3
+!viewAs&&mc19S.ping&&mc19S.ping.badges&&Object.keys(mc19S.ping.badges.menu||{}).length&&(()=>{const ping=mc19S.ping,badges=ping.badges,seq=mc19S.relSeenSeq=(mc19S.relSeenSeq||0)+1;return T("mc19/seen",{method:"POST",body:{route:h}}).then(j=>{if(!j||j.ok!==!0)throw Error();g31===mc31Gen&&seq===mc19S.relSeenSeq&&mc19S.ping===ping&&ping.badges===badges&&j.marked&&(ping.badges=j.badges,mc19BdApply())})})().catch(()=>{});
+
