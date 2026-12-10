@@ -9,8 +9,8 @@ const artifact = await loadArtifact(), mod = artifact.mod;
 await warmup(mod);
 
 const staff = F.user(1, "Staff", "Media"), vol = F.user(2), pic = F.user(3, "PIC", "Media"), other = F.user(4),
-  pembina = F.user(5, "Pembina", "Pembina");
-const people = [staff, vol, pic, other, pembina, ...members(1)];
+  pembina = F.user(5, "Pembina", "Pembina"), koor = F.user(6, "Koordinator", "Koordinator");
+const people = [staff, vol, pic, other, pembina, koor, ...members(1)];
 const day = (n) => new Date(Date.now() + 7 * 36e5 - n * 864e5).toISOString().slice(0, 10);
 const entry = (u, extra = {}) => ({
   id: "page-" + u.email, email: u.email, name: u.name, divKey: null, level: u.level, tin: "08:00", tout: null,
@@ -139,6 +139,81 @@ await run("pembina-still-excluded", async (sc, ck) => {
   ck((await out(sc, pembina, day(1))).status === 403, "late check-out refused for Pembina");
 });
 
+// ---- Leaderboard points (owner decision 11 Dec 2026). Days from rule.newFrom: +1 per check-in at any time,
+// +1 per on-time check-out, -1 per late check-out. Earlier days keep the old rule: +1 per check-in, +1 bonus when
+// on time, +1 per check-out even when late. A check-in without check-out is 0 under both.
+await run("leaderboard-checkin-checkout-points", async (sc, ck) => {
+  const m = day(0).slice(0, 7), ds = [0, 1, 2, 3, 4].map(day).filter((d) => d.slice(0, 7) === m);
+  const rows = [
+    entry(staff, { tin: "10:30", lateIn: true, tout: "22:10", lateOut: true }),
+    entry(staff, { tin: "10:30", lateIn: true, tout: "20:00", lateOut: false }),
+    entry(staff, { tin: "08:00", lateIn: false, tout: "22:15", lateOut: true }),
+    entry(staff, { tin: "11:00", lateIn: true, tout: null }),
+    entry(staff, { tin: "07:45", lateIn: false, tout: "20:30", lateOut: false }),
+  ];
+  ds.forEach((d, i) => put(sc, d, [rows[i]]));
+  const r = await sc.call("GET", "/api/leaderboard?m=" + m, { cookie: await sc.as(koor) });
+  const from = r.json?.rule?.newFrom;
+  ck(from === "2026-12-11", "rule.newFrom is 2026-12-11", from);
+  let ci = 0, co = 0;
+  ds.forEach((d, i) => {
+    const e = rows[i], nw = d >= from;
+    ci += 1 + (!nw && !e.lateIn ? 1 : 0);
+    co += !e.tout ? 0 : nw ? (e.lateOut ? -1 : 1) : 1;
+  });
+  const me = (r.json?.rows || []).find((x) => x.email === staff.email);
+  ck(r.status === 200 && !!me, "leaderboard returns the member", r.status);
+  ck(me?.parts?.checkin === ci, "check-in points: new rule from newFrom, old rule before", me?.parts?.checkin + " vs " + ci);
+  ck(me?.parts?.checkout === co, "check-out points: new rule from newFrom, old rule before", me?.parts?.checkout + " vs " + co);
+  ck(r.json?.rule?.checkoutTelat === -1 && r.json?.rule?.checkinTepat === 1, "rule exposes checkoutTelat -1 and the old check-in bonus");
+});
+await run("leaderboard-old-month-unchanged", async (sc, ck) => {
+  // A month entirely before newFrom is scored exactly as before the change.
+  const days = ["2026-11-10", "2026-11-11", "2026-11-12"];
+  const rows = [
+    entry(staff, { tin: "10:30", lateIn: true, tout: "22:10", lateOut: true }),
+    entry(staff, { tin: "08:00", lateIn: false, tout: "20:00", lateOut: false }),
+    entry(staff, { tin: "08:30", lateIn: false, tout: null }),
+  ];
+  days.forEach((d, i) => put(sc, d, [rows[i]]));
+  const r = await sc.call("GET", "/api/leaderboard?m=2026-11", { cookie: await sc.as(koor) });
+  const me = (r.json?.rows || []).find((x) => x.email === staff.email);
+  ck(me?.parts?.checkin === 3 + 2, "old month: +1 per check-in, +1 bonus per on-time check-in", me?.parts?.checkin);
+  ck(me?.parts?.checkout === 2, "old month: +1 per check-out, late included", me?.parts?.checkout);
+});
+
+// ---- Popup settings (Pusat Kendali tab "Check-in harian", KV key mc43_popup).
+const kput = async (sc, who, body) => sc.call("PUT", "/api/kendali/checkin", { cookie: await sc.as(who), body });
+const kget = async (sc, who) => sc.call("GET", "/api/kendali/checkin", { cookie: await sc.as(who) });
+const ops = (sc) => sc.kv.store.set("kendali_ops", JSON.stringify({ emails: [koor.email] }));
+await run("popup-settings-defaults", async (sc, ck) => {
+  const r = await get(sc, staff, "?lite=1&pending=1");
+  ck(JSON.stringify(r.json.popup) === JSON.stringify({ in: true, out: true, levels: ["K", "P", "S", "V"], msgIn: "", msgOut: "" }), "no key: defaults = behaviour before the setting", JSON.stringify(r.json.popup));
+  ck(!("popup" in (await get(sc, staff)).json) && !("popup" in (await get(sc, staff, "?lite=1")).json), "popup only with pending=1 (default and lite responses unchanged)");
+});
+await run("popup-settings-save", async (sc, ck) => {
+  ops(sc);
+  const g0 = await kget(sc, koor);
+  ck(g0.status === 200 && g0.json.cfg.in === true && g0.json.deadlines?.out === "21:00", "operator reads defaults and the check-out deadline", JSON.stringify(g0.json).slice(0, 160));
+  const p = await kput(sc, koor, { in: false, out: true, levels: ["V", "S", "B", "X", "V"], msgIn: "  Tulis rencana  ", msgOut: "x".repeat(400) });
+  const saved = JSON.parse(sc.kv.store.get("mc43_popup") || "null");
+  ck(p.status === 200 && p.json.cfg.in === false && p.json.cfg.out === true, "operator saves the setting", p.status);
+  ck(JSON.stringify(saved?.levels) === JSON.stringify(["V", "S"]) && saved.msgIn === "Tulis rencana" && saved.msgOut.length === 300 && !!saved.by, "levels limited to K/P/S/V (Pembina never), text trimmed to 300", JSON.stringify(saved));
+  const snaps = JSON.parse(sc.kv.store.get("kendali_snaps") || "[]");
+  ck(snaps.length >= 1 && snaps[0].why === "Ubah popup check-in harian", "a snapshot is taken before saving (restorable)", snaps[0]?.why);
+  await kput(sc, koor, { in: true, out: true, levels: ["K"] });
+  const snaps2 = JSON.parse(sc.kv.store.get("kendali_snaps") || "[]");
+  ck(snaps2[0]?.data?.mc43_popup?.in === false, "mc43_popup is part of the Pusat Kendali backup", JSON.stringify(snaps2[0]?.data?.mc43_popup));
+  const t = await get(sc, staff, "?lite=1&pending=1");
+  ck(JSON.stringify(t.json.popup?.levels) === JSON.stringify(["K"]), "daily check delivers the saved setting", JSON.stringify(t.json.popup));
+});
+await run("popup-settings-operator-only", async (sc, ck) => {
+  ops(sc);
+  ck((await kput(sc, staff, { in: false })).status === 403, "non-operator cannot change the setting");
+  ck((await kget(sc, vol)).status === 403, "non-operator cannot read the setting");
+  ck(!sc.kv.store.has("mc43_popup"), "nothing written");
+});
+
 // ---- Frontend static checks on the built artifact (decoded Fn).
 {
   const src = fs.readFileSync(artifactPath(), "utf8");
@@ -158,6 +233,10 @@ await run("pembina-still-excluded", async (sc, ck) => {
       return a > 0 && b > a && !app.slice(a, b).includes("addEventListener("); })(), "no new event listener in the popup module"],
     [!/mc43[^\n]*setInterval\(/.test(app), "no new polling interval"],
     [app.includes('["K","P","S","V"].includes($.me.letter)') && app.includes("!$.me.viewAs"), "Pembina and view-as sessions get no popup"],
+    [app.includes('["checkin","\u2705 Check-in harian"]') && app.includes('i==="checkin"?await mc43KTab(t)'), "Pusat Kendali tab Check-in harian"],
+    [app.includes('if(j.pendingOut&&j.pendingOut.entry&&mc43Need(p,"out"))') && app.includes('if(!j.mine&&mc43Need(p,"in"))') && app.includes("if(needOut&&late)"), "popups follow the in/out/levels setting"],
+    [app.includes('mc43_popup:"Popup check-in harian"'), "backup tab names the new key"],
+    [/\{v:"43",date:"11 Des 2026",items:\[/.test(app) && app.indexOf('{v:"43"') > app.indexOf('{v:"23"'), "\"Yang baru di dashboard\" shows the MCFITUR-43 notes (last entry)"],
   ];
   scenarios++;
   const bad = checks.filter(([ok]) => !ok);

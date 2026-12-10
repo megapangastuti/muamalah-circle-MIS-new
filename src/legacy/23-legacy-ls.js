@@ -23,7 +23,6 @@ function ls(a) {
     e.konsultasi &&
       !/^[-\s]*$/.test(e.konsultasi) &&
       i.push("Ada hal yang ingin dikonsultasikan \u2014 atasan akan melihatnya di laporan Anda."),
-    a.lateIn && i.push("Check-in lewat 09.00 \u2014 usahakan check-in lebih awal agar rencana terpantau."),
     a.tout && a.tout > "21:00" && i.push("Check-out lewat 21.00 \u2014 jaga waktu istirahat."),
     i
   );
