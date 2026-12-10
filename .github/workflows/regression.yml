@@ -49,5 +49,10 @@ jobs:
         with:
           node-version: "24"
 
+      # ARCH-02A: fast architecture unit tests (scripts/tests/*.unit.test.mjs, Node built-in runner, no install).
+      # A failing or missing unit test fails this step and therefore the job; verify-all below is unchanged.
+      - name: Unit tests (architecture)
+        run: npm run test:unit
+
       - name: Verify (Track H historical + Track A active + release policy)
         run: node scripts/verify-all.mjs --track all

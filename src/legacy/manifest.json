@@ -41,6 +41,8 @@
       "32-reminders-dr.js",
       "33-mc6-control-center.js",
       "34-mc6b-admin-page.js",
+      "35-mc8-initialization.js",
+      "35-mc8-hash.js",
       "35-mc8-welcome-popup.js",
       "36-export.js"
     ]
