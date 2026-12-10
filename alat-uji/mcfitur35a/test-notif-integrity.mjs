@@ -217,9 +217,33 @@ await T("R02-get-and-mark-read-on-read-failure", "compat", M28, projSeed(M28, { 
   const c = await sc.as(R27[2]);
   const g = await sc.call("GET", "/api/notif", { cookie: c });
   const m = await sc.call("POST", "/api/notif/read", { cookie: c, body: { all: true } });
-  ck(g.status === 200 && g.json.items.length === 0 && m.status === 200 && m.json.unread === 0, "existing behaviour unchanged (200 empty list; read returns ok)");
-  ck(puts(sc, /^notif:/) === 0 && notifs(sc.kv, R27[2]).filter((x) => !x.read).length === 5, "no write; stored history untouched");
+  ck(g.status === 200 && g.json.items.length === 0 && m.status === 503 && m.json.ok !== true, "GET unchanged; failed mark-read reports 503");
+  ck(puts(sc, /^notif:/) === 0 && raw(sc, "notif:" + R27[2].email) === JSON.stringify(hist(30, 5)), "no write; stored history bytes untouched");
+  ck(!JSON.stringify(m.json).includes(R27[2].email) && !JSON.stringify(m.json).includes("notif:"), "error does not expose recipient or key");
 }, { kvOpts: { faults: { get: (k) => /^notif:/.test(k) } } });
+
+// REL-01: independent endpoint fault coverage; all data and integrations are synthetic.
+for (const [label, endpoint, body] of [
+  ["read", "/api/notif/read", { all: true }],
+  ["seen", "/api/mc19/seen", { route: "#/" }],
+]) {
+  const recipient = R27[2], key = "notif:" + recipient.email;
+  for (const [kind, value] of [["json", "{broken"], ["shape", JSON.stringify({ invalid: true })]]) {
+    await T("REL01-" + label + "-" + kind, "compat", M28, projSeed(M28), async (sc, ck) => {
+      sc.kv.store.set(key, value);
+      const response = await sc.call("POST", endpoint, { cookie: await sc.as(recipient), body });
+      ck(response.status === 500 && response.json.ok !== true, "invalid stored data rejected");
+      ck(raw(sc, key) === value && puts(sc, /^notif:/) === 0, "bytes preserved; no write");
+    });
+  }
+  await T("REL01-" + label + "-put-failure", "compat", M28,
+    projSeed(M28, { [key]: hist(1, 1) }), async (sc, ck) => {
+      const before = raw(sc, key);
+      const response = await sc.call("POST", endpoint, { cookie: await sc.as(recipient), body });
+      ck(response.status === 503 && response.json.ok !== true, "failed put reported");
+      ck(raw(sc, key) === before, "mock rejected put preserves bytes");
+    }, { kvOpts: { faults: { put: (k) => k === key } } });
+}
 
 // ============================================================ E. digest (Xn)
 const harian = (extra = {}) => projSeed(M28, { ...GOOGLE, ...nmail(R27, "harian"), ...extra });

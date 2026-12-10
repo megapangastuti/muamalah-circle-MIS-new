@@ -222,6 +222,27 @@ try {
   const reverted = (() => { const l = lines0.slice(); B.writeBlob(l, "Fn", B.readBlob(l, "Fn").replace(firstTo.to, firstTo.from)); return Buffer.from(l.join("\n")); })();
   const e3 = AE.evaluateEquivalents(withProv(mk("rev", reverted)), REG, []).results;
   ok(!e3["AE-CLIENT-PATCHES"].ok && /reverted/.test(e3["AE-CLIENT-PATCHES"].info), "T3.6 a reverted reviewed client fix is detected (AE-CLIENT-PATCHES)", e3["AE-CLIENT-PATCHES"].info);
+  // T3.6b: exercise the actual client-patches integration using the candidate and temporary mutation.
+  {
+    const f = path.join(ROOT, "dist", "worker.js"), seen = "g31===mc31Gen&&seq===mc19S.relSeenSeq";
+    if (!fs.existsSync(f)) ok(false, "T3.6b REL-01 artifact required");
+    else {
+      const bytes = fs.readFileSync(f), ls = bytes.toString("utf8").split("\n"), js = B.readBlob(ls, "Fn");
+      const n = js.split(seen).length - 1;
+      let mutant = null;
+      if (n === 1) { B.writeBlob(ls, "Fn", js.replace(seen, "seq===mc19S.relSeenSeq")); mutant = mk("seen-mutant", Buffer.from(ls.join("\n"))); }
+      const evaluate = (file, runner) => AE.evaluateEquivalents(file, REG, [], runner).results["AE-CLIENT-PATCHES"];
+      let mutantProof;
+      const capturingRunner = (...args) => { const r = spawnSync(...args); try { mutantProof = JSON.parse(r.stdout); } catch {} return r; };
+      const good = evaluate(f), bad = mutant && evaluate(mutant, capturingRunner);
+      const hash = sha(bytes), proof = JSON.stringify({ suite:"REL-01-T5-7b", artifactSha256:hash, ok:true, normal:[], mutant:["old-session: response updated badge"] });
+      const fake = output => () => ({ status:0, stdout:output });
+      const invalid = ["", "{", "{}", JSON.stringify({ suite:"REL-01-T5-7b", artifactSha256:hash, ok:true, normal:[], mutant:[] })].map(out => evaluate(f, fake(out)));
+      ok(n === 1 && good.ok && bad && !bad.ok && mutantProof?.normal?.includes("old-session: response updated badge") && invalid.every(x => !x.ok) && evaluate(f, fake(proof)).ok,
+        "T3.6b actual T5-7b equivalent rejects generation mutant and invalid subprocess evidence",
+        JSON.stringify({ good, bad, invalid }).slice(0, 1000));
+    }
+  }
   const presenceOn = Buffer.from(replaceOnce(canonBytes.toString("utf8"), "\nvar MC31_PRESENCE = !1;\n", "\nvar MC31_PRESENCE = !0;\n"));
   const critical = Buffer.from(replaceOnce(canonBytes.toString("utf8"), "\nexport { Hc as default", '\nasync function gateFixture(e) { return M(e, "proj:x", null); }\nexport { Hc as default'));
   const e4 = AE.evaluateEquivalents(withProv(mk("pres", presenceOn)), REG, []).results, e5 = AE.evaluateEquivalents(withProv(mk("crit", critical)), REG, []).results, e6 = AE.evaluateEquivalents(mk("noprov", canonBytes), REG, []).results;
@@ -502,6 +523,15 @@ try {
     ok(v(good()).length === 0 && withIds.length === 0 && accepted.length === 0,
       `T5.5 MCFITUR-35A evidence (A10): complete passing evidence accepted; missing, failed, stale, foreign, incomplete, skipped or resource-less evidence rejected (${Object.keys(cases).length} cases)`,
       accepted.length ? "accepted: " + accepted.join(", ") : `${Object.keys(cases).length}/${Object.keys(cases).length} rejected; valid: ${JSON.stringify(v(good()))}`);
+  }
+  // REL-01 evidence negative cases share A9 transition infrastructure.
+  {
+    const EV = await import(pathToFileURL(path.join(ROOT, "alat-uji", "mcfitur35a", "evidence.mjs")).href);
+    const good = () => ({ status: 0, stdout: JSON.stringify({ suite: "REL-01", runId: "run-1", artifactSha256: "a".repeat(64), scenarios: 26, failures: 0, ok: true, results: EV.REL01_REQUIRED.map(id => ({ id, ok: true })) }) });
+    const check = x => EV.rel01EvidenceErrors(x, "run-1", "a".repeat(64));
+    const mutate = f => { const p = good(), j = JSON.parse(p.stdout); f(j); p.stdout = JSON.stringify(j); return p; };
+    const cases = [null, { status: 0, stdout: "" }, { status: 0, stdout: "{" }, { ...good(), status: 1 }, { ...good(), error: new Error("spawn") }, { ...good(), signal: "SIGTERM" }, mutate(j => j.artifactSha256 = "b".repeat(64)), mutate(j => j.runId = "stale"), mutate(j => j.scenarios = 25), mutate(j => j.results[0].id = "missing"), mutate(j => j.results[0].ok = false), mutate(j => j.failures = 1), mutate(j => j.ok = false)];
+    ok(check(good()).length === 0 && cases.every(x => check(x).length > 0), "T5.5b REL-01 rejects missing, malformed, stale, foreign, failed, incomplete and child-error evidence");
   }
   // T5.6 — A11 evidence validation (alat-uji/mcfitur36p0a/evidence.mjs, used by verify-all): missing, malformed, failed,
   // stale, foreign or incomplete MCFITUR-36-P0A evidence is rejected; skipped scenarios and surviving or missing mutants

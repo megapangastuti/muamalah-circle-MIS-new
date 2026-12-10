@@ -22,10 +22,10 @@ async function ms(a, e, i, t, n, s, u, o, r) {
     }
     if (l === "read" && _ === "POST") {
       let P = await a.json().catch(() => ({})),
-        p = await M(e, D, []),
+        p = await mcRelNotifRead(e, D),
         S = 0;
       for (let I of p) !I.read && (P.all || (P.ids || []).includes(I.id)) && ((I.read = !0), S++);
-      return (S && (await U(e, D, p, 60 * 86400)), d({ ok: !0, unread: p.filter((I) => !I.read).length }));
+      return (S && (await mcRelNotifWrite(e, D, p)), d({ ok: !0, unread: p.filter((I) => !I.read).length }));
     }
   }
   if (m === "checkin") {

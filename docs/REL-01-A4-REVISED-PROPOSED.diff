@@ -1,0 +1,140 @@
+--- a/alat-uji/mcfitur34/active-equivalents.mjs
++++ b/alat-uji/mcfitur34/active-equivalents.mjs
+@@ -88,7 +88,7 @@ export function loadBuildModule() {
+ }
+ 
+ // Evaluate every equivalent. Returns { results: { id: { ok, info } }, reference }.
+-export function evaluateEquivalents(artifactFile, registry, declarations = []) {
++export function evaluateEquivalents(artifactFile, registry, declarations = [], seenRunner = spawnSync) {
+   const B = loadBuildModule();
+   const ref = registry.activeReference;
+   const refFile = path.join(ROOT, ref.file);
+@@ -114,7 +114,19 @@ export function evaluateEquivalents(artifactFile, registry, declarations = []) {
+     const files = ["t3-client.patch.txt", "t4-client.patch.txt", "t5-client.patch.txt"].map((f) => path.join(T31, f));
+     const patches = files.flatMap((f) => B.loadClientPatches(f));
+     const applicable = patches.filter((p) => rFn.includes(p.to));
+-    const lost = applicable.filter((p) => !aFn.includes(p.to)).map((p) => p.label);
++    const seenPatch = applicable.filter(p => p.label.startsWith("T5-7b "));
++    const lost = applicable.filter(p => !p.label.startsWith("T5-7b ") && !aFn.includes(p.to)).map(p => p.label);
++    // Preserve the canonical historical exact-string path; newer candidate uses behavioral evidence.
++    if (seenPatch.length !== 1) lost.push("T5-7b reference missing or ambiguous");
++    else if (!aFn.includes(seenPatch[0].to)) {
++      const result = seenRunner(process.execPath, [path.join(HERE, "rel01-seen-behavior.mjs"), artifactFile], { encoding: "utf8", timeout: 30000 });
++      let proof;
++      try { proof = JSON.parse(String(result?.stdout || "").trim()); } catch {}
++      if (!result || result.error || result.signal || result.status !== 0 || !proof || proof.suite !== "REL-01-T5-7b" ||
++          proof.artifactSha256 !== sha(art) || proof.ok !== true || !Array.isArray(proof.normal) || proof.normal.length !== 0 ||
++          !Array.isArray(proof.mutant) || !proof.mutant.includes("old-session: response updated badge"))
++        lost.push("T5-7b behavioral evidence missing or invalid");
++    }
+     return { ok: applicable.length > 0 && !lost.length, info: lost.length ? "reverted: " + lost.join(" | ") : `${applicable.length}/${patches.length} patch results present (as in the reference)` };
+   });
+   put("AE-LINEAGE", () => {
+--- a/scripts/tests/transition.test.mjs
++++ b/scripts/tests/transition.test.mjs
+@@ -222,6 +222,27 @@ try {
+   const reverted = (() => { const l = lines0.slice(); B.writeBlob(l, "Fn", B.readBlob(l, "Fn").replace(firstTo.to, firstTo.from)); return Buffer.from(l.join("\n")); })();
+   const e3 = AE.evaluateEquivalents(withProv(mk("rev", reverted)), REG, []).results;
+   ok(!e3["AE-CLIENT-PATCHES"].ok && /reverted/.test(e3["AE-CLIENT-PATCHES"].info), "T3.6 a reverted reviewed client fix is detected (AE-CLIENT-PATCHES)", e3["AE-CLIENT-PATCHES"].info);
++  // T3.6b: exercise the actual client-patches integration using the candidate and temporary mutation.
++  {
++    const f = path.join(ROOT, "dist", "worker.js"), seen = "g31===mc31Gen&&seq===mc19S.relSeenSeq";
++    if (!fs.existsSync(f)) ok(false, "T3.6b REL-01 artifact required");
++    else {
++      const bytes = fs.readFileSync(f), ls = bytes.toString("utf8").split("\n"), js = B.readBlob(ls, "Fn");
++      const n = js.split(seen).length - 1;
++      let mutant = null;
++      if (n === 1) { B.writeBlob(ls, "Fn", js.replace(seen, "seq===mc19S.relSeenSeq")); mutant = mk("seen-mutant", Buffer.from(ls.join("\n"))); }
++      const evaluate = (file, runner) => AE.evaluateEquivalents(file, REG, [], runner).results["AE-CLIENT-PATCHES"];
++      let mutantProof;
++      const capturingRunner = (...args) => { const r = spawnSync(...args); try { mutantProof = JSON.parse(r.stdout); } catch {} return r; };
++      const good = evaluate(f), bad = mutant && evaluate(mutant, capturingRunner);
++      const hash = sha(bytes), proof = JSON.stringify({ suite:"REL-01-T5-7b", artifactSha256:hash, ok:true, normal:[], mutant:["old-session: response updated badge"] });
++      const fake = output => () => ({ status:0, stdout:output });
++      const invalid = ["", "{", "{}", JSON.stringify({ suite:"REL-01-T5-7b", artifactSha256:hash, ok:true, normal:[], mutant:[] })].map(out => evaluate(f, fake(out)));
++      ok(n === 1 && good.ok && bad && !bad.ok && mutantProof?.normal?.includes("old-session: response updated badge") && invalid.every(x => !x.ok) && evaluate(f, fake(proof)).ok,
++        "T3.6b actual T5-7b equivalent rejects generation mutant and invalid subprocess evidence",
++        JSON.stringify({ good, bad, invalid }).slice(0, 1000));
++    }
++  }
+   const presenceOn = Buffer.from(replaceOnce(canonBytes.toString("utf8"), "\nvar MC31_PRESENCE = !1;\n", "\nvar MC31_PRESENCE = !0;\n"));
+   const critical = Buffer.from(replaceOnce(canonBytes.toString("utf8"), "\nexport { Hc as default", '\nasync function gateFixture(e) { return M(e, "proj:x", null); }\nexport { Hc as default'));
+   const e4 = AE.evaluateEquivalents(withProv(mk("pres", presenceOn)), REG, []).results, e5 = AE.evaluateEquivalents(withProv(mk("crit", critical)), REG, []).results, e6 = AE.evaluateEquivalents(mk("noprov", canonBytes), REG, []).results;
+--- a/scripts/verify-all.mjs
++++ b/scripts/verify-all.mjs
+@@ -75,7 +75,7 @@ const CANON = { bytes: 1362976, sha256: "6ef747134808b376ea00829387d606205c06d99
+ // Expected counts. A change here is a reviewed change (never automatic).
+ // exact number of transition tests (scripts/tests/transition.test.mjs); T3.16 and T5.5 added by MCFITUR-35A, T5.6 by
+ // MCFITUR-36-P0A, T5.7 by MCFITUR-36 (A5 polling evidence)
+-const TRANSITION_PASS = 52;
++const TRANSITION_PASS = 53;
+ const EXPECT = {
+   historicalArtifact: [17, 0], identityNeg: [27, 0], historical: [666, 0, 23], adapter: { cases: 0, failed: 0, adapterCases: 13, adapterFailed: 0 },
+   activeArtifact: [22, 0], testDist: [31, 0, 0], dist: { executed: 587, passedPlusDeclared: 567, failed: 0, skipped: 20 }, equivalents: 10,
+--- /dev/null
++++ b/alat-uji/mcfitur34/rel01-seen-behavior.mjs
+@@ -0,0 +1,64 @@
++// Test-only integrated T5-7b behavioral and mutation evidence.
++import fs from "node:fs";
++import crypto from "node:crypto";
++import { decodeAppJs } from "./frontend.mjs";
++import * as S from "../mcfitur31/fnsandbox.mjs";
++
++export async function verifySeen(fnSource) {
++  const code = S.extractFn(fnSource, "mc19After");
++  const failures = [];
++  const run = async (mode) => {
++    let settle, calls = [], draws = 0;
++    const deferred = new Promise((resolve, reject) => { settle = { resolve, reject }; });
++    const ping = { badges: { menu: { kerja: 1 }, unread: 1 } };
++    const sb = S.makeEnv({
++      mc31Gen: 1, mc19S: { ping }, mc19Start() {},
++      mc19BdApply() { draws++; }, mc19OnMount() {},
++      sessionStorage: { getItem: () => null },
++      location: { hash: "#/kerja", origin: "https://example.test" },
++      setTimeout() {},
++      T(endpoint, options) { calls.push({ endpoint, options }); return deferred; },
++    });
++    const fn = S.bind(sb, [code], ["mc19After"]).mc19After;
++    fn("kerja");
++    if (calls.length !== 1 || calls[0].endpoint !== "mc19/seen" ||
++        calls[0].options?.method !== "POST" || calls[0].options?.body?.route !== "#/kerja")
++      failures.push(mode + ": trigger or POST contract changed");
++    if (mode === "old-session") sb.env.mc31Gen = 2;
++    const result = mode === "failure" ? { ok: false, marked: 1, badges: { unread: 7 } } : { ok: true, marked: 1, badges: { unread: 7 } };
++    settle.resolve(result);
++    for (let i = 0; i < 8; i++) await Promise.resolve();
++    if (mode === "current" && (ping.badges.unread !== 7 || draws !== 1)) failures.push("current response did not update badge");
++    if (mode !== "current" && (ping.badges.unread !== 1 || draws !== 0)) failures.push(mode + ": response updated badge");
++  };
++  for (const mode of ["current", "old-session", "failure"]) await run(mode);
++  for (const mode of ["view-as", "no-badges", "signed-out"]) {
++    let calls = 0;
++    const sb = S.makeEnv({
++      mc31Gen: 1,
++      mc19S: { ping: { badges: { menu: mode === "no-badges" ? {} : { kerja: 1 } } } },
++      mc19Start() {}, mc19BdApply() {}, setTimeout() {},
++      sessionStorage: { getItem: () => mode === "view-as" ? "view" : null },
++      location: { hash: "#/kerja", origin: "https://example.test" },
++      T() { calls++; return Promise.resolve({ ok: true }); },
++    });
++    if (mode === "signed-out") sb.env.$.me = null;
++    S.bind(sb, [code], ["mc19After"]).mc19After("kerja");
++    if (calls) failures.push(mode + ": unexpected POST");
++  }
++  return failures;
++}
++
++if (process.argv[1]?.endsWith("rel01-seen-behavior.mjs")) {
++  const file = process.argv[2];
++  if (!file) throw Error("usage: node alat-uji/mcfitur34/rel01-seen-behavior.mjs <worker.js>");
++  const source = decodeAppJs(fs.readFileSync(file));
++  const normal = await verifySeen(source);
++  const needle = "g31===mc31Gen&&seq===mc19S.relSeenSeq";
++  if (source.split(needle).length !== 2) { console.log(JSON.stringify({ suite: "REL-01-T5-7b", normal, mutant: [], ok: false })); process.exit(1); }
++  const mutant = await verifySeen(source.replace(needle, "seq===mc19S.relSeenSeq"));
++  const ok = normal.length === 0 && mutant.some(x => x.startsWith("old-session:"));
++  const artifactSha256 = crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
++  console.log(JSON.stringify({ suite: "REL-01-T5-7b", artifactSha256, normal, mutant, ok }));
++  process.exitCode = ok ? 0 : 1;
++}
