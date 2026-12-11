@@ -61,8 +61,9 @@ async function mc26Team(a, e) {
     .filter((m) => m && m.active && String(m.name || "").trim() && mc26Lv(m.level) < 9)
     .map((m) => ({
       n: String(m.name).trim().slice(0, 80),
-      j: String(m.jabatan || m.level || "").slice(0, 80),
-      d: mc26Lv(m.level) < 2 ? m.level : String(m.divisi || "").slice(0, 60),
+      /* MCFITUR-45: volunteers are shown generally (name, photo, "Volunteer"), without event roles or project teams */
+      j: mc26Lv(m.level) === 5 ? "Volunteer" : String(m.jabatan || m.level || "").slice(0, 80),
+      d: mc26Lv(m.level) < 2 ? m.level : mc26Lv(m.level) === 5 ? "Volunteer" : String(m.divisi || "").slice(0, 60),
       l: m.level,
       p: /^https:\/\//.test(P[m.id] || "") ? String(P[m.id]).slice(0, 600) : "",
     }))

@@ -1527,6 +1527,24 @@ Status **Ready for Testing** di branch `feature/mcfitur-43-daily-checkin-popup` 
 - Tes: MCFITUR-43 15/15 PASS. Gate penuh di macOS: 7 FAIL yang identik dengan `development` tanpa perubahan (lingkungan), kecuali satu kegagalan baru yang diharapkan: **AE-ASSET-Fn** (menunggu persetujuan manusia untuk `reviewedAssets.Fn` = `1920ccef…59d5`). CI Linux belum dijalankan.
 - Blocker merge: persetujuan AE-ASSET-Fn oleh reviewer/pemilik (Claude tidak boleh menyetujui sendiri), CI hosted hijau, review kontributor lain.
 
+## 11 Des 2026 — MCFITUR-44 tampilan baru halaman Feedback Website [MC-B03]
+
+Status **Ready for Testing** di branch `feature/mcfitur-44-feedback-ui-table` (dari `development` `80dc14e`); belum di-commit, belum di-deploy. Detail, keputusan pemilik, dampak sumber daya dan digest aset: `docs/MCFITUR-44-FEEDBACK-UI.md`.
+
+- Diubah: `src/legacy/11-asset-Fn-app-js.js` (`zl()` ditulis ulang + `mc44Css()`, catatan "Yang baru" v44), `src/legacy/33-mc6-control-center.js` (label versi MCFITUR-44). Baru: `alat-uji/mcfitur44/test-feedback-ui.mjs`. Server, API, hak akses dan skema Notion tidak berubah.
+- Tes: MCFITUR-44 8/8 PASS, MCFITUR-43 20/20 PASS, unit 4/4 PASS, local-dev smoke 0 FAIL. Gate penuh di macOS: 9 PASS / 6 FAIL, identik dengan `development` di mesin yang sama; `AE-POLLING-LIFECYCLE` PASS; kegagalan terkait perubahan hanya **AE-ASSET-Fn** (menunggu persetujuan manusia, digest kandidat `6b1a7f57…63ef`). CI Linux belum dijalankan.
+- Blocker merge: persetujuan AE-ASSET-Fn oleh reviewer/pemilik, CI hosted hijau, review kontributor lain. Dokumentasi Notion belum diperbarui.
+
+## 11 Des 2026 — MCFITUR-45 Struktur Komunitas per proyek [MC-U04], Lihat sebagai [MC-A08], tim landing page
+
+Status **Ready for Testing** di branch `feature/mcfitur-45-struktur-per-proyek` (di atas MCFITUR-44 `5364d4c`, karena aset Fn yang sama; PR #53 harus digabung dulu). Belum di-commit, belum di-deploy. Detail: `docs/MCFITUR-45-STRUKTUR-PER-PROYEK.md`.
+
+- Diubah: `src/legacy/11-asset-Fn-app-js.js` (`gl()` dan `No()` ditulis ulang, helper `mc45*`, catatan "Yang baru" v45), `src/legacy/24-mc23-mc27-sections.js` (volunteer di tim landing = "Volunteer"), `src/legacy/33-mc6-control-center.js` (label versi MCFITUR-45), `alat-uji/mcfitur44/test-feedback-ui.mjs` (label versi ≥ 44). Baru: `alat-uji/mcfitur45/test-struktur-per-proyek.mjs`.
+- Sumber daya: +1 `GET /api/projects` per buka halaman Struktur / Lihat sebagai (cache browser 5 menit); tanpa tulis KV atau request Notion baru.
+- Tes: MCFITUR-45 4/4, MCFITUR-44 8/8, MCFITUR-43 20/20, unit 4/4 PASS. Gate penuh di macOS 9 PASS / 6 FAIL, identik dengan MCFITUR-44 (gzip macOS). Digest Fn kandidat `b2624112…44b8` menunggu persetujuan AE-ASSET-Fn. Uji browser lokal dan CI Linux belum dijalankan.
+- Revisi (permintaan pemilik): daftar panjang dibuat ringkas — kotak anggota berdampingan, batas tampil 6/12/6 dengan "＋ N lainnya", tab per proyek di Struktur, tombol filter di Lihat sebagai; pencarian tetap menampilkan semua hasil. MCFITUR-45 6/6 PASS; pratinjau visual statis (bukan local-dev) di 1440 px dan 375 px. Digest Fn kandidat kini `d49d53d9…dc59`.
+- Uji browser local-dev (Koordinator, data fiktif): Struktur, Lihat sebagai (filter, Lihat/Kembali), data tim landing dan tampilan 375 px berfungsi. Dua perbaikan: status proyek dikeluarkan dari judul kartu (kode ID board tidak lagi ikut berubah saat status berubah) dan chip ID board dibatasi lebar kartu. Tes MCFITUR-45 6/6, 44 8/8, 43 20/20 PASS. Digest Fn kandidat kini `c400bac7…16f3`. CI Linux belum dijalankan.
+
 ## 11 Des 2026 — MCFITUR-46 Program Kerja (SPPA) & Kalender Kegiatan (bagian server)
 
 Status **Implementation in Progress** di branch `feature/mcfitur-46-sppa-kalender` (dari `development` `80dc14e`). Belum di-commit dan belum di-deploy. Detail ada di `docs/MCFITUR-46-SPPA-KALENDER.md`.
