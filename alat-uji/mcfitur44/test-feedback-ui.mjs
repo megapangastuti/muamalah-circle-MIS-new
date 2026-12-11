@@ -47,7 +47,8 @@ report("frontend-static", [
   [!/setInterval|requestAnimationFrame|addEventListener/.test(zlSrc), "no interval, animation loop or new addEventListener registration (AE-POLLING-LIFECYCLE count unchanged)"],
   [zlSrc.includes("l.oninput=") && zlSrc.includes("l.onchange=") && zlSrc.includes("l.onclick=") && zlSrc.includes("l.onkeydown=") && zlSrc.includes("bg.onkeydown=esc"), "page and popup events use element handler properties (removed with the element)"],
   [/\{v:"44",date:"11 Des 2026",items:\[/.test(app) && app.indexOf('{v:"44"') > app.indexOf('{v:"43"'), "\"Yang baru di dashboard\" shows the MCFITUR-44 notes (last entry)"],
-  [src.includes('version: "MCFITUR-44",'), "Pusat Kendali version label = MCFITUR-44"],
+  // MCFITUR-45: later features bump the label again, so require MCFITUR-44 or newer (still fails if the bump is missing)
+  [Number((src.match(/version: "MCFITUR-(\d+)",/) || [])[1] || 0) >= 44, "Pusat Kendali version label = MCFITUR-44 or later"],
 ]);
 
 // ---- 2. behaviour in a small fake DOM
