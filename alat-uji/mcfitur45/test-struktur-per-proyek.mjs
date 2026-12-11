@@ -44,8 +44,9 @@ report("frontend-static", [
   [noSrc.includes('<div class="card va-card" data-g45="${p}"><div class="card-h"><h3>'), "Lihat sebagai groups are va-card boards with a heading (A08.* IDs)"],
   [glSrc.includes('<div class="card org-div"><div class="card-h"><h3>') && glSrc.includes("Jobdesk divisi") && glSrc.includes('data-mid="') && glSrc.includes("Zi(e,e.members.find"), "Struktur division boards, Jobdesk, profile click kept (U04.* IDs)"],
   [(glSrc.includes("\\uFF0B Tambah anggota") || glSrc.includes("\uFF0B Tambah anggota")) && glSrc.includes("mc23StrukturBtn()") && glSrc.includes('wa("struktur")') && glSrc.includes("Anggota nonaktif") && glSrc.includes('a?.get("me")'), "Tambah anggota, Atur divisi, help button, inactive list and ?me=1 kept"],
-  [/\{v:"45",date:"11 Des 2026",items:\[/.test(app) && app.indexOf('{v:"45"') > app.indexOf('{v:"44"'), "\"Yang baru di dashboard\" shows the MCFITUR-45 notes (last entry)"],
-  [src.includes('version: "MCFITUR-45",'), "Pusat Kendali version label = MCFITUR-45"],
+  [/\{v:"45",date:"11 Des 2026",items:\[/.test(app) && app.indexOf('{v:"45"') > app.indexOf('{v:"44"'), "\"Yang baru di dashboard\" shows the MCFITUR-45 notes (after MCFITUR-44)"],
+  // MCFITUR-46: later features bump the label again, so require MCFITUR-45 or newer (still fails if the bump is missing)
+  [Number((src.match(/version: "MCFITUR-(\d+)",/) || [])[1] || 0) >= 45, "Pusat Kendali version label = MCFITUR-45 or later"],
 ]);
 
 // ---- compact layout (long lists stay short)

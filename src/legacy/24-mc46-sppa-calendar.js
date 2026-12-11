@@ -335,8 +335,10 @@ async function mc46KalenderApi(a, e, url, u, notion) {
         })),
       };
     };
-  if (url.searchParams.get("fresh") === "1") return V(await build());
-  return V(await notion.cached("mc46:kal:" + mc46Low(u.email) + ":" + month, MC46_CAL_TTL, build));
+  let key = "mc46:kal:" + mc46Low(u.email) + ":" + month;
+  // fresh=1 (after adding an event) replaces this user's cached month, so later normal reads are not stale
+  if (url.searchParams.get("fresh") === "1") notion.clearCache(key);
+  return V(await notion.cached(key, MC46_CAL_TTL, build));
 }
 async function mc46BentrokApi(e, url, u) {
   let start = String(url.searchParams.get("start") || ""),

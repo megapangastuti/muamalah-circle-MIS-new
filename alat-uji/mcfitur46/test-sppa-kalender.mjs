@@ -200,8 +200,10 @@ await run("kalender-cache-and-fresh", async (sc, ck) => {
   sc.kv.store.set("proj:" + F.PID, JSON.stringify(p));
   const cached = await api(sc, ketua, "GET", "kalender?month=2027-02");
   const fresh = await api(sc, ketua, "GET", "kalender?month=2027-02&fresh=1");
+  const after = await api(sc, ketua, "GET", "kalender?month=2027-02");
   ck(!cached.json.events.some((x) => x.id.endsWith(":r3")), "repeat read within 60 s is served from the cache");
   ck(fresh.json.events.some((x) => x.id.endsWith(":r3")), "fresh=1 bypasses the cache after adding an event");
+  ck(after.json.events.some((x) => x.id.endsWith(":r3")), "fresh=1 replaces the cached month, so the next normal read is current");
 });
 await run("bentrok-check", async (sc, ck) => {
   const q = "bentrok?start=" + encodeURIComponent("2027-02-13T20:15:00+07:00") + "&end=" + encodeURIComponent("2027-02-13T21:00:00+07:00");
@@ -215,6 +217,35 @@ await run("bentrok-check", async (sc, ck) => {
   ck(bad.status === 400, "invalid time rejected");
   ck(ext(sc) === 0, "no Google or Zoom request", ext(sc));
 });
+
+// ---------------- Frontend (static checks on the decoded Fn asset)
+{
+  const zlib = await import("node:zlib"), fs = await import("node:fs"), path = await import("node:path"), { fileURLToPath } = await import("node:url");
+  const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+  const src = fs.readFileSync(path.join(ROOT, "dist", "worker.js"), "utf8");
+  const m = /Fn\s*=\s*\[([\s\S]*?)\]\.join\(""\)/.exec(src);
+  const app = m ? zlib.gunzipSync(Buffer.from(m[1].replace(/["\s,]/g, ""), "base64")).toString("utf8") : "";
+  const ui = (() => { const i = app.indexOf("/* ===== MCFITUR-46"), j = app.indexOf("const MC23_GATE=", i); return i >= 0 && j > i ? app.slice(i, j) : ""; })();
+  const count = (s, sub) => s.split(sub).length - 1;
+  const checks = [
+    [ui.length > 0, "MCFITUR-46 frontend block found"],
+    [app.includes('l==="program-kerja"?await mc46Sppa(n):l==="kalender"?await mc46Kal(n):l==="rapat"?await Zo(n):'), "routes #/program-kerja and #/kalender added, #/rapat unchanged"],
+    [count(app, 'href:"#/kalender"') === 2 && count(app, 'href:"#/program-kerja"') === 2, "both menu builders list Kalender Kegiatan and Program Kerja"],
+    [count(app, 'e!=="V"&&t.push({g:"Kegiatan & Keuangan",href:"#/program-kerja"') === 1 && count(app, 'e!=="V"&&t.push({g:"Program & Kegiatan",href:"#/program-kerja"') === 1, "Program Kerja menu hidden for volunteers"],
+    [ui.includes('T("mc46/sppa",{fresh:!0})') && ui.includes('"mc46/sppa/"+encodeURIComponent(row.id)') && ui.includes('method:ed?"PATCH":"POST"'), "SPPA page uses GET/POST/PATCH /api/mc46/sppa"],
+    [ui.includes("T(`mc46/kalender?month=${m}") && ui.includes("T(`mc46/bentrok?start=") && ui.includes("await mcPjRForm(t,id)"), "calendar uses mc46/kalender, mc46/bentrok and the existing project rapat form"],
+    [!/setInterval|setTimeout|requestAnimationFrame|navigator\.|localStorage/.test(ui), "no timers, polling or browser storage"],
+    [count(ui, "T(") === 5, "exactly five API call sites (no hidden extra requests)", count(ui, "T(")],
+    [!/\$\{(e|p|v|row|w)\.(title|name|projectName|divisi|lokasi)\}/.test(ui), "user text is escaped before insertion"],
+    [/\{v:"46",date:"11 Des 2026",items:\[/.test(app) && app.indexOf('{v:"46"') > app.indexOf('{v:"45"'), "\"Yang baru di dashboard\" shows the MCFITUR-46 notes (last entry)"],
+    [Number((src.match(/version: "MCFITUR-(\d+)",/) || [])[1] || 0) >= 46, "Pusat Kendali version label = MCFITUR-46 or later"],
+  ];
+  scenarios++;
+  const bad = checks.filter(([ok]) => !ok);
+  failures += bad.length ? 1 : 0;
+  console.log(`${bad.length ? "FAIL" : "PASS"}  frontend-static  (${checks.length} checks)`);
+  for (const [, label, info] of bad) console.log(`        ✗ ${label}${info !== undefined ? " — " + info : ""}`);
+}
 
 console.log(`\nMCFITUR-46: ${scenarios - failures}/${scenarios} scenarios passed`);
 process.exit(failures ? 1 : 0);

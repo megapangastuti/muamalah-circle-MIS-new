@@ -46,13 +46,39 @@ Menambah, mengubah, atau membatalkan kegiatan **tidak memakai API baru**. Fungsi
 ## Belum diverifikasi / keterbatasan
 
 - **Akses integrasi Notion** ke database SPPA baru belum dicek di produksi. Jika belum dibagikan, API mengembalikan 503 dengan pesan yang jelas.
-- **Tampilan** (menu SPPA, form draft, Kalender Kegiatan desktop dan HP), entri `MC23_UPDATES`, dan label versi `MCFITUR-46` belum dibuat. Semuanya mengubah Fn, jadi menunggu PR #53/#54.
-- **Cache memori** bersifat best-effort per isolate. Setelah menambah kegiatan, tampilan harus memanggil `?fresh=1`.
+- **Cache memori** bersifat best-effort per isolate. `?fresh=1` mengganti cache bulan itu untuk pengguna tersebut. Pengguna lain bisa melihat data lama paling lama 60 detik.
+- **Simpan draft SPPA di browser lokal** berhasil (POST 200), tetapi daftar tetap kosong karena mock Notion lokal tidak mengenal database SPPA. Data asli hanya bisa dicek di produksi.
+- **CI Linux** belum dijalankan untuk branch ini.
 - **Peta Fitur dan Permintaan Fitur di Notion** belum diperbarui.
+
+## Tampilan (Fn) — 11 Des 2026
+
+Kode tampilan ada di blok `/* ===== MCFITUR-46 ... */` di Fn (sebelum `MC23_GATE`).
+
+- **Menu dan rute baru:**
+  - `#/kalender` → *Kalender Kegiatan* (semua peran).
+  - `#/program-kerja` → *Program Kerja (SPPA)* (tidak tampil untuk relawan; server tetap menolak relawan dengan 403).
+  - Keduanya ada di dua daftar menu (`Dt()` dan `$d()`), juga di peta judul halaman.
+- **Kalender:**
+  - Tampilan bulan di komputer; di HP (lebar ≤ 760 px) berupa daftar per hari.
+  - Filter proyek, legenda warna, dan kartu detail (Kapan / Di mana / Siapa, *Gabung Zoom*, tautan ke halaman proyek).
+  - **Tambah kegiatan** → pilih proyek (dengan peringatan anggota tanpa email) → formulir rapat proyek yang sudah ada (`mcPjRForm`), ditambah peringatan bentrok Zoom (`/api/mc46/bentrok`).
+  - Setelah formulir ditutup, kalender dimuat ulang dengan `fresh=1`. Selama 60 detik setelahnya setiap muat ulang memakai `fresh=1`, dan hanya pemuatan terakhir yang digambar (penghitung urutan), supaya tidak ada data lama yang menimpa.
+- **Program Kerja:**
+  - Angka ringkas, garis waktu Jan–Des, dan daftar program dengan tombol *Ubah* (Draft/Revisi) dan *Buka di Notion*.
+  - Form draft: tahun otomatis mengikuti bulan mulai, total Pemasukan/Pengeluaran, peringatan selisih, dan 8 bagian isi proposal sesuai template.
+- **Lainnya:** entri `MC23_UPDATES` v46 dan label versi Pusat Kendali `MCFITUR-46`.
+- **Tidak ada** timer, polling, atau penyimpanan browser baru. Panggilan API hanya terjadi saat halaman dibuka atau tombol ditekan.
+- **Perubahan server kecil:** `fresh=1` di `/api/mc46/kalender` kini menghapus lalu mengisi ulang cache bulan itu (sebelumnya hanya melewatinya, sehingga pemuatan berikutnya bisa mendapat data lama).
+- **Tes:** `alat-uji/mcfitur46/test-sppa-kalender.mjs` 11/11 (ditambah skenario `frontend-static` dan satu cek cache). Cek versi di tes MCFITUR-45 dilonggarkan menjadi "MCFITUR-45 atau lebih baru", mengikuti pola tes MCFITUR-44.
+- **Uji browser lokal:**
+  - Kalender, Tambah kegiatan, peringatan bentrok, kartu detail, tampilan HP, dan simpan draft SPPA semua berjalan.
+  - Ditemukan dan diperbaiki: breadcrumb dobel, kalender tidak langsung menampilkan kegiatan baru (balapan muat ulang dan cache server), label proyek terlalu lebar, tahun tidak ikut bulan mulai.
+- **Persetujuan:** Fn berubah, jadi perlu persetujuan AE-ASSET-Fn oleh manusia (developer). Claude tidak menyetujuinya sendiri.
 
 ## Rollback
 
-Fitur ini hanya menambah, tidak mengubah yang sudah ada. Cara mengembalikannya:
+Fitur ini hanya menambah, tidak mengubah yang sudah ada. Cara tercepat: Cloudflare *Deployments → Rollback* ke versi sebelumnya. Untuk sumber kode:
 - Hapus fragmen `24-mc46-sppa-calendar.js` dan barisnya di `manifest.json`.
 - Hapus baris rute `mc46` di `29-default-handler-Hc.js`.
 - Jalankan build ulang.

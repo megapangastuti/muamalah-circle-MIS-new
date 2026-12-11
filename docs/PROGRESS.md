@@ -1560,3 +1560,24 @@ Status **Implementation in Progress** di branch `feature/mcfitur-46-sppa-kalende
   - CI Linux belum dijalankan.
 - **Belum dikerjakan:** bagian tampilan (Fn). Menunggu PR #53/#54 di-merge, karena hanya satu tugas terbuka yang boleh mengubah fragmen Fn.
 - **Blocker bawaan:** A4 di CI `development` gagal karena deklarasi divergensi Fn usang (sejak MCFITUR-43). Perlu review developer; Claude tidak boleh menyetujuinya sendiri.
+
+## 11 Des 2026 — MCFITUR-46 tampilan Kalender Kegiatan & Program Kerja (SPPA)
+
+Status **Ready for Testing** di branch `feature/mcfitur-46-sppa-kalender`. Branch MCFITUR-45 (berisi 44 dan 45) sudah di-merge ke branch ini atas persetujuan pemilik. Konflik `PROGRESS.md` diselesaikan dengan mempertahankan ketiga bagian (44, 45, 46) apa adanya. Belum di-push dan belum di-deploy. Detail ada di `docs/MCFITUR-46-SPPA-KALENDER.md`, bagian "Tampilan (Fn)".
+
+- **File diubah:**
+  - `src/legacy/11-asset-Fn-app-js.js` (Fn: menu, rute, halaman, "Yang baru" v46);
+  - `src/legacy/33-mc6-control-center.js` (label `MCFITUR-46`);
+  - `src/legacy/24-mc46-sppa-calendar.js` (`fresh=1` mengisi ulang cache);
+  - `alat-uji/mcfitur46/test-sppa-kalender.mjs` (cek tampilan + cek cache);
+  - `alat-uji/mcfitur45/test-struktur-per-proyek.mjs` (cek versi ≥ 45).
+- **Tes:**
+  - MCFITUR-46 11/11, MCFITUR-45 6/6, MCFITUR-44 8/8, MCFITUR-43 20/20 PASS.
+  - verify-all di macOS 9 PASS / 6 FAIL (H1, H3, H4, A4, A8, A9) / 1 NOT APPLICABLE, pola identik dengan `development` di mesin ini.
+  - CI Linux belum dijalankan.
+- **Uji browser lokal (data contoh):** kalender komputer dan HP, Tambah kegiatan lewat formulir rapat proyek, peringatan bentrok Zoom, kartu detail, simpan draft SPPA.
+- **Masih perlu:**
+  - persetujuan AE-ASSET-Fn dan review oleh developer;
+  - cek akses integrasi Notion ke database SPPA di produksi;
+  - update Peta Fitur / Permintaan Fitur di Notion;
+  - push dan PR (masing-masing dengan persetujuan).
