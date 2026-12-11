@@ -1526,3 +1526,11 @@ Status **Ready for Testing** di branch `feature/mcfitur-43-daily-checkin-popup` 
 - Diubah: `src/legacy/22-legacy-ms.js` (opsi `lite`/`pending` pada `checkin/today`, check-out susulan `?date=` maks 7 hari, pengingat in-app tanpa push/email), `src/legacy/11-asset-Fn-app-js.js` (kartu Beranda, popup wajib, urutan popup). Baru: `alat-uji/mcfitur43/test-checkin-popup.mjs`.
 - Tes: MCFITUR-43 15/15 PASS. Gate penuh di macOS: 7 FAIL yang identik dengan `development` tanpa perubahan (lingkungan), kecuali satu kegagalan baru yang diharapkan: **AE-ASSET-Fn** (menunggu persetujuan manusia untuk `reviewedAssets.Fn` = `1920ccef…59d5`). CI Linux belum dijalankan.
 - Blocker merge: persetujuan AE-ASSET-Fn oleh reviewer/pemilik (Claude tidak boleh menyetujui sendiri), CI hosted hijau, review kontributor lain.
+
+## 11 Des 2026 — MCFITUR-44 tampilan baru halaman Feedback Website [MC-B03]
+
+Status **Ready for Testing** di branch `feature/mcfitur-44-feedback-ui-table` (dari `development` `80dc14e`); belum di-commit, belum di-deploy. Detail, keputusan pemilik, dampak sumber daya dan digest aset: `docs/MCFITUR-44-FEEDBACK-UI.md`.
+
+- Diubah: `src/legacy/11-asset-Fn-app-js.js` (`zl()` ditulis ulang + `mc44Css()`, catatan "Yang baru" v44), `src/legacy/33-mc6-control-center.js` (label versi MCFITUR-44). Baru: `alat-uji/mcfitur44/test-feedback-ui.mjs`. Server, API, hak akses dan skema Notion tidak berubah.
+- Tes: MCFITUR-44 8/8 PASS, MCFITUR-43 20/20 PASS, unit 4/4 PASS, local-dev smoke 0 FAIL. Gate penuh di macOS: 9 PASS / 6 FAIL, identik dengan `development` di mesin yang sama; `AE-POLLING-LIFECYCLE` PASS; kegagalan terkait perubahan hanya **AE-ASSET-Fn** (menunggu persetujuan manusia, digest kandidat `6b1a7f57…63ef`). CI Linux belum dijalankan.
+- Blocker merge: persetujuan AE-ASSET-Fn oleh reviewer/pemilik, CI hosted hijau, review kontributor lain. Dokumentasi Notion belum diperbarui.
