@@ -17,6 +17,33 @@ function mcLBOkC(c, u) {
   const Ls = [u.level, ...((u.roles || []).includes("Bendahara") ? ["Bendahara"] : [])];
   return !Ls.some((L) => (c.hide?.[L] ?? (MC_LBDEF.includes(L) ? ["leaderboard"] : [])).includes("leaderboard"));
 }
+// MCFITUR-47 rev5 (owner decision 11 Dec 2026): only Koordinator receives the detailed rapot (task counts,
+// on-time rates, check-ins, point breakdown). Everyone else gets ranking only: rank, name, level/divisi, points.
+// The caller's own award keeps its detail so the winner can still open the certificate.
+function mcLBSlim(c, announced, u) {
+  const me = String(u?.email || "").toLowerCase(),
+    own = (p) => !!p && String(p.email || "").toLowerCase() === me,
+    row = (p) => ({ rank: p.rank, name: p.name, level: p.level, divisi: p.divisi, divKey: p.divKey, score: p.score, ...(own(p) ? { email: p.email, me: !0 } : {}) }),
+    award = (p) => (!p ? null : own(p) ? { ...p, divs: void 0, me: !0 } : { name: p.name, level: p.level, divisi: p.divisi, score: p.score }),
+    awards = {},
+    perDiv = {};
+  for (const [k, p] of Object.entries(c.awards || {})) awards[k] = award(p);
+  for (const [k, p] of Object.entries(c.perDiv || {})) perDiv[k] = { name: p.name, best: { name: p.best.name, level: p.best.level, score: p.best.score } };
+  return {
+    slim: !0,
+    month: c.month,
+    label: c.label,
+    div: c.div,
+    final: c.final,
+    rows: (c.rows || []).map(row),
+    awards,
+    perDiv,
+    totals: { people: c.totals?.people || 0 },
+    rule: c.rule,
+    coordinator: c.coordinator,
+    announced: announced ? { at: announced.at } : null,
+  };
+}
 async function mcLBCfg(e) {
   try {
     return (e.MC_KV && JSON.parse((await e.MC_KV.get("access_cfg")) || "null")) || null;
@@ -99,7 +126,7 @@ async function Ni(a, e, i, t, n, { force: s = !1 } = {}) {
     await Q(a, [b.email], {
       kind: "info",
       title: `\u{1F389} Selamat! Anda terpilih sebagai ${c} ${m.label}`,
-      body: "Lihat sertifikat apresiasi Anda di menu Rapot & Apresiasi.",
+      body: "Klik untuk melihat dan mengunduh sertifikat apresiasi Anda.",
       link: `#/leaderboard?m=${o}&cert=${encodeURIComponent(b.email)}`,
     });
   return (
@@ -217,7 +244,7 @@ async function Es(a, e, i, t, n, s, u, o, r) {
       g = i.searchParams.get("div") || "",
       c = await Wt(e, n, r, { month: d, div: g }),
       b = await M(e, "award:" + d, null);
-    return r.json({ ...c, announced: b });
+    return r.json(r.isK(t) ? { ...c, announced: b } : mcLBSlim(c, b, t));
   }
   if (m === "leaderboard" && l === "announce" && y === "POST") {
     r.isK(t) || r.deny("Khusus Koordinator");
