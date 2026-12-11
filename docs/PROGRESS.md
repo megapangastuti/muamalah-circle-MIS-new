@@ -1526,3 +1526,19 @@ Status **Ready for Testing** di branch `feature/mcfitur-43-daily-checkin-popup` 
 - Diubah: `src/legacy/22-legacy-ms.js` (opsi `lite`/`pending` pada `checkin/today`, check-out susulan `?date=` maks 7 hari, pengingat in-app tanpa push/email), `src/legacy/11-asset-Fn-app-js.js` (kartu Beranda, popup wajib, urutan popup). Baru: `alat-uji/mcfitur43/test-checkin-popup.mjs`.
 - Tes: MCFITUR-43 15/15 PASS. Gate penuh di macOS: 7 FAIL yang identik dengan `development` tanpa perubahan (lingkungan), kecuali satu kegagalan baru yang diharapkan: **AE-ASSET-Fn** (menunggu persetujuan manusia untuk `reviewedAssets.Fn` = `1920ccef…59d5`). CI Linux belum dijalankan.
 - Blocker merge: persetujuan AE-ASSET-Fn oleh reviewer/pemilik (Claude tidak boleh menyetujui sendiri), CI hosted hijau, review kontributor lain.
+
+## 11 Des 2026 — MCFITUR-46 Program Kerja (SPPA) & Kalender Kegiatan (bagian server)
+
+Status **Implementation in Progress** di branch `feature/mcfitur-46-sppa-kalender` (dari `development` `80dc14e`). Belum di-commit dan belum di-deploy. Detail ada di `docs/MCFITUR-46-SPPA-KALENDER.md`.
+
+- **Database Notion baru:** *Program Kerja (SPPA)*, ds `43366c05-68f8-81fa-b89b-000bfe352cd3`. Dibuat atas permintaan pemilik dan berisi 4 program dari spreadsheet SPPA.
+- **File baru:** `src/legacy/24-mc46-sppa-calendar.js` (API `mc46`: sppa, kalender, bentrok) dan `alat-uji/mcfitur46/test-sppa-kalender.mjs`.
+- **File diubah:** `src/legacy/manifest.json` (satu entri build) dan `src/legacy/29-default-handler-Hc.js` (satu baris rute).
+- **Tes:**
+  - MCFITUR-46 10/10 PASS;
+  - MCFITUR-43 20/20 PASS;
+  - unit 4/4 PASS;
+  - verify-all di macOS 9 PASS / 6 FAIL / 1 NOT APPLICABLE, pola identik dengan `development` di mesin ini (gzip OS 19).
+  - CI Linux belum dijalankan.
+- **Belum dikerjakan:** bagian tampilan (Fn). Menunggu PR #53/#54 di-merge, karena hanya satu tugas terbuka yang boleh mengubah fragmen Fn.
+- **Blocker bawaan:** A4 di CI `development` gagal karena deklarasi divergensi Fn usang (sejak MCFITUR-43). Perlu review developer; Claude tidak boleh menyetujuinya sendiri.
