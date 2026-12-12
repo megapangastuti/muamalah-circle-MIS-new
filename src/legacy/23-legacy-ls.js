@@ -593,16 +593,13 @@ async function ws(a, e, i, t, n, s, u, o, r) {
         email: v ? N.email : void 0,
         photo: K[N.id] || "",
       })),
-      drives: [
-        ...(h.drives || []).filter((N) => v || !N.project || A.some((ue) => ue.id === N.project)),
-        ...H.filter((N) => /^https:\/\/(drive|docs)\.google\.com\//.test(N.drive)).map((N) => ({
-          title: "Drive " + N.name,
-          url: N.drive,
-          project: "",
-          note: "Cloud Project (Notion)",
-          auto: !0,
-        })),
-      ],
+      drives: mc48VolDrives(
+        (h.drives || []).filter((N) => v || !N.project || A.some((ue) => ue.id === N.project)),
+        A,
+        p,
+        H,
+        e,
+      ),
       sops: (h.sops || []).filter(
         (N) => v || !N.for || N.for === "all" || ne(N.for) === ne(t.divisi) || ne(N.for) === ne(t.email),
       ),
