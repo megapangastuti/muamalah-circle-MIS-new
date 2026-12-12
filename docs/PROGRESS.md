@@ -1725,3 +1725,17 @@ Status **Ready for Testing** di branch `fix/feedback-submit`, dibuat dari `devel
 - **Catatan lingkungan lokal:** `GET /api/feedback` untuk non-Koordinator memberi 500 di server lokal ("reading 'id'"), karena fixture tiruan tidak punya database Feedback (properti "Email Pengirim"). Ini tidak terkait perbaikan dan belum diverifikasi di produksi.
 - **Koordinasi:** MCFITUR-47 dan MCFITUR-48 juga mengubah fragmen Fn. Branch yang digabung belakangan harus menerapkan ulang baris ini lewat `asset-fn.mjs decode` → ubah → `encode --write`, bukan menggabungkan blob base64.
 - **Rollback:** versi Worker sebelumnya lewat Cloudflare Deployments.
+
+## 12 Des 2026 — MCFITUR-57 Akun Notion terisi otomatis untuk guest
+
+Status **Ready for Testing** di branch `feature/mcfitur-57-auto-akun-notion` (dari `origin/development` `e3c5166`). Belum di-commit, belum di-push, belum di-deploy.
+
+- **Masalah:** muncul pesan "Akun Anda belum cocok dengan akun Notion" di Task Board volunteer. `Fa()` mencari ID lewat `GET /users`, padahal endpoint itu hanya mengembalikan anggota workspace, bukan guest.
+- **Perubahan:**
+  - `28-legacy-zs.js`: `Fa()` mencari guest di assignee Task Board, lalu mengisi kolom **Akun Notion** yang kosong secara otomatis.
+  - `23-legacy-ls.js`: `Ba()` menyimpan peta email→ID assignee (hanya di server) dari query Task Board yang sudah ada.
+- **Tes:**
+  - `alat-uji/mcfitur57/test-auto-akun-notion.mjs` 7/7 PASS.
+  - verify-all 8 PASS / 7 FAIL (H1–H4, A4, A8, A9) / 1 NOT APPLICABLE, identik dengan baseline `development` di mesin ini. A6 PASS (dashVol 10, dashKoor 19 panggilan Notion).
+- **Batasan:** guest yang belum pernah di-assign tugas tetap perlu diisi manual.
+- Rincian: `docs/MCFITUR-57-AUTO-AKUN-NOTION.md`.
