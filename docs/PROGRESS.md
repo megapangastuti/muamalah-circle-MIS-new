@@ -1581,3 +1581,27 @@ Status **Ready for Testing** di branch `feature/mcfitur-46-sppa-kalender`. Branc
   - cek akses integrasi Notion ke database SPPA di produksi;
   - update Peta Fitur / Permintaan Fitur di Notion;
   - push dan PR (masing-masing dengan persetujuan).
+
+## 12 Des 2026 — Perbaikan tombol "Kirim feedback" [MC-B03]
+
+Status **Ready for Testing** di branch `fix/feedback-submit`, dibuat dari `development` `5a688ed`. Dikerjakan di worktree terpisah supaya pekerjaan MCFITUR-48 yang belum di-commit tidak tersentuh. Belum di-commit, belum di-push, belum di-deploy.
+
+- **Gejala (laporan pemilik):** tombol **Kirim feedback** di `#/feedback` tidak merespons, untuk semua divisi dan jabatan.
+- **Penyebab (terkonfirmasi di server lokal):**
+  - Formulir feedback MCFITUR-44 memasang `bg.onclick=d=>d.target===bg&&close()` pada latar popup.
+  - Klik tombol submit ikut naik ke latar. Di sana handler mengembalikan `false`, dan untuk handler `onclick` nilai `false` membatalkan aksi bawaan. Akibatnya formulir tidak pernah di-submit: tidak ada POST, tidak ada pesan.
+  - Peringatan "wajib diisi" dari browser juga ikut hilang.
+  - Server `POST /api/feedback` normal (200).
+- **Perubahan:** `src/legacy/11-asset-Fn-app-js.js` (lewat `scripts/asset-fn.mjs`), satu baris menjadi `bg.onclick=d=>{d.target===bg&&close()}`.
+  - Tanpa entri "Yang baru" dan tanpa ubah label versi, karena ini perbaikan bug.
+  - Digest Fn terdekode `0c359f414c410a01e90097b193cb6c7d6cf1cef6f5701fe52bc53566938251d9`; perlu review AE-ASSET-Fn.
+- **Tidak diubah:** pola serupa di dialog konfirmasi umum (`ca`). Dialog itu tidak memuat formulir, jadi tidak bermasalah.
+- **Tes (macOS, Node v24.14.0, mock saja):**
+  - Uji browser lokal sebagai Anggota proyek dengan klik sungguhan:
+    - isian kosong → fokus ke Judul dengan pesan "wajib diisi";
+    - isian lengkap → `POST /api/feedback` 200, pesan "Feedback terkirim ke Koordinator ✓", popup tertutup;
+    - klik latar gelap → popup tertutup.
+  - verify-all 8 PASS / 7 FAIL (H1–H4, A4, A8, A9) / 1 NOT APPLICABLE, sama dengan pola gzip OS 19 di mesin ini. AE-ASSET-Fn menunggu review. CI Linux belum dijalankan.
+- **Catatan lingkungan lokal:** `GET /api/feedback` untuk non-Koordinator memberi 500 di server lokal ("reading 'id'"), karena fixture tiruan tidak punya database Feedback (properti "Email Pengirim"). Ini tidak terkait perbaikan dan belum diverifikasi di produksi.
+- **Koordinasi:** MCFITUR-47 dan MCFITUR-48 juga mengubah fragmen Fn. Branch yang digabung belakangan harus menerapkan ulang baris ini lewat `asset-fn.mjs decode` → ubah → `encode --write`, bukan menggabungkan blob base64.
+- **Rollback:** versi Worker sebelumnya lewat Cloudflare Deployments.
