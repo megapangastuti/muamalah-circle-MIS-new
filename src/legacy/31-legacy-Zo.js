@@ -241,7 +241,7 @@ async function Zo(a, e, i, t, n, s, u, o) {
           canWrite: ya(t, d.id),
           canEdit:
             ya(t, d.id) &&
-            (!["Staff", "Volunteer", "Pembina"].includes(t.level) || [tt, it].map(x).includes(x(d.id))),
+            (!["Staff", "Volunteer", "Pembina"].includes(t.level) || [tt, it].map(x).includes(x(d.id)) || mcMedRow(t, d.id)), // MCFITUR-58
           url: `https://www.notion.so/${x(d.parent?.database_id || d.id).replace(/-/g, "")}`,
           note: `Belum ada data berlabel "${j.join(", ")}".`,
         });
@@ -268,7 +268,7 @@ async function Zo(a, e, i, t, n, s, u, o) {
       canWrite: ya(t, d.id),
       canEdit:
         ya(t, d.id) &&
-        (!["Staff", "Volunteer", "Pembina"].includes(t.level) || [tt, it].map(x).includes(x(d.id))),
+        (!["Staff", "Volunteer", "Pembina"].includes(t.level) || [tt, it].map(x).includes(x(d.id)) || mcMedRow(t, d.id)), // MCFITUR-58
       canDelete: qi(t, d.id),
       canSchema: Yt(t, d.id),
       url: `https://www.notion.so/${x(d.parent?.database_id || d.id).replace(/-/g, "")}`,
@@ -344,9 +344,12 @@ async function Zo(a, e, i, t, n, s, u, o) {
     return (f || se("Jenis kolom tidak dikenal"), await n.addProperty(d.id, c, f), V({ ok: !0 }));
   }
   if (r === "rows" && m && a.method === "PATCH") {
+    // MCFITUR-58: Media members of any level may edit rows of the Media content calendar
+    let mcPg = ["Staff", "Pembina", "Volunteer"].includes(t.level) && t.divKey === "media" ? await n.getPage(m) : null;
     ["Staff", "Pembina", "Volunteer"].includes(t.level) &&
+      !mcMedRow(t, mcPg?.parent?.data_source_id) &&
       ae("Hanya Koordinator/PIC yang bisa mengubah data");
-    let g = (await n.getPage(m)).parent?.data_source_id;
+    let g = (mcPg || (await n.getPage(m))).parent?.data_source_id;
     ((!g || !ya(t, g)) && ae("Anda tidak punya izin mengubah data ini"),
       Object.values(me).some((k) => x(k.ds) === x(g)) && ae("Pengajuan diubah lewat menu Pengajuan"));
     let c = await n.getDataSource(g),

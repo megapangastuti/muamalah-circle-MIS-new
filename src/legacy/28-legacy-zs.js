@@ -1128,6 +1128,10 @@ async function No(a, e, i, t) {
   };
 }
 const mcMedC = "dbc66c05-68f8-829d-b1a6-8728a27584d4", mcMedT = "1e266c05-68f8-82c8-8064-07cb086f96c8";
+// MCFITUR-58: a row of the Media content calendar (database Content) handled by a Media member (any level)
+function mcMedRow(a, e) {
+  return !!a && a.divKey === "media" && !!e && x(e) === x(mcMedC);
+}
 function Ro(a) {
   let e = new Set();
   for (let i of ir(a)) e.add(x(i.page || i.ds));
@@ -1210,7 +1214,7 @@ function qi(a, e) {
   let i = x(e);
   return sr(i)
     ? !1
-    : te(a)
+    : te(a) || mcMedRow(a, i) // MCFITUR-58: every Media member may delete (trash) content-calendar rows
       ? !0
       : a.level !== "PIC"
         ? !1

@@ -1725,3 +1725,27 @@ Status **Ready for Testing** di branch `fix/feedback-submit`, dibuat dari `devel
 - **Catatan lingkungan lokal:** `GET /api/feedback` untuk non-Koordinator memberi 500 di server lokal ("reading 'id'"), karena fixture tiruan tidak punya database Feedback (properti "Email Pengirim"). Ini tidak terkait perbaikan dan belum diverifikasi di produksi.
 - **Koordinasi:** MCFITUR-47 dan MCFITUR-48 juga mengubah fragmen Fn. Branch yang digabung belakangan harus menerapkan ulang baris ini lewat `asset-fn.mjs decode` → ubah → `encode --write`, bukan menggabungkan blob base64.
 - **Rollback:** versi Worker sebelumnya lewat Cloudflare Deployments.
+## 13 Des 2026 — MCFITUR-58 Kalender & Konten Sosmed [MC-U07], Lembar Kerja Media [MC-U02]
+
+Status **Ready for Testing** di branch `feature/mcfitur-58-kalender-konten-media`, dibuat dari `development` `e3c5166`. Belum di-deploy.
+
+- **Permintaan pemilik:**
+  - Kalender konten sosial media dipisah menjadi menu sidebar sendiri.
+  - Lembar Kerja Media dibuat sama seperti divisi lain.
+  - Konten dikelola dari website (tambah, ganti status, ubah, hapus, salin link).
+  - Konten bisa punya beberapa link final dan beberapa link bahan.
+- **Keputusan pemilik:** ubah/hapus untuk semua anggota Media dan Koordinator; 2 kolom Text baru di database Content; berbagi = salin link.
+- **Penyebab:** server menolak ubah (`canEdit`, `PATCH /api/rows`) dan hapus (`qi`) untuk Staff/Relawan Media di database Content.
+- **Perubahan:**
+  - Server: `mcMedRow` di `28-legacy-zs.js`; `qi`, `canEdit` dan `PATCH /api/rows` di `31-legacy-Zo.js`. Aturan untuk pengguna dan database lain tidak berubah.
+  - Frontend (Fn): route `#/konten`, menu sidebar, tab konten dihapus dari Lembar Kerja, status cepat, Salin link, editor banyak link, kode fitur U07, popup "Yang baru" v58.
+  - Label versi Pusat Kendali `MCFITUR-58`.
+- **Butuh tindakan pemilik di Notion:** tambah kolom Text `Link Content Final (lainnya)` dan `Link Bahan Konten (lainnya)` di database Content.
+- **Tes:**
+  - `alat-uji/mcfitur58/test-kalender-konten.mjs` 5/5 PASS; regresi 43–48 PASS; unit 4/4.
+  - local-dev smoke (dengan `TMPDIR` di-resolve) Phase 1 83/0/2 NV, Phase 2 60/0/1 NV.
+  - verify-all macOS 9 PASS / 6 FAIL (H1, H3, H4, A4, A8, A9) / 1 N/A, identik dengan baseline `development`.
+  - Uji browser lokal sebagai Koordinator dengan data Content tiruan.
+- Assertion label versi di `alat-uji/mcfitur48/test-drive-proyek.mjs` diubah dari "tepat 48" menjadi "48 atau lebih baru" (pola tes 44–47); perlu ikut direview.
+- **AE-ASSET-Fn:** digest Fn terdekode kandidat `a257c10ecd0d9bd80763a41b12c41745335d5874ad4c1b88c399ffb348485049`, menunggu review manusia.
+- **Rincian:** `docs/MCFITUR-58-KALENDER-KONTEN-MEDIA.md`.
