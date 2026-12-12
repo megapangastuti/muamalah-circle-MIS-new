@@ -1777,3 +1777,29 @@ Status **Ready for Testing** di branch `feature/mcfitur-47-lembar-kerja-relawan`
   - Uji browser lokal sebagai Ketua: semua menu, simpan detail, publikasi, dan halaman publik sesuai harapan.
   - Artifact `45b9fdbd3730a271…`, 1.453.442 byte.
 - **Status:** belum di-commit, belum di-push, belum di-deploy. AE-ASSET-Fn perlu review. Rincian: `docs/MCFITUR-51-TAB-EVENT-PROYEK.md`.
+
+### 12 Des 2026 — MCFITUR-52 Tiket & aturan pendaftaran event proyek
+
+- **Permintaan pemilik:** Tahap 2 dari 5 ("lanjutkan"): jenis tiket gratis, pengaturan order, whitelist, dan prasyarat event.
+- **Branch:** `feature/mcfitur-52-tiket-aturan-pendaftaran`, di atas MCFITUR-51 `34b5d4d` (PR #61).
+- **Server:**
+  - `mc52Cfg` menyimpan `tix`, `order`, `wl`, dan `pre` dengan validasi.
+  - Pendaftaran publik memeriksa whitelist, batas per orang, tiket, jumlah tiket, prasyarat, dan kuota per kursi/per tiket.
+  - Daftar tunggu naik per tiket.
+  - `mcXStats` mendapat `kursi` dan `tix`.
+  - Halaman publik menampilkan pilihan tiket dan jumlah.
+  - Tidak ada API atau kunci KV baru.
+- **Frontend (Fn):**
+  - Blok `mc52*` sebelum blok MCFITUR-51.
+  - Menu Event › 🎟️ Tiket & aturan.
+  - Label tiket di daftar peserta, kolom CSV Tiket/Jumlah, dan tiket/jumlah di tambah manual.
+  - Popup `v:"52"`; label versi `MCFITUR-52`.
+- **Tes:**
+  - `alat-uji/mcfitur52/test-tiket-aturan.mjs` 7/7 PASS.
+  - MCFITUR-51 5/5: ekspektasi menu diperbarui untuk kotak "tiket".
+  - Regresi 43..50 PASS, unit 4/4.
+  - verify-all macOS 9 PASS / 6 FAIL (H1, H3, H4, A4, A8, A9) / 1 N/A, sama dengan baseline; listener tetap 92.
+  - Smoke 83/0/2 dan 60/0/1.
+  - Uji browser lokal sebagai Ketua: buat dan urutkan tiket, publik daftar "Ikhwan × 2", daftar peserta, dan kartu event sesuai harapan.
+  - Artifact `8e66fc7e4f0de97c…`, 1.465.047 byte.
+- **Status:** belum di-commit, belum di-push, belum di-deploy. AE-ASSET-Fn perlu review. Rincian: `docs/MCFITUR-52-TIKET-ATURAN-PENDAFTARAN.md`.

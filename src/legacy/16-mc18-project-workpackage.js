@@ -79,6 +79,8 @@ function mcXStats(c, regs) {
     akhwat: act.filter((x) => x.gender === "Akhwat").length,
     sesi: S.map((s) => ({ ...s, hadir: regs.filter((x) => x.hadir && x.hadir[s.key]).length })),
     hadirUnik: regs.filter((x) => x.hadir && Object.keys(x.hadir).length).length,
+    kursi: mc52Seats(regs),
+    tix: ((c.acara || {}).tix || []).map((k) => ({ id: k.id, name: k.name, quota: k.quota || 0, open: !!k.open, terdaftar: mc52Seats(regs, k.id), tunggu: mc52Seats(regs, k.id, "Daftar tunggu") })),
   };
 }
 async function mcXMark(e, c, regs, rg, sess, by) {
@@ -91,14 +93,13 @@ async function mcXMark(e, c, regs, rg, sess, by) {
 }
 function mcXPromote(c, regs) {
   let cfg = c.acara || {}, q = Number(cfg.quota) || 0, moved = [];
-  if (!q) return moved;
-  while (regs.filter((x) => x.status === "Terdaftar").length < q) {
-    let w = regs.find((x) => x.status === "Daftar tunggu");
-    if (!w) break;
-    w.status = "Terdaftar";
-    w.promoted = Ra();
-    moved.push(w);
-  }
+  if (!q && !(cfg.tix || []).some((k) => k.quota)) return moved;
+  for (let w of regs.filter((x) => x.status === "Daftar tunggu"))
+    if (mc52Fits(cfg, regs, w.tix, w.qty || 1)) {
+      w.status = "Terdaftar";
+      w.promoted = Ra();
+      moved.push(w);
+    }
   return moved;
 }
 async function mcXMail(e, s, u, to, title, body, link, rows) {
@@ -211,6 +212,7 @@ async function mcPjX(a, e, t, n, s, u, o, r, c, b, f) {
       "close" in body && (A.close = String(body.close || "").slice(0, 16));
       "wa" in body && (A.wa = String(body.wa || "").replace(/[^\d+]/g, "").slice(0, 20));
       mc51Cfg(A, body, r);
+      await mc52Cfg(A, body, r, e, t, c, regs);
       if (!A.token || body.newToken) {
         A.token && (await e.MC_KV.delete("acara:" + A.token).catch(() => {}));
         A.token = mcXCode(4).toLowerCase() + Math.random().toString(36).slice(2, 10);
@@ -227,6 +229,10 @@ async function mcPjX(a, e, t, n, s, u, o, r, c, b, f) {
         let nm = String(body.name || "").trim().slice(0, 120);
         nm || r.bad("Nama peserta wajib diisi");
         let rg = { id: nt(), code: mcXCode(6), name: nm, email: re(String(body.email || "").trim()).slice(0, 120), wa: String(body.wa || "").replace(/[^\d+]/g, "").slice(0, 20), gender: ["Ikhwan", "Akhwat"].includes(body.gender) ? body.gender : "", city: String(body.city || "").slice(0, 120), status: "Terdaftar", at: Ra(), via: "panitia:" + t.name };
+        let tk = mc52Tix(c.acara, body.tix), qn = Math.max(1, Math.min(10, parseInt(body.qty) || 1));
+        body.tix && !tk && r.bad("Jenis tiket tidak ditemukan");
+        tk && (rg.tix = tk.id);
+        qn > 1 && (rg.qty = qn);
         regs.push(rg);
         await U(e, "pjreg:" + c.id, regs.slice(-5e3));
         return r.json({ ok: !0, reg: rg, stats: mcXStats(c, regs) });
@@ -445,15 +451,34 @@ async function mcAcaraApi(a, e, tok, s, origin) {
     if (nm.length < 2) return J({ error: "Nama wajib diisi" }, 400);
     if (wa.replace(/\D/g, "").length < 9) return J({ error: "Nomor WhatsApp belum benar" }, 400);
     if (em && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return J({ error: "Format email belum benar" }, 400);
-    let dup = mcXFind(regs, em) || mcXFind(regs, wa);
-    if (dup && dup.status !== "Batal") return J({ ok: !0, dup: !0, reg: { code: dup.code, name: dup.name, status: dup.status } });
+    if (A.wl && A.wl.on && !mc52InList(A.wl.list, em, wa)) return J({ error: "Pendaftaran ini khusus peserta yang diundang. Email atau nomor WhatsApp Anda belum ada di daftar undangan panitia." }, 403);
+    let mine = mc52Mine(regs, em, wa), lim = (A.order && A.order.perAcc) || 1;
+    if (mine.length >= lim) {
+      let dup = mine[mine.length - 1];
+      if (lim === 1) return J({ ok: !0, dup: !0, reg: { code: dup.code, name: dup.name, status: dup.status } });
+      return J({ error: `Batas pendaftaran per orang (${lim}) sudah tercapai. Kode terakhir Anda: ${dup.code}.` }, 400);
+    }
     if (regs.length >= 5e3) return J({ error: "Kapasitas data pendaftaran penuh. Hubungi panitia." }, 400);
-    let q = Number(A.quota) || 0, n = regs.filter((x) => x.status === "Terdaftar").length, full = q && n >= q;
-    if (full && !A.waitlist) return J({ error: "Maaf, kuota peserta sudah penuh." }, 400);
+    let TO = (A.tix || []).filter((x) => x.open), tk = null;
+    if ((A.tix || []).length) {
+      if (!TO.length) return J({ error: "Belum ada tiket yang dibuka panitia." }, 400);
+      tk = TO.length === 1 && !k.tix ? TO[0] : TO.find((x) => x.id === k.tix);
+      if (!tk) return J({ error: "Pilih jenis tiket terlebih dahulu." }, 400);
+    }
+    let qn = A.order && !A.order.self ? Math.max(1, Math.min(A.order.max || 1, parseInt(k.qty) || 1)) : 1;
+    for (let p of A.pre || []) {
+      let pr = await mcXRegs(e, p.id);
+      if (!mc52Mine(pr, em, wa).some((x) => x.hadir && Object.keys(x.hadir).length)) return J({ error: `Pendaftaran ini khusus peserta yang sudah pernah hadir di "${p.name}". Gunakan email atau nomor WhatsApp yang sama dengan saat itu.` }, 403);
+    }
+    let full = !mc52Fits(A, regs, tk && tk.id, qn);
+    if (full && !A.waitlist) return J({ error: tk && tk.quota && mc52Seats(regs, tk.id) + qn > tk.quota ? `Maaf, kuota tiket "${tk.name}" sudah penuh.` : "Maaf, kuota peserta sudah penuh." }, 400);
     let rg = { id: nt(), code: mcXCode(6), name: nm, email: em, wa, gender: ["Ikhwan", "Akhwat"].includes(k.gender) ? k.gender : "", city: str(k.city, 120), status: full ? "Daftar tunggu" : "Terdaftar", at: Ra(), via: "online" };
+    tk && (rg.tix = tk.id);
+    qn > 1 && (rg.qty = qn);
     regs.push(rg);
     await U(e, "pjreg:" + c.id, regs);
-    em && (await mcXMail(e, s, origin, em, rg.status === "Terdaftar" ? `✅ Pendaftaran "${A.title || c.name}" berhasil` : `⏳ Anda di daftar tunggu "${A.title || c.name}"`, `Assalamu'alaikum ${nm}. Kode pendaftaran Anda: ${rg.code}. Simpan kode ini dan tunjukkan QR saat datang.`, "acara/" + tok + "?c=" + rg.code, [["Kode", rg.code], ["Status", rg.status], ["Tempat", A.place || "-"]]));
+    let rows = [["Kode", rg.code], ["Status", rg.status], ...(tk ? [["Tiket", tk.name + (qn > 1 ? " × " + qn : "")]] : qn > 1 ? [["Jumlah tiket", String(qn)]] : []), ["Tempat", A.place || "-"]];
+    em && (await mcXMail(e, s, origin, em, rg.status === "Terdaftar" ? `✅ Pendaftaran "${A.title || c.name}" berhasil` : `⏳ Anda di daftar tunggu "${A.title || c.name}"`, `Assalamu'alaikum ${nm}. Kode pendaftaran Anda: ${rg.code}. Simpan kode ini dan tunjukkan QR saat datang.`, "acara/" + tok + "?c=" + rg.code, rows));
     return J({ ok: !0, reg: { code: rg.code, name: rg.name, status: rg.status } });
   }
   if (k.mode === "hadir") {
@@ -494,7 +519,7 @@ async function mcAcaraPage(a, e, tok, url, getUser) {
     body = "";
   if (!ok) body = `<div class="card"><h1>Halaman acara tidak aktif</h1><p class="mut">Link ini sudah dimatikan atau diganti panitia.</p></div>`;
   else {
-    let regs = await mcXRegs(e, c.id), S = mcXSess(c), now = mcXSessNow(c), q = Number(A.quota) || 0, n = regs.filter((x) => x.status === "Terdaftar").length,
+    let regs = await mcXRegs(e, c.id), S = mcXSess(c), now = mcXSessNow(c), q = Number(A.quota) || 0, n = mc52Seats(regs),
       u = code ? await getUser().catch(() => null) : null,
       isPan = !!(u && (c.members || []).some((m) => re(m.email) === re(u.email))),
       docs = A.showDocs ? ((c.x || {}).arsip || []).filter((d) => d.pub) : [],
@@ -503,11 +528,12 @@ async function mcAcaraPage(a, e, tok, url, getUser) {
     let where = A.place || mc51Where(c), maps = A.maps || ((c.live || []).find((x) => x.status !== "Dibatalkan" && x.maps) || {}).maps || "";
     let info = `${A.cover ? `<img class="cover" src="${H(mc51Img(A.cover))}" alt="">` : ""}<div class="card"><div class="ev">${A.banner ? `<img class="banner" src="${H(mc51Img(A.banner))}" alt="Banner ${H(title)}">` : ""}<div><div class="tag">\u{1F4E3} ${H(c.jenis === "relawan" ? "Kegiatan relawan" : "Kegiatan")} Muamalah Circle${A.kat ? " · " + H(A.kat) : ""}</div><h1>${H(title)}</h1>${A.tagline ? `<p class="tagline">${H(A.tagline)}</p>` : ""}</div></div>${A.desc || c.goal ? `<p class="mut">${H(String(A.desc || c.goal).slice(0, 1200)).replace(/\n/g, "<br>")}</p>` : ""}
 <div class="kv"><div>Tanggal</div><div>${S.filter((x) => x.date).map((x) => H(x.title !== title ? x.title + " · " : "") + mcXD(x.date) + (String(x.date).length > 10 ? ", " + H(String(x.date).slice(11, 16)) + " WIB" : "")).join("<br>") || (c.start ? mcXD(c.start) : "—")}</div>${(A.spk || []).length ? `<div>Pemateri</div><div>${A.spk.map(H).join("<br>")}</div>` : ""}${where ? `<div>Tempat</div><div>${H(where)}${maps ? ` · <a href="${H(maps)}" target="_blank" rel="noopener">\u{1F4CD} Lihat peta</a>` : ""}</div>` : ""}${A.kota || A.prov ? `<div>Wilayah</div><div>${H([A.kota, A.prov].filter(Boolean).join(", "))}</div>` : ""}${q ? `<div>Kuota</div><div>${Math.max(0, q - n)} dari ${q} kursi tersisa</div>` : ""}${A.close ? `<div>Batas daftar</div><div>${mcXD(A.close)}${A.close.length > 10 ? ", " + H(A.close.slice(11, 16)) + " WIB" : ""}</div>` : ""}</div></div>`;
+    let reg52 = mc52Form(A, regs, H);
     let nav = `<div class="tabs">${tabs.map(([k, l]) => `<a class="${k === mode ? "on" : ""}" href="?m=${k}">${l}</a>`).join("")}</div>`, act = "";
     if (mode === "tiket") {
       let rg = regs.find((x) => x.code === code);
       act = rg
-        ? `<div class="card tiket"><div class="tag">\u{1F39F}️ Tiket peserta</div><h2>${H(rg.name)}</h2><p class="mut">Status: <b>${H(rg.status)}</b>${rg.gender ? " · " + H(rg.gender) : ""}</p><div class="qr">${mcQR(url.origin + "/acara/" + tok + "?c=" + rg.code, 220)}</div><div class="code">${H(rg.code)}</div><p class="mut">Tunjukkan QR / kode ini ke panitia saat datang.</p>
+        ? `<div class="card tiket"><div class="tag">\u{1F39F}️ Tiket peserta</div><h2>${H(rg.name)}</h2><p class="mut">Status: <b>${H(rg.status)}</b>${rg.gender ? " · " + H(rg.gender) : ""}</p>${mc52Tix(A, rg.tix) || (rg.qty || 1) > 1 ? `<p class="mut">\u{1F39F}️ ${H((mc52Tix(A, rg.tix) || { name: "Tiket" }).name)}${(rg.qty || 1) > 1 ? " × " + (rg.qty | 0) : ""}</p>` : ""}<div class="qr">${mcQR(url.origin + "/acara/" + tok + "?c=" + rg.code, 220)}</div><div class="code">${H(rg.code)}</div><p class="mut">Tunjukkan QR / kode ini ke panitia saat datang.</p>
 ${S.map((s) => `<div class="mut">${rg.hadir && rg.hadir[s.key] ? "✅" : "▫️"} ${H(s.title)}</div>`).join("")}
 ${isPan ? `<div class="pan"><b>Mode panitia (${H(u.name)})</b><br><select id="ss">${S.map((s) => `<option value="${H(s.key)}"${s.key === now.key ? " selected" : ""}>${H(s.title)}${s.date ? " · " + mcXD(s.date) : ""}</option>`).join("")}</select><button class="btn" id="mk">✅ Tandai hadir</button><p id="mm" class="mut"></p></div>` : ""}</div>`
         : `<div class="card"><h2>Kode tidak ditemukan</h2><p class="mut">Periksa kembali kode pendaftaran Anda.</p></div>`;
@@ -521,9 +547,9 @@ ${isPan ? `<div class="pan"><b>Mode panitia (${H(u.name)})</b><br><select id="ss
       act = `<div class="card"><h2>\u{1F4F8} Dokumentasi & materi</h2>${docs.map((d) => `<a class="doc" href="${H(d.url)}" target="_blank" rel="noopener"><b>${H(d.kind === "Video" ? "\u{1F3AC}" : d.kind === "Materi" ? "\u{1F4D6}" : "\u{1F4F7}")} ${H(d.title)}</b><span class="mut">${H(d.sess || "")}</span></a>`).join("")}</div>`;
     else
       act =
-        A.on && !(q && n >= q && !A.waitlist)
-          ? `<div class="card"><h2>\u{1F4DD} Formulir pendaftaran</h2>${q && n >= q ? '<p class="warn">Kuota penuh — Anda akan masuk <b>daftar tunggu</b> dan dikabari bila ada kursi.</p>' : ""}<form id="f" data-mode="daftar"><label>Nama lengkap *</label><input name="name" required maxlength="120"><label>Nomor WhatsApp *</label><input name="wa" required inputmode="tel" placeholder="08…"><label>Email (untuk konfirmasi)</label><input name="email" type="email">${A.askGender ? '<label>Ikhwan / Akhwat</label><select name="gender"><option value="">—</option><option>Ikhwan</option><option>Akhwat</option></select>' : ""}${A.askCity ? '<label>Domisili / instansi</label><input name="city" maxlength="120">' : ""}<input name="website" class="hp" tabindex="-1" autocomplete="off"><button class="btn">Daftar sekarang</button><p id="msg" class="mut"></p></form></div>`
-          : `<div class="card"><h2>Pendaftaran ditutup</h2><p class="mut">${q && n >= q ? "Kuota peserta sudah penuh." : "Pendaftaran belum dibuka atau sudah ditutup panitia."}</p></div>`;
+        A.on && reg52.open
+          ? `<div class="card"><h2>\u{1F4DD} Formulir pendaftaran</h2>${reg52.room ? "" : '<p class="warn">Kuota penuh — Anda akan masuk <b>daftar tunggu</b> dan dikabari bila ada kursi.</p>'}${reg52.note}<form id="f" data-mode="daftar">${reg52.html}<label>Nama lengkap *</label><input name="name" required maxlength="120"><label>Nomor WhatsApp *</label><input name="wa" required inputmode="tel" placeholder="08…"><label>Email (untuk konfirmasi)</label><input name="email" type="email">${A.askGender ? '<label>Ikhwan / Akhwat</label><select name="gender"><option value="">—</option><option>Ikhwan</option><option>Akhwat</option></select>' : ""}${A.askCity ? '<label>Domisili / instansi</label><input name="city" maxlength="120">' : ""}<input name="website" class="hp" tabindex="-1" autocomplete="off"><button class="btn">Daftar sekarang</button><p id="msg" class="mut"></p></form></div>`
+          : `<div class="card"><h2>Pendaftaran ditutup</h2><p class="mut">${A.on && !reg52.room ? "Kuota peserta sudah penuh." : "Pendaftaran belum dibuka atau sudah ditutup panitia."}</p></div>`;
     body = info + nav + act + (A.wa ? `<p class="foot"><a href="https://wa.me/${H(A.wa.replace(/^0/, "62").replace(/\D/g, ""))}" target="_blank" rel="noopener">\u{1F4AC} Hubungi panitia via WhatsApp</a></p>` : "");
   }
   let html = `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${ok ? H(A.title || c.name) : "Acara"} · Muamalah Circle</title><link rel="icon" href="/favicon.png" type="image/png">
@@ -540,7 +566,7 @@ label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}input,selec
 .stars{display:flex;gap:6px;flex-wrap:wrap}.stars label{margin:0;font-weight:400}.stars input{width:auto}.stars span{color:#d4a017}
 .doc{display:block;padding:12px;border:1px solid var(--line);border-radius:12px;margin-top:8px;text-decoration:none;color:var(--ink)}.doc span{display:block}
 .foot{color:var(--mut);font-size:14px;text-align:center}.foot a{color:var(--g)}.kv a{color:var(--g)}
-.cover{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:16px;margin-bottom:14px;background:#e7efeb}.ev{display:flex;gap:16px;align-items:flex-start}.banner{width:150px;aspect-ratio:4/5;object-fit:cover;border-radius:12px;flex:none;background:#e7efeb}.tagline{margin:4px 0 0;font-weight:600;color:#24443a}@media(max-width:520px){.ev{flex-direction:column}.banner{width:100%;max-width:320px}}</style></head><body>
+.cover{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:16px;margin-bottom:14px;background:#e7efeb}.ev{display:flex;gap:16px;align-items:flex-start}.banner{width:150px;aspect-ratio:4/5;object-fit:cover;border-radius:12px;flex:none;background:#e7efeb}.tagline{margin:4px 0 0;font-weight:600;color:#24443a}.tk{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0 0;font-weight:400;cursor:pointer}.tk input{width:auto;margin-top:5px}.tk b{display:block}.tk.off{opacity:.55;cursor:not-allowed}.note{background:#eef6f2;border:1px solid #cfe5da;border-radius:10px;padding:9px 12px;font-size:14px;margin:8px 0}@media(max-width:520px){.ev{flex-direction:column}.banner{width:100%;max-width:320px}}</style></head><body>
 <div class="top"><img src="/logo.png" alt=""><div><b>Muamalah Circle</b><span>Pendaftaran · Presensi · Ulasan acara</span></div></div><main>${body}<p class="foot"><a href="/">Website Muamalah Circle</a> · <a href="/privasi">Privasi</a></p></main>
 <script>(function(){var T=${JSON.stringify(ok ? tok : "")},P=${JSON.stringify(ok ? c.id : "")},C=${JSON.stringify(code)};
 var f=document.getElementById("f");if(f)f.onsubmit=async function(ev){ev.preventDefault();var b=f.querySelector("button"),m=document.getElementById("msg"),d={mode:f.dataset.mode};new FormData(f).forEach(function(v,k){d[k]=v});b.disabled=true;m.textContent="Mengirim…";
@@ -618,4 +644,96 @@ function mc51Where(c) {
   if (!s) return "";
   let md = s.mode || "Online", off = [s.venue, s.room, s.address].filter(Boolean).join(", ");
   return md === "Offline" ? off : md === "Hybrid" ? (off ? off + " + online" : "Hybrid (tatap muka + online)") : "Online" + (s.platform ? " · " + s.platform : "");
+}
+/* MCFITUR-52 — Tiket gratis berjenis, pengaturan order, whitelist, dan prasyarat event */
+function mc52Seats(regs, tixId, status) {
+  status = status || "Terdaftar";
+  return regs.filter((x) => x.status === status && (tixId === void 0 || x.tix === tixId)).reduce((n, x) => n + (x.qty || 1), 0);
+}
+function mc52Tix(A, id) {
+  return (id && ((A || {}).tix || []).find((x) => x.id === id)) || null;
+}
+function mc52Fits(A, regs, tixId, qty) {
+  let q = Number(A.quota) || 0, tk = mc52Tix(A, tixId);
+  if (q && mc52Seats(regs) + qty > q) return !1;
+  return !(tk && tk.quota && mc52Seats(regs, tk.id) + qty > tk.quota);
+}
+function mc52Wa(v) {
+  let d = String(v || "").replace(/\D/g, "");
+  return d.length >= 8 ? d.replace(/^62/, "0").replace(/^(?=8)/, "0") : "";
+}
+function mc52Mine(regs, em, wa) {
+  let w = mc52Wa(wa);
+  return regs.filter((x) => x.status !== "Batal" && ((em && re(x.email || "") === em) || (w && mc52Wa(x.wa) === w)));
+}
+function mc52InList(list, em, wa) {
+  let w = mc52Wa(wa);
+  return (list || []).some((v) => (em && v === em) || (w && v === w));
+}
+async function mc52Cfg(A, body, r, e, t, c, regs) {
+  let s = (v, n) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+  if ("tix" in body) {
+    Array.isArray(body.tix) || r.bad("Format tiket tidak valid");
+    body.tix.length > 10 && r.bad("Maksimal 10 jenis tiket");
+    let out = [];
+    for (let k of body.tix) {
+      let name = s(k && k.name, 60);
+      name || r.bad("Nama tiket wajib diisi");
+      out.some((z) => z.name.toLowerCase() === name.toLowerCase()) && r.bad(`Nama tiket "${name}" dipakai dua kali`);
+      let id = /^[a-z0-9]{4,12}$/.test(k.id || "") && (A.tix || []).some((z) => z.id === k.id) ? k.id : mcXCode(6).toLowerCase();
+      out.push({ id, name, desc: s(k.desc, 200), quota: Math.max(0, Math.min(1e5, parseInt(k.quota) || 0)), open: k.open !== !1 });
+    }
+    for (let old of A.tix || []) {
+      let used = regs.filter((x) => x.tix === old.id && x.status !== "Batal").length;
+      !out.some((z) => z.id === old.id) && used && r.bad(`Tiket "${old.name}" sudah dipakai ${used} peserta. Tutup tiketnya saja, jangan dihapus.`);
+    }
+    A.tix = out;
+  }
+  if ("order" in body) {
+    let o = body.order || {}, n = (v) => Math.max(1, Math.min(10, parseInt(v) || 1));
+    A.order = { self: o.self !== !1, max: n(o.max), perAcc: n(o.perAcc) };
+  }
+  if ("wl" in body) {
+    let w = body.wl || {}, L = Array.isArray(w.list) ? w.list : String(w.list ?? "").split(/[\n,;]+/), out = [];
+    for (let v of L) {
+      v = String(v || "").trim().toLowerCase();
+      let x = /@/.test(v) ? (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v) ? v.slice(0, 120) : "") : mc52Wa(v);
+      x && !out.includes(x) && out.push(x);
+    }
+    out.length > 2e3 && r.bad("Daftar undangan maksimal 2.000 email / nomor WA");
+    w.on && !out.length && r.bad("Isi daftar undangan dulu sebelum mengaktifkan whitelist");
+    A.wl = { on: !!w.on, list: out };
+  }
+  if ("pre" in body) {
+    let L = Array.isArray(body.pre) ? body.pre : [], out = [];
+    L.length > 3 && r.bad("Maksimal 3 event prasyarat");
+    for (let id of L) {
+      id = String((id && id.id) || id || "");
+      if (!/^[a-z0-9]{6,40}$/.test(id) || id === c.id || out.some((z) => z.id === id)) continue;
+      let prev = (A.pre || []).find((z) => z.id === id);
+      if (prev) {
+        out.push(prev);
+        continue;
+      }
+      let p = await M(e, "proj:" + id, null);
+      (p && !p.deleted) || r.bad("Event prasyarat tidak ditemukan");
+      r.isK(t) || (p.members || []).some((m) => re(m.email) === re(t.email)) || r.deny("Anda hanya bisa memilih event prasyarat dari proyek yang Anda ikuti");
+      out.push({ id, name: s((p.acara && p.acara.title) || p.name, 160) });
+    }
+    A.pre = out;
+  }
+}
+function mc52Form(A, regs, H) {
+  let all = A.tix || [], T = all.filter((x) => x.open), has = all.length > 0, o = A.order || {}, max = o.self === !1 ? o.max || 1 : 1;
+  let fit = (k) => mc52Fits(A, regs, k && k.id, 1), room = has ? T.some(fit) : fit(null);
+  let open = (!has || T.length > 0) && (room || !!A.waitlist);
+  let html = has
+    ? `<label>Pilih tiket *</label>${T.map((k, i) => {
+        let left = k.quota ? Math.max(0, k.quota - mc52Seats(regs, k.id)) : null, ok = fit(k), dis = !ok && !A.waitlist;
+        return `<label class="tk${dis ? " off" : ""}"><input type="radio" name="tix" value="${H(k.id)}"${dis ? " disabled" : ""}${i === T.findIndex((z) => fit(z) || A.waitlist) ? " checked" : ""} required><span><b>${H(k.name)}</b>${k.desc ? `<span class="mut">${H(k.desc)}</span><br>` : ""}<span class="mut">Gratis · ${ok ? (left === null ? "kuota terbuka" : left + " kursi tersisa") : A.waitlist ? "penuh — masuk daftar tunggu" : "penuh"}</span></span></label>`;
+      }).join("")}`
+    : "";
+  max > 1 && (html += `<label>Jumlah tiket (termasuk Anda)</label><select name="qty">${Array.from({ length: max }, (_, i) => `<option value="${i + 1}">${i + 1} orang</option>`).join("")}</select>`);
+  let note = (A.wl && A.wl.on ? '<p class="note">\u{1F512} Khusus peserta undangan: gunakan email atau nomor WhatsApp yang didaftarkan panitia.</p>' : "") + ((A.pre || []).length ? `<p class="note">\u{1F517} Khusus peserta yang sudah pernah hadir di: <b>${A.pre.map((p) => H(p.name)).join("</b>, <b>")}</b>.</p>` : "");
+  return { open, room, html, note };
 }
