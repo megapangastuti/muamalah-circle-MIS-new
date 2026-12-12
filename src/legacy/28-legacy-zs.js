@@ -1065,7 +1065,46 @@ var qs = (a) => te(a) || qt(a) || (a.divKey === "finance" && a.level === "PIC"),
 async function Fa(a, e) {
   if (a.notionId) return a.notionId;
   let i = (await ke(e).catch(() => [])).find((t) => t.email === a.email);
-  return i?.notionId ? i.notionId : e.userIdByEmail(a.notionEmail || i?.notionEmail || a.email);
+  if (i?.notionId) return i.notionId;
+  let em = a.notionEmail || i?.notionEmail || a.email,
+    id = await e.userIdByEmail(em);
+  // MCFITUR-57: GET /users lists workspace members only, so guests (volunteers) are never found there.
+  // Fall back to the people already assigned in Task Board, then save the match to "Akun Notion".
+  // Koordinator accounts are workspace members (found by GET /users), so the fallback is skipped for them.
+  id || te(a) || (id = await mc57GuestIdByEmail(e, [em, a.email]).catch(() => null));
+  id && i?.id && (await mc57LinkAccount(e, i.id, id));
+  return id;
+}
+// MCFITUR-57: email -> Notion user id map from the people properties of raw Task Board pages.
+function mc57PeopleMap(pages) {
+  let m = {};
+  for (let r of pages || [])
+    for (let p of Object.values(r.properties || {}))
+      if (p?.type === "people")
+        for (let u of p.people || []) {
+          let k = le(u.person?.email);
+          k && u.id && !m[k] && (m[k] = u.id);
+        }
+  return m;
+}
+// MCFITUR-57: guest lookup reuses the Task Board query already made (and cached) by Ba ("vol-notion"),
+// so it adds no Notion request on paths that load volunteer projects anyway.
+async function mc57GuestIdByEmail(e, emails) {
+  let want = [...new Set(emails.map(le).filter(Boolean))];
+  if (!want.length) return null;
+  let map = fr("mc57-guest-ids");
+  map === void 0 && (await Ba(e).catch(() => []), (map = fr("mc57-guest-ids")));
+  for (let k of want) if (map?.[k]) return map[k];
+  return null;
+}
+// MCFITUR-57: fill an empty "Akun Notion" on the Akses Website row; failures are logged, login still works.
+async function mc57LinkAccount(e, rowId, uid) {
+  try {
+    await e.updatePage(rowId, { "Akun Notion": { people: [{ id: uid }] } });
+    e.clearCache("access-list");
+  } catch (err) {
+    console.warn("MCFITUR-57: Akun Notion gagal diisi otomatis", err?.status || "", err?.message || "");
+  }
 }
 async function ke(a) {
   return a.cached("access-list", 120, async () => {

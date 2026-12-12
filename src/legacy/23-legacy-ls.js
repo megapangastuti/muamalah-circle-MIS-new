@@ -411,6 +411,7 @@ async function Ba(a) {
       s = n.results.map(J),
       u = t.results.map(J),
       o = (r) => (r && typeof r == "object" && "start" in r, r);
+    gr("mc57-guest-ids", mc57PeopleMap(n.results), 120); // MCFITUR-57: server-side only, never sent to the browser
     return i.results.map(J).map((r) => {
       let m = r.title,
         l = s.filter((d) => d.props.Event === m || (d.props.Proyek || []).map(x).includes(x(r.id))),
