@@ -231,6 +231,7 @@ async function mcPjX(a, e, t, n, s, u, o, r, c, b, f) {
       return r.json({ ok: !0, cfg: c.acara || null, regs, stats: mcXStats(c, regs), sess: mcXSess(c), now: mcXSessNow(c), ulasan: (await M(e, "pjulas:" + c.id, [])) || [] });
     if (!y && d === "POST") {
       can("peserta") || r.deny("Hanya pemimpin proyek atau anggota dengan akses Kelola peserta");
+      body.copyFrom && (body = await mc56Copy(e, t, r, c, regs, body));
       let A = (c.acara = c.acara || {});
       for (let key of ["on", "waitlist", "checkin", "walkin", "askGender", "askCity", "feedback", "showDocs"]) key in body && (A[key] = !!body[key]);
       "quota" in body && (A.quota = Math.max(0, Math.min(1e5, parseInt(body.quota) || 0)));
@@ -754,6 +755,40 @@ async function mc52Cfg(A, body, r, e, t, c, regs) {
     }
     A.pre = out;
   }
+}
+// MCFITUR-56 (owner approval 12 Des 2026): copy an event's settings from another project into this one.
+// Returns a fresh request body built only from the source event; the caller's normal validation (mc51Cfg/mc52Cfg) then applies.
+// Never copied: participants, attendance, reviews, certificates, sessions, registration link, deadline. The result is always a draft.
+var MC56_PARTS = {
+  detail: ["title", "tagline", "kat", "spk", "desc", "place", "maps", "prov", "kota", "banner", "cover"],
+  daftar: ["quota", "waitlist", "checkin", "walkin", "askGender", "askCity", "feedback", "showDocs", "wa"],
+  tiket: ["tix", "order"],
+  pre: ["pre"],
+  wl: ["wl"],
+};
+async function mc56Copy(e, t, r, c, regs, body) {
+  let src = String(body.copyFrom || "");
+  /^[a-z0-9]{6,40}$/.test(src) || r.bad("Proyek sumber tidak valid");
+  src === c.id && r.bad("Pilih proyek lain sebagai sumber");
+  regs.length && r.bad("Proyek ini sudah punya peserta. Salin event hanya bisa ke proyek yang belum punya peserta.");
+  let p = await M(e, "proj:" + src, null);
+  (p && !p.deleted && !p.deletedAt && !p.trashed) || r.bad("Proyek sumber tidak ditemukan");
+  let member = (p.members || []).some((m) => re(m.email) === re(t.email));
+  Nt(p, t, r.isK) || (member && mcPjCan(p, t, r, "peserta")) || r.deny("Anda hanya bisa menyalin event dari proyek yang Anda kelola (akses Kelola peserta)");
+  let S = p.acara;
+  (S && (S.title || S.token)) || r.bad("Proyek sumber belum punya event");
+  let parts = Array.isArray(body.copy) ? body.copy.filter((k) => MC56_PARTS[k]) : ["detail", "daftar", "tiket"];
+  parts.length || r.bad("Pilih minimal satu bagian yang disalin");
+  let out = { on: !1 };
+  for (let part of parts)
+    for (let key of MC56_PARTS[part]) {
+      if (!(key in S)) continue;
+      if (key === "tix") out.tix = (S.tix || []).map((k) => ({ name: k.name, desc: k.desc, quota: k.quota, open: k.open }));
+      else if (key === "pre") out.pre = (S.pre || []).map((z) => z.id).filter((id) => id !== c.id);
+      else if (key === "wl") out.wl = { on: !!(S.wl && S.wl.on), list: (S.wl && S.wl.list) || [] };
+      else out[key] = S[key];
+    }
+  return out;
 }
 function mc52Form(A, regs, H) {
   let all = A.tix || [], T = all.filter((x) => x.open), has = all.length > 0, o = A.order || {}, max = o.self === !1 ? o.max || 1 : 1;

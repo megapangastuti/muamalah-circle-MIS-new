@@ -1810,3 +1810,18 @@ Status **Ready for Testing** di branch `feature/mcfitur-47-lembar-kerja-relawan`
   - Tes 10/10, regresi dan verify-all sama dengan baseline.
   - Uji browser lokal sebagai tamu sesuai harapan.
   - Artifact `6591d888…`, Fn `5caa5eed…` (perlu review).
+
+### 12 Des 2026 — MCFITUR-56 Salin dari event lain
+
+- **Permintaan pemilik:** cara memposting kegiatan berikutnya, karena satu proyek hanya punya satu event. Rancangan "Salin dari event lain" disetujui ("Setuju, kerjakan"); nomor 56 (53–55 tetap untuk tahap 3–5 rencana halaman event).
+- **Branch:** `feature/mcfitur-56-salin-event`, di atas `fix/mcfitur-52-halaman-event` `32c1a31` (PR MCFITUR-52 perlu di-merge lebih dulu).
+- **Server:** `POST /api/projects/:id/acara` menerima `copyFrom` + `copy` (`mc56Copy`): detail, pendaftaran, dan tiket (bawaan), prasyarat dan whitelist (opsional); tidak menyalin peserta, presensi, ulasan, sertifikat, sesi, link, dan batas waktu; hasil selalu Draf. Ditolak bila tujuan sudah punya peserta atau penyalin tidak mengelola proyek sumber. Tidak ada API atau kunci KV baru.
+- **Frontend (Fn):** blok `mc56*` sebelum blok MCFITUR-52; kartu **📋 Kegiatan berikutnya?** di beranda tab Event (pengelola, proyek tanpa peserta); popup pilih sumber dan bagian. Popup `v:"56"`; label versi `MCFITUR-56`.
+- **Tes:**
+  - `alat-uji/mcfitur56/test-salin-event.mjs` 5/5 PASS (62 pemeriksaan).
+  - Regresi 43..50 dan 52 PASS, unit 4/4. MCFITUR-51 4/5: kegagalan "banner Google Drive → thumbnail" sudah ada sebelum perubahan ini (terbukti di build `32c1a31`).
+  - verify-all macOS 9 PASS / 6 FAIL (H1, H3, H4, A4, A8, A9) / 1 N/A, sama dengan baseline; listener tetap 92.
+  - Smoke 83/0/2 dan 60/0/1 (TMPDIR di-resolve).
+  - Uji browser lokal sebagai Koordinator: salin event berhasil, Draf, sesi tidak ikut, sumber tidak berubah, kartu tersembunyi di proyek berpeserta.
+  - Artifact `9e25b652…`, 1.480.049 byte; Fn `1bd46607…` (perlu review).
+- **Status:** belum di-commit, belum di-push, belum di-deploy. AE-ASSET-Fn perlu review. Rincian: `docs/MCFITUR-56-SALIN-EVENT.md`.
