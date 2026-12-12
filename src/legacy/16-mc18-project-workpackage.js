@@ -57,6 +57,34 @@ function mcXSessNow(c) {
   let L = mcXSess(c), live = L.find((s) => s.status === "Live"), td = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
   return live || L.find((s) => String(s.date).slice(0, 10) === td) || L.find((s) => s.status === "Terjadwal") || L[L.length - 1];
 }
+// Sessions that are still relevant on the public event page: today/upcoming (WIB), live, undated, or the current one.
+// mcXSessOpen falls back to the full list so a page never shows an empty schedule.
+function mcXUpcoming(S, now) {
+  let td = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+  return S.filter((s) => !s.date || String(s.date).slice(0, 10) >= td || s.status === "Live" || (now && s.key === now.key));
+}
+function mcXSessOpen(S, now) {
+  let L = mcXUpcoming(S, now);
+  return L.length ? L : S;
+}
+function mcXWhen(s) {
+  return mcXD(s.date) + (String(s.date).length > 10 ? ", " + mcXH(String(s.date).slice(11, 16)) + " WIB" : "");
+}
+// "Tanggal" row: upcoming sessions first; past sessions folded away so the page stays about this event.
+function mcXSched(S, title, start) {
+  let H = mcXH, dated = S.filter((x) => x.date);
+  if (!dated.length) return start ? mcXD(start) : "—";
+  let byDate = (p, q) => String(p.date).localeCompare(String(q.date)),
+    open = mcXSessOpen(dated).slice().sort(byDate), past = dated.filter((x) => !open.includes(x)).sort(byDate).reverse(),
+    line = (x) => `<div class="ses">${x.title !== title ? `<b>${H(x.title)}</b><br>` : ""}<span>${mcXWhen(x)}</span></div>`;
+  return open.map(line).join("") + (past.length ? `<details class="past"><summary>Sesi sebelumnya (${past.length})</summary>${past.map(line).join("")}</details>` : "");
+}
+// Sessions on a ticket: attended ones (marked) and the ones still ahead; nothing when it would only repeat the event itself.
+function mcXTixSess(S, rg, title) {
+  let H = mcXH, hd = rg.hadir || {}, up = mcXUpcoming(S), L = S.filter((s) => hd[s.key] || up.includes(s)).sort((p, q) => String(p.date).localeCompare(String(q.date)));
+  if (!L.length || (L.length === 1 && !hd[L[0].key] && !L[0].date && L[0].title === title)) return "";
+  return `<div class="tses">${L.map((s) => `<div class="${hd[s.key] ? "on" : ""}"><span>${hd[s.key] ? "✅" : "\u{1F5D3}️"}</span><span>${s.title !== title || !s.date ? `<b>${H(s.title)}</b>` : ""}${s.date ? `${s.title !== title ? "<br>" : ""}<small>${mcXWhen(s)}</small>` : ""}${hd[s.key] ? ' <small class="mut">· sudah hadir</small>' : ""}</span></div>`).join("")}</div>`;
+}
 function mcXFind(regs, q) {
   q = String(q || "").trim();
   if (!q) return null;
@@ -527,20 +555,20 @@ async function mcAcaraPage(a, e, tok, url, getUser) {
       title = A.title || c.name,
       tabs = [["daftar", "\u{1F4DD} Daftar"], ["hadir", "✅ Presensi"], ...(A.feedback ? [["ulasan", "⭐ Ulasan"]] : []), ...(docs.length ? [["dok", "\u{1F4F8} Dokumentasi"]] : [])];
     let where = A.place || mc51Where(c), maps = A.maps || ((c.live || []).find((x) => x.status !== "Dibatalkan" && x.maps) || {}).maps || "";
-    let info = `${A.cover ? `<img class="cover" src="${H(mc51Img(A.cover))}" alt="">` : ""}<div class="card"><div class="ev">${A.banner ? `<img class="banner" src="${H(mc51Img(A.banner))}" alt="Banner ${H(title)}">` : ""}<div><div class="tag">\u{1F4E3} ${H(c.jenis === "relawan" ? "Kegiatan relawan" : "Kegiatan")} Muamalah Circle${A.kat ? " · " + H(A.kat) : ""}</div><h1>${H(title)}</h1>${A.tagline ? `<p class="tagline">${H(A.tagline)}</p>` : ""}</div></div>${A.desc || c.goal ? `<p class="mut">${H(String(A.desc || c.goal).slice(0, 1200)).replace(/\n/g, "<br>")}</p>` : ""}
-<div class="kv"><div>Tanggal</div><div>${S.filter((x) => x.date).map((x) => H(x.title !== title ? x.title + " · " : "") + mcXD(x.date) + (String(x.date).length > 10 ? ", " + H(String(x.date).slice(11, 16)) + " WIB" : "")).join("<br>") || (c.start ? mcXD(c.start) : "—")}</div>${(A.spk || []).length ? `<div>Pemateri</div><div>${A.spk.map(H).join("<br>")}</div>` : ""}${where ? `<div>Tempat</div><div>${H(where)}${maps ? ` · <a href="${H(maps)}" target="_blank" rel="noopener">\u{1F4CD} Lihat peta</a>` : ""}</div>` : ""}${A.kota || A.prov ? `<div>Wilayah</div><div>${H([A.kota, A.prov].filter(Boolean).join(", "))}</div>` : ""}${q ? `<div>Kuota</div><div>${Math.max(0, q - n)} dari ${q} kursi tersisa</div>` : ""}${A.close ? `<div>Batas daftar</div><div>${mcXD(A.close)}${A.close.length > 10 ? ", " + H(A.close.slice(11, 16)) + " WIB" : ""}</div>` : ""}</div></div>`;
+    let info = `${A.cover ? `<img class="cover" src="${H(mc51Img(A.cover))}" alt="">` : ""}<div class="card"><div class="tag">\u{1F4E3} ${H(c.jenis === "relawan" ? "Kegiatan relawan" : "Kegiatan")} Muamalah Circle${A.kat ? " · " + H(A.kat) : ""}</div><h1>${H(title)}</h1>${A.tagline ? `<p class="tagline">${H(A.tagline)}</p>` : ""}${A.banner ? `<img class="poster" src="${H(mc51Img(A.banner))}" alt="Poster ${H(title)}">` : ""}${A.desc || c.goal ? `<p class="desc">${H(String(A.desc || c.goal).slice(0, 1200)).replace(/\n/g, "<br>")}</p>` : ""}
+<div class="kv"><div>Tanggal</div><div>${mcXSched(S, title, c.start)}</div>${(A.spk || []).length ? `<div>Pemateri</div><div>${A.spk.map(H).join("<br>")}</div>` : ""}${where ? `<div>Tempat</div><div>${H(where)}${maps ? ` · <a href="${H(maps)}" target="_blank" rel="noopener">\u{1F4CD} Lihat peta</a>` : ""}</div>` : ""}${A.kota || A.prov ? `<div>Wilayah</div><div>${H([A.kota, A.prov].filter(Boolean).join(", "))}</div>` : ""}${q ? `<div>Kuota</div><div>${Math.max(0, q - n)} dari ${q} kursi tersisa</div>` : ""}${A.close ? `<div>Batas daftar</div><div>${mcXD(A.close)}${A.close.length > 10 ? ", " + H(A.close.slice(11, 16)) + " WIB" : ""}</div>` : ""}</div></div>`;
     let reg52 = mc52Form(A, regs, H);
     let nav = `<div class="tabs">${tabs.map(([k, l]) => `<a class="${k === mode ? "on" : ""}" href="?m=${k}">${l}</a>`).join("")}</div>`, act = "";
     if (mode === "tiket") {
       let rg = regs.find((x) => x.code === code);
       act = rg
         ? `<div class="card tiket"><div class="tag">\u{1F39F}️ Tiket peserta</div><h2>${H(rg.name)}</h2><p class="mut">Status: <b>${H(rg.status)}</b>${rg.gender ? " · " + H(rg.gender) : ""}</p>${mc52Tix(A, rg.tix) || (rg.qty || 1) > 1 ? `<p class="mut">\u{1F39F}️ ${H((mc52Tix(A, rg.tix) || { name: "Tiket" }).name)}${(rg.qty || 1) > 1 ? " × " + (rg.qty | 0) : ""}</p>` : ""}<div class="qr">${mcQR(url.origin + "/acara/" + tok + "?c=" + rg.code, 220)}</div><div class="code">${H(rg.code)}</div><p class="mut">Tunjukkan QR / kode ini ke panitia saat datang.</p>
-${S.map((s) => `<div class="mut">${rg.hadir && rg.hadir[s.key] ? "✅" : "▫️"} ${H(s.title)}</div>`).join("")}
-${isPan ? `<div class="pan"><b>Mode panitia (${H(u.name)})</b><br><select id="ss">${S.map((s) => `<option value="${H(s.key)}"${s.key === now.key ? " selected" : ""}>${H(s.title)}${s.date ? " · " + mcXD(s.date) : ""}</option>`).join("")}</select><button class="btn" id="mk">✅ Tandai hadir</button><p id="mm" class="mut"></p></div>` : ""}</div>`
+${mcXTixSess(S, rg, title)}
+${isPan ? `<div class="pan"><b>Mode panitia (${H(u.name)})</b><br><select id="ss">${mcXSessOpen(S, now).map((s) => `<option value="${H(s.key)}"${s.key === now.key ? " selected" : ""}>${H(s.title)}${s.date ? " · " + mcXD(s.date) : ""}</option>`).join("")}</select><button class="btn" id="mk">✅ Tandai hadir</button><p id="mm" class="mut"></p></div>` : ""}</div>`
         : `<div class="card"><h2>Kode tidak ditemukan</h2><p class="mut">Periksa kembali kode pendaftaran Anda.</p></div>`;
     } else if (mode === "hadir")
       act = A.checkin
-        ? `<div class="card"><h2>✅ Presensi peserta</h2><p class="mut">Masukkan <b>kode pendaftaran</b>, email, atau nomor WhatsApp yang dipakai saat daftar.</p><form id="f" data-mode="hadir"><label>Sesi</label><select name="sess">${S.map((s) => `<option value="${H(s.key)}"${s.key === now.key ? " selected" : ""}>${H(s.title)}${s.date ? " · " + mcXD(s.date) : ""}</option>`).join("")}</select><label>Kode / email / nomor WA</label><input name="q" required autocomplete="off"><div id="nm" style="display:none"><label>Nama lengkap (presensi tanpa daftar)</label><input name="name"><label>Ikhwan / Akhwat</label><select name="gender"><option value="">—</option><option>Ikhwan</option><option>Akhwat</option></select></div><input name="website" class="hp" tabindex="-1" autocomplete="off"><button class="btn">Kirim presensi</button><p id="msg" class="mut"></p></form></div>`
+        ? `<div class="card"><h2>✅ Presensi peserta</h2><p class="mut">Masukkan <b>kode pendaftaran</b>, email, atau nomor WhatsApp yang dipakai saat daftar.</p><form id="f" data-mode="hadir"><label>Sesi</label><select name="sess">${mcXSessOpen(S, now).map((s) => `<option value="${H(s.key)}"${s.key === now.key ? " selected" : ""}>${H(s.title)}${s.date ? " · " + mcXD(s.date) : ""}</option>`).join("")}</select><label>Kode / email / nomor WA</label><input name="q" required autocomplete="off"><div id="nm" style="display:none"><label>Nama lengkap (presensi tanpa daftar)</label><input name="name"><label>Ikhwan / Akhwat</label><select name="gender"><option value="">—</option><option>Ikhwan</option><option>Akhwat</option></select></div><input name="website" class="hp" tabindex="-1" autocomplete="off"><button class="btn">Kirim presensi</button><p id="msg" class="mut"></p></form></div>`
         : `<div class="card"><h2>Presensi belum dibuka</h2><p class="mut">Panitia akan membuka presensi saat acara dimulai.</p></div>`;
     else if (mode === "ulasan" && A.feedback)
       act = `<div class="card"><h2>⭐ Ulasan acara</h2><p class="mut">Masukan Anda membantu acara berikutnya lebih baik.</p><form id="f" data-mode="ulasan"><label>Nama (boleh dikosongkan)</label><input name="name"><label>Penilaian</label><div class="stars">${[1, 2, 3, 4, 5].map((i) => `<label><input type="radio" name="rating" value="${i}"${i === 5 ? " checked" : ""}><span>${"★".repeat(i)}</span></label>`).join("")}</div><label>Yang paling bermanfaat</label><textarea name="good" rows="3"></textarea><label>Saran perbaikan</label><textarea name="improve" rows="3"></textarea><input name="website" class="hp" tabindex="-1" autocomplete="off"><button class="btn">Kirim ulasan</button><p id="msg" class="mut"></p></form></div>`;
@@ -567,7 +595,10 @@ label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}input,selec
 .stars{display:flex;gap:6px;flex-wrap:wrap}.stars label{margin:0;font-weight:400}.stars input{width:auto}.stars span{color:#d4a017}
 .doc{display:block;padding:12px;border:1px solid var(--line);border-radius:12px;margin-top:8px;text-decoration:none;color:var(--ink)}.doc span{display:block}
 .foot{color:var(--mut);font-size:14px;text-align:center}.foot a{color:var(--g)}.kv a{color:var(--g)}
-.cover{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:16px;margin-bottom:14px;background:#e7efeb}.ev{display:flex;gap:16px;align-items:flex-start}.banner{width:150px;aspect-ratio:4/5;object-fit:cover;border-radius:12px;flex:none;background:#e7efeb}.tagline{margin:4px 0 0;font-weight:600;color:#24443a}.tk{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0 0;font-weight:400;cursor:pointer}.tk input{width:auto;margin-top:5px}.tk b{display:block}.tk.off{opacity:.55;cursor:not-allowed}.note{background:#eef6f2;border:1px solid #cfe5da;border-radius:10px;padding:9px 12px;font-size:14px;margin:8px 0}@media(max-width:520px){.ev{flex-direction:column}.banner{width:100%;max-width:320px}}</style></head><body>
+.cover{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:16px;margin-bottom:14px;background:#e7efeb}.ev{display:flex;gap:16px;align-items:flex-start}.banner{width:150px;aspect-ratio:4/5;object-fit:cover;border-radius:12px;flex:none;background:#e7efeb}.tagline{margin:4px 0 0;font-weight:600;color:#24443a}.tk{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0 0;font-weight:400;cursor:pointer}.tk input{width:auto;margin-top:5px}.tk b{display:block}.tk.off{opacity:.55;cursor:not-allowed}.note{background:#eef6f2;border:1px solid #cfe5da;border-radius:10px;padding:9px 12px;font-size:14px;margin:8px 0}@media(max-width:520px){.ev{flex-direction:column}.banner{width:100%;max-width:320px}}
+.poster{display:block;width:100%;max-width:420px;height:auto;margin:16px auto 4px;border-radius:14px;background:#e7efeb;box-shadow:0 6px 20px rgba(6,61,44,.12)}.desc{margin:14px 0 4px;white-space:normal}.kv{margin-top:14px}.ses{margin-bottom:8px}.ses span{color:var(--ink)}.ses b{font-weight:600}
+details.past{margin-top:6px}details.past summary{cursor:pointer;color:var(--g);font-size:14px;font-weight:600}details.past .ses{opacity:.7;font-size:14px;margin:6px 0 0}
+.tses{text-align:left;max-width:380px;margin:14px auto 0}.tses>div{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border:1px solid var(--line);border-radius:12px;margin-top:6px;font-size:14.5px}.tses>div.on{background:#eef6f2;border-color:#cfe5da}.tses small{color:var(--mut)}</style></head><body>
 <div class="top"><img src="/logo.png" alt=""><div><b>Muamalah Circle</b><span>Pendaftaran · Presensi · Ulasan acara</span></div></div><main>${body}<p class="foot"><a href="/">Website Muamalah Circle</a> · <a href="/privasi">Privasi</a></p></main>
 <script>(function(){var T=${JSON.stringify(ok ? tok : "")},P=${JSON.stringify(ok ? c.id : "")},C=${JSON.stringify(code)};
 var f=document.getElementById("f");if(f)f.onsubmit=async function(ev){ev.preventDefault();var b=f.querySelector("button"),m=document.getElementById("msg"),d={mode:f.dataset.mode};new FormData(f).forEach(function(v,k){d[k]=v});b.disabled=true;m.textContent="Mengirim…";
