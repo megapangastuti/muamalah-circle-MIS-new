@@ -1,5 +1,65 @@
 # PROGRESS — Refactoring MIS Muamalah Circle
 
+## 📌 Ringkasan status terkini (diperbarui 12 Des 2026)
+
+> Bagian ini selalu yang paling benar. Catatan per fase di bawahnya adalah **riwayat**: kalimat seperti "belum di-commit" di sana menggambarkan keadaan **saat catatan itu ditulis**. Status Git terkini ada di tabel ini (dicek dari GitHub, 12 Des 2026).
+
+### Posisi branch
+- `main` = `dbd2d4a` (PR #50, 10 Des). Berisi semua pekerjaan sampai ARCH-02 dan aturan kolaborasi.
+- `development` = `2fcd2ad` (PR #58, 12 Des). Berisi MCFITUR-43 s.d. 48 dan perbaikan Feedback (#56), **belum** di-merge ke `main`.
+- ⚠️ `development` saat ini **rusak**: aset `Fn` hasil merge #57 dan #58 berisi tiga blob gzip yang digabung, sehingga worker hasil build gagal di-parse (SyntaxError). Perbaikannya ada di PR #63 dan harus di-merge **paling dulu**.
+- Versi produksi terakhir yang tercatat: **MCFITUR-31** (laporan pemilik, smoke test 15 PASS). Belum ada catatan deploy sesudahnya.
+
+### Status per pekerjaan sejak MCFITUR-43
+| Pekerjaan | Branch | PR | Status Git | Deploy |
+|---|---|---|---|---|
+| MCFITUR-43 check-in harian (+ revisi) | `feature/mcfitur-43-*` | #51, #52 | Merged ke `development` | Belum |
+| MCFITUR-44 halaman Feedback | `feature/mcfitur-44-feedback-ui-table` | #53 | Merged ke `development` | Belum |
+| MCFITUR-45 Struktur per proyek | `feature/mcfitur-45-struktur-per-proyek` | #54 | Merged ke `development` | Belum |
+| MCFITUR-46 SPPA & Kalender | `feature/mcfitur-46-sppa-kalender` | #55 | Merged ke `development` | Belum |
+| Perbaikan tombol Kirim feedback [MC-B03] | `fix/feedback-submit` | #56 | Merged ke `development` | Belum |
+| MCFITUR-47 Lembar Kerja Relawan (rev. 1–5) | `feature/mcfitur-47-lembar-kerja-relawan` | #57 | Merged ke `development` | Belum |
+| MCFITUR-48 Drive proyek | `feature/mcfitur-48-drive-proyek` | #58 | Merged ke `development` | Belum |
+| Perbaikan aset Fn rusak akibat merge #57/#58 | `fix/development-fn-merge` | #63 | **Terbuka** → `development` | Belum |
+| MCFITUR-49 Peserta rapat proyek | `feature/mcfitur-49-peserta-rapat-proyek` | #59 | **Terbuka** → `development` | Belum |
+| MCFITUR-50 Rapat & Agenda relawan per proyek | `feature/mcfitur-50-rapat-proyek-relawan` | #60 | **Terbuka** → `development` | Belum |
+| MCFITUR-51 Tab Event proyek | `feature/mcfitur-51-halaman-event-proyek` | #61 | **Terbuka** → `development` | Belum |
+| MCFITUR-52 Tiket & aturan pendaftaran | `feature/mcfitur-52-tiket-aturan-pendaftaran` | #62 | **Terbuka** → `development` | Belum |
+| MCFITUR-52b Halaman event rapi, scanner QR | `fix/mcfitur-52-halaman-event` | #64 | **Terbuka** → branch MCFITUR-52 | Belum |
+| MCFITUR-56 Salin dari event lain | `feature/mcfitur-56-salin-event` | #65 | **Terbuka** → branch MCFITUR-52b | Belum |
+
+Nomor 53–55 dicadangkan untuk tahap 3–5 rencana halaman event.
+
+### Urutan merge yang disarankan
+1. #63 (memperbaiki `development`).
+2. Rantai bertumpuk: #59 → #60 → #61 → #62 → #64 → #65. Branch 49 s.d. 56 dibuat berurutan dari commit MCFITUR-48 `9e2b2c4` (sebelum merge #58), jadi tiap PR berisi PR sebelumnya. Sesudah #63 masuk, cek ulang konflik di fragmen `Fn` sebelum merge.
+3. `development` → `main`, lalu rilis snapshot dengan `node scripts/release.mjs --id <n>` dan deploy atas persetujuan pemilik.
+
+### Masalah yang masih terbuka
+- `verify-all` di macOS: 6 FAIL (H1, H3, H4, A4, A8, A9) yang sudah ada sebelum MCFITUR-52; dianggap baseline, belum diperbaiki.
+- Tes MCFITUR-51 "banner Google Drive → thumbnail" gagal sejak build `32c1a31` (bukan akibat MCFITUR-56).
+- Aset `Fn` (AE-ASSET-Fn) untuk MCFITUR-50 s.d. 56 masih perlu review.
+- Uji browser oleh pemilik dan pencatatan di Notion (Peta Fitur, Permintaan Fitur) belum terkonfirmasi untuk MCFITUR-43 s.d. 56.
+
+### Perbaikan tanpa nomor MCFITUR (12 Des 2026)
+Dicatat di sini (bukan di akhir file) supaya tidak bentrok dengan branch MCFITUR-49 s.d. 56 yang menambah catatan di bagian akhir.
+
+**Tombol Kirim feedback [MC-B03]** — PR #56, merged ke `development`, belum di-deploy.
+- **Masalah:** di popup Feedback, handler klik latar `bg.onclick=d=>d.target===bg&&close()` mengembalikan `false` saat tombol Kirim diklik, sehingga form tidak pernah terkirim (tanpa POST, tanpa pesan) untuk semua peran.
+- **Perbaikan:** handler memakai badan blok sehingga mengembalikan `undefined`; klik di latar tetap menutup popup. Commit `2aed717`.
+
+**Aset Fn rusak sesudah merge #57 dan #58** — PR #63, terbuka ke `development`, belum di-deploy.
+- **Masalah:** commit merge `7cc1374` dan `da33c75` menyelesaikan konflik di fragmen `Fn` dengan menyimpan kedua sisi, sehingga tiga blob gzip/base64 tergabung dan worker hasil build gagal di-parse (SyntaxError baris 3338).
+- **Perbaikan:** `Fn` dibangun ulang dari merge 3 arah atas `app.js` yang sudah didekode (base `5a688ed`, perbaikan `2aed717`, MCFITUR-47 `d472e6a`, MCFITUR-48 `9e2b2c4`; tanpa konflik), lalu dienkode ulang dengan `scripts/asset-fn.mjs`. Digest hasil dekode `f944d7a8…`; berbeda dari MCFITUR-48 hanya pada perbaikan #56. Commit `19a82f3`.
+
+### Daftar isi riwayat
+- **5–6 Des:** Fase 0 (audit), Fase 0b, Fase 1 MCFITUR-31 (T0–T7B), status produksi MCFITUR-31.
+- **6–7 Des:** MCFITUR-32 (R0, F0), Engineering Gate G1–G5, lingkungan lokal, Collaboration Safety.
+- **7–9 Des:** MCFITUR-35A, 36 (P0A, P0B, polling), 37A, 37, 38, 39A, 41, 42A, DX-01, REL-01.
+- **10 Des:** ARCH-02A–D, MCFITUR-43.
+- **11–12 Des:** MCFITUR-44 s.d. 48 (catatan MCFITUR-49 s.d. 56 ada di branch masing-masing sampai di-merge).
+
+
 ## Fase 0 — Audit read-only (selesai, 5 Des 2026)
 - Laporan: `docs/REFACTORING_AUDIT.md`.
 - Sumber: `worker-v2-MCFITUR-30.js` (dikonfirmasi pemilik sebagai versi yang ter-deploy).
@@ -1521,7 +1581,7 @@ Usulan ARCH-03A: pilih satu pemanggil non-kritis, karakterisasi fallback dan ope
 
 ## 10 Des 2026 — MCFITUR-43 popup check-in/check-out harian
 
-Status **Ready for Testing** di branch `feature/mcfitur-43-daily-checkin-popup` (dari `development` `f3f5f62`); belum di-commit, belum di-deploy. Detail, keputusan pemilik, dampak sumber daya dan usulan review aset: `docs/MCFITUR-43-DAILY-CHECKIN-POPUP.md`.
+Status **Ready for Testing** di branch `feature/mcfitur-43-daily-checkin-popup` (dari `development` `f3f5f62`); belum di-commit, belum di-deploy. Detail, keputusan pemilik, dampak sumber daya dan usulan review aset: `docs/MCFITUR-43-DAILY-CHECKIN-POPUP.md`. *(Pembaruan 12 Des: sudah di-commit dan di-push; PR #51 dan #52, merged ke `development`; belum di-deploy.)*
 
 - Diubah: `src/legacy/22-legacy-ms.js` (opsi `lite`/`pending` pada `checkin/today`, check-out susulan `?date=` maks 7 hari, pengingat in-app tanpa push/email), `src/legacy/11-asset-Fn-app-js.js` (kartu Beranda, popup wajib, urutan popup). Baru: `alat-uji/mcfitur43/test-checkin-popup.mjs`.
 - Tes: MCFITUR-43 15/15 PASS. Gate penuh di macOS: 7 FAIL yang identik dengan `development` tanpa perubahan (lingkungan), kecuali satu kegagalan baru yang diharapkan: **AE-ASSET-Fn** (menunggu persetujuan manusia untuk `reviewedAssets.Fn` = `1920ccef…59d5`). CI Linux belum dijalankan.
@@ -1529,7 +1589,7 @@ Status **Ready for Testing** di branch `feature/mcfitur-43-daily-checkin-popup` 
 
 ## 11 Des 2026 — MCFITUR-44 tampilan baru halaman Feedback Website [MC-B03]
 
-Status **Ready for Testing** di branch `feature/mcfitur-44-feedback-ui-table` (dari `development` `80dc14e`); belum di-commit, belum di-deploy. Detail, keputusan pemilik, dampak sumber daya dan digest aset: `docs/MCFITUR-44-FEEDBACK-UI.md`.
+Status **Ready for Testing** di branch `feature/mcfitur-44-feedback-ui-table` (dari `development` `80dc14e`); belum di-commit, belum di-deploy. Detail, keputusan pemilik, dampak sumber daya dan digest aset: `docs/MCFITUR-44-FEEDBACK-UI.md`. *(Pembaruan 12 Des: sudah di-commit dan di-push; PR #53, merged ke `development`; belum di-deploy.)*
 
 - Diubah: `src/legacy/11-asset-Fn-app-js.js` (`zl()` ditulis ulang + `mc44Css()`, catatan "Yang baru" v44), `src/legacy/33-mc6-control-center.js` (label versi MCFITUR-44). Baru: `alat-uji/mcfitur44/test-feedback-ui.mjs`. Server, API, hak akses dan skema Notion tidak berubah.
 - Tes: MCFITUR-44 8/8 PASS, MCFITUR-43 20/20 PASS, unit 4/4 PASS, local-dev smoke 0 FAIL. Gate penuh di macOS: 9 PASS / 6 FAIL, identik dengan `development` di mesin yang sama; `AE-POLLING-LIFECYCLE` PASS; kegagalan terkait perubahan hanya **AE-ASSET-Fn** (menunggu persetujuan manusia, digest kandidat `6b1a7f57…63ef`). CI Linux belum dijalankan.
@@ -1537,7 +1597,7 @@ Status **Ready for Testing** di branch `feature/mcfitur-44-feedback-ui-table` (d
 
 ## 11 Des 2026 — MCFITUR-45 Struktur Komunitas per proyek [MC-U04], Lihat sebagai [MC-A08], tim landing page
 
-Status **Ready for Testing** di branch `feature/mcfitur-45-struktur-per-proyek` (di atas MCFITUR-44 `5364d4c`, karena aset Fn yang sama; PR #53 harus digabung dulu). Belum di-commit, belum di-deploy. Detail: `docs/MCFITUR-45-STRUKTUR-PER-PROYEK.md`.
+Status **Ready for Testing** di branch `feature/mcfitur-45-struktur-per-proyek` (di atas MCFITUR-44 `5364d4c`, karena aset Fn yang sama; PR #53 harus digabung dulu). Belum di-commit, belum di-deploy. Detail: `docs/MCFITUR-45-STRUKTUR-PER-PROYEK.md`. *(Pembaruan 12 Des: sudah di-commit dan di-push; PR #54, merged ke `development`; belum di-deploy.)*
 
 - Diubah: `src/legacy/11-asset-Fn-app-js.js` (`gl()` dan `No()` ditulis ulang, helper `mc45*`, catatan "Yang baru" v45), `src/legacy/24-mc23-mc27-sections.js` (volunteer di tim landing = "Volunteer"), `src/legacy/33-mc6-control-center.js` (label versi MCFITUR-45), `alat-uji/mcfitur44/test-feedback-ui.mjs` (label versi ≥ 44). Baru: `alat-uji/mcfitur45/test-struktur-per-proyek.mjs`.
 - Sumber daya: +1 `GET /api/projects` per buka halaman Struktur / Lihat sebagai (cache browser 5 menit); tanpa tulis KV atau request Notion baru.
@@ -1547,7 +1607,7 @@ Status **Ready for Testing** di branch `feature/mcfitur-45-struktur-per-proyek` 
 
 ## 11 Des 2026 — MCFITUR-46 Program Kerja (SPPA) & Kalender Kegiatan (bagian server)
 
-Status **Implementation in Progress** di branch `feature/mcfitur-46-sppa-kalender` (dari `development` `80dc14e`). Belum di-commit dan belum di-deploy. Detail ada di `docs/MCFITUR-46-SPPA-KALENDER.md`.
+Status **Implementation in Progress** di branch `feature/mcfitur-46-sppa-kalender` (dari `development` `80dc14e`). Belum di-commit dan belum di-deploy. Detail ada di `docs/MCFITUR-46-SPPA-KALENDER.md`. *(Pembaruan 12 Des: sudah di-commit dan di-push; PR #55, merged ke `development`; belum di-deploy.)*
 
 - **Database Notion baru:** *Program Kerja (SPPA)*, ds `43366c05-68f8-81fa-b89b-000bfe352cd3`. Dibuat atas permintaan pemilik dan berisi 4 program dari spreadsheet SPPA.
 - **File baru:** `src/legacy/24-mc46-sppa-calendar.js` (API `mc46`: sppa, kalender, bentrok) dan `alat-uji/mcfitur46/test-sppa-kalender.mjs`.
@@ -1584,7 +1644,7 @@ Status **Ready for Testing** di branch `feature/mcfitur-46-sppa-kalender`. Branc
 
 ## 11 Des 2026 — MCFITUR-47 Lembar Kerja Relawan [MC-R02] = Lembar Kerja Saya [MC-U02]
 
-Status **Ready for Testing** di branch `feature/mcfitur-47-lembar-kerja-relawan` (di atas MCFITUR-46 `f9c2784`). Belum di-commit, belum di-push, belum di-deploy. Detail ada di `docs/MCFITUR-47-LEMBAR-KERJA-RELAWAN.md`.
+Status **Ready for Testing** di branch `feature/mcfitur-47-lembar-kerja-relawan` (di atas MCFITUR-46 `f9c2784`). Belum di-commit, belum di-push, belum di-deploy. Detail ada di `docs/MCFITUR-47-LEMBAR-KERJA-RELAWAN.md`. *(Pembaruan 12 Des: sudah di-commit dan di-push; PR #57, merged ke `development`; belum di-deploy.)*
 
 - **Keputusan pemilik:** tugas pribadi relawan disimpan ke Volunteer Task Board (Notion) pada proyek relawan yang ia ikuti. Branch dibuat di atas MCFITUR-46.
 - **File diubah:**
@@ -1676,9 +1736,9 @@ Status **Ready for Testing** di branch `feature/mcfitur-47-lembar-kerja-relawan`
   - verify-all macOS 9 PASS / 6 FAIL (H1, H3, H4, A4, A8, A9, pola sama) / 1 N/A.
   - Active equivalent yang gagal sudah ada sebelum revisi ini (`AE-CLIENT-PATCHES` dari revisi 2, `AE-POLLING-LIFECYCLE` = 92 listener seperti di `f9c2784`), ditambah `AE-ASSET-Fn` yang menunggu review.
   - Artifact `4344096a2da8a6d2…`, 1.432.667 byte.
-- **Status:** belum di-commit, belum di-deploy, dan belum diuji di browser. Rincian: `docs/MCFITUR-47-LEMBAR-KERJA-RELAWAN.md` §Revisi 5.
+- **Status:** belum di-commit, belum di-deploy, dan belum diuji di browser. Rincian: `docs/MCFITUR-47-LEMBAR-KERJA-RELAWAN.md` §Revisi 5. *(Pembaruan 12 Des: sudah di-commit dan di-push; PR #57, merged ke `development`; belum di-deploy.)*
 
-### 11 Des 2026 — MCFITUR-48 Drive proyek ([MC-R07] Google Drive Project, [MC-F03] Google Drive)
+## 11 Des 2026 — MCFITUR-48 Drive proyek ([MC-R07] Google Drive Project, [MC-F03] Google Drive)
 
 - **Permintaan pemilik:**
   - Drive relawan sinkron dengan link **Folder Drive proyek** yang diisi di halaman proyek; belum diisi = tidak bisa diakses.
