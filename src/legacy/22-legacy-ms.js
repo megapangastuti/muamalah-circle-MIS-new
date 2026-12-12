@@ -127,6 +127,42 @@ async function ms(a, e, i, t, n, s, u, o, r) {
           : b(t)
             ? !0
             : t.level === "PIC" && ["Staff", "Volunteer"].includes(T.level) && T.divKey === t.divKey;
+    // MCFITUR-47: own check-in history for one month (read-only; only the signed-in account's own records).
+    // Reads the existing daily KV lists ci:<date> (at most one read per elapsed day of the month); writes nothing.
+    if (l === "mine" && _ === "GET") {
+      let mon = /^\d{4}-\d{2}$/.test(i.searchParams.get("month") || "") ? i.searchParams.get("month") : Te().slice(0, 7),
+        today = Te(),
+        days = [];
+      for (let z = 1; z <= 31; z++) {
+        let dd = mon + "-" + String(z).padStart(2, "0"),
+          dt = new Date(dd + "T00:00:00Z");
+        if (isNaN(dt) || dt.toISOString().slice(0, 10) !== dd || dd > today) break;
+        days.push(dd);
+      }
+      let lists = await Promise.all(days.map((dd) => M(e, "ci:" + dd, []).catch(() => []))),
+        rows = [];
+      days.forEach((dd, ix) => {
+        let F = (Array.isArray(lists[ix]) ? lists[ix] : []).find((O) => O && O.email === t.email);
+        F &&
+          rows.push({
+            date: dd,
+            tin: F.tin || null,
+            tout: F.tout || null,
+            tugas: F.tugas || "",
+            ci: F.ci || null,
+            co: F.co || null,
+            lateIn: !!F.lateIn,
+            lateOut: !!F.lateOut,
+            approvedBy: F.approvedBy || null,
+          });
+      });
+      return d({
+        month: mon,
+        label: ha(mon),
+        workdays: days.filter((dd) => new Date(dd + "T00:00:00Z").getUTCDay() !== 0).length,
+        rows,
+      });
+    }
     if (l === "today" && _ === "GET") {
       // MCFITUR-43: lite=1 skips the Notion page read (row); pending=1 adds pendingOut. Default response unchanged.
       let lite = i.searchParams.get("lite") === "1",

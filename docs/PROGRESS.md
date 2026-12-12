@@ -1582,6 +1582,101 @@ Status **Ready for Testing** di branch `feature/mcfitur-46-sppa-kalender`. Branc
   - update Peta Fitur / Permintaan Fitur di Notion;
   - push dan PR (masing-masing dengan persetujuan).
 
+## 11 Des 2026 — MCFITUR-47 Lembar Kerja Relawan [MC-R02] = Lembar Kerja Saya [MC-U02]
+
+Status **Ready for Testing** di branch `feature/mcfitur-47-lembar-kerja-relawan` (di atas MCFITUR-46 `f9c2784`). Belum di-commit, belum di-push, belum di-deploy. Detail ada di `docs/MCFITUR-47-LEMBAR-KERJA-RELAWAN.md`.
+
+- **Keputusan pemilik:** tugas pribadi relawan disimpan ke Volunteer Task Board (Notion) pada proyek relawan yang ia ikuti. Branch dibuat di atas MCFITUR-46.
+- **File diubah:**
+  - `src/legacy/11-asset-Fn-app-js.js` (halaman `#/v/kerja` memakai komponen `#/kerja`, Tambah tugas relawan, pengalihan `#/kerja` → `#/v/kerja` untuk relawan, "Yang baru" v47);
+  - `src/legacy/33-mc6-control-center.js` (label `MCFITUR-47`);
+  - `alat-uji/mcfitur47/test-lembar-kerja-relawan.mjs` (baru).
+- **Tes:**
+  - MCFITUR-47 9/9, MCFITUR-46 11/11, MCFITUR-45 6/6, MCFITUR-44 8/8, MCFITUR-43 20/20 PASS. Unit 4/4 PASS.
+  - verify-all di macOS 9 PASS / 6 FAIL (H1, H3, H4, A4, A8, A9) / 1 NOT APPLICABLE, pola identik dengan `development` di mesin ini.
+  - CI Linux belum dijalankan.
+- **Masih perlu:**
+  - uji tampilan (uji browser lokal dilewati atas keputusan pemilik);
+  - persetujuan AE-ASSET-Fn dan review oleh developer;
+  - update Peta Fitur / Permintaan Fitur di Notion;
+  - commit, push dan PR (masing-masing dengan persetujuan).
+
+### 11 Des 2026 — MCFITUR-47 revisi 2 (Lembar Kerja tanpa check-in, Tambah tugas ke proyek, Laporan Relawan [MC-R05])
+
+- **Latar:** revisi 1 sudah dipasang pemilik di produksi (artifact `599668eca8b9…`; version ID Cloudflare tidak dicatat). Revisi 2 belum di-deploy.
+- **Keputusan pemilik:**
+  - check-in dan check-out hanya di Beranda/Dashboard;
+  - Tambah tugas juga ke proyek di menu Proyek;
+  - Laporan Relawan berisi hasil check-in/out dan rekap bulanan otomatis;
+  - laporan mingguan disembunyikan (data tetap ada);
+  - berlaku untuk relawan dan staf.
+- **File diubah:**
+  - `src/legacy/11-asset-Fn-app-js.js`;
+  - `src/legacy/22-legacy-ms.js` (baru: `GET checkin/mine`, hanya membaca data sendiri, ≤ 31 bacaan KV);
+  - `src/legacy/24-mc23-mc27-sections.js` (`completedAt` di `mc25/mine`);
+  - `alat-uji/mcfitur47/test-lembar-kerja-relawan.mjs`;
+  - `docs/MCFITUR-47-LEMBAR-KERJA-RELAWAN.md`.
+- **Tes:**
+  - MCFITUR-47 16/16, MCFITUR-46 11/11, MCFITUR-45 6/6, MCFITUR-44 8/8, MCFITUR-43 20/20 PASS. Unit 4/4 PASS.
+  - verify-all di macOS 9 PASS / 6 FAIL (H1, H3, H4, A4, A8, A9) / 1 NOT APPLICABLE, pola identik dengan `development`; active equivalents A4 OK.
+  - Artifact `2cb5af998348b6b2…`, 1.426.963 byte.
+- **Masih perlu:**
+  - uji tampilan;
+  - persetujuan AE-ASSET-Fn;
+  - CI Linux;
+  - Notion Peta Fitur / Permintaan Fitur;
+  - commit, push dan PR (masing-masing dengan persetujuan).
+
+### 11 Des 2026 — MCFITUR-47 revisi 3 (Fase dropdown, hapus tugas oleh pembuat)
+
+- **Keputusan pemilik (11 Des 2026):** tugas proyek boleh dihapus oleh **pembuatnya**, ditambah pengelola (hak "tugas") seperti sebelumnya. Ini perubahan aturan akses yang disetujui pemilik.
+- **Server:**
+  - `src/legacy/18-legacy-os.js`: tugas baru menyimpan `byEmail`. DELETE diizinkan untuk `mcPjCan(..., "tugas")` atau pembuat yang tercatat. Tugas lama tanpa `byEmail` tetap hanya bisa dihapus pengelola. PATCH tidak bisa mengubah `byEmail`.
+  - `src/legacy/24-mc23-mc27-sections.js`: `mc25/mine` mengirim `canDelete` per tugas.
+- **Frontend:**
+  - Kolom Fase di formulir tugas proyek menjadi dropdown (Sebelum Acara / Hari H / Setelah Acara; Inisiasi / Perencanaan / Pelaksanaan / Monitoring / Penutupan).
+  - Tombol 🗑 Hapus muncul untuk pembuat di kartu dan detail tugas Proyek, serta di "Tugas dari proyek" pada Lembar Kerja relawan/staf, dengan konfirmasi.
+  - "Yang baru" v47 mendapat 1 butir tambahan.
+- **Tes:**
+  - MCFITUR-47 17/17, MCFITUR-43..46 PASS, unit 4/4 PASS.
+  - verify-all macOS 9 PASS / 6 FAIL (H1, H3, H4, A4, A8, A9, pola sama) / 1 N/A; active equivalents A4 OK.
+  - Artifact `1e886373d12071c6…`, 1.427.857 byte. Belum di-commit.
+- **Batas:**
+  - Tugas Task Board Notion tidak diberi tombol hapus (menghapus halaman Notion di luar cakupan).
+  - Tugas proyek yang dibuat sebelum revisi 3 belum punya data pembuat, jadi hanya pengelola yang bisa menghapusnya.
+
+### 11 Des 2026 — MCFITUR-47 revisi 4 (popup muncul lagi, hapus tugas lama)
+
+- **Penanda popup:** "Yang baru" diganti dari `v:"47"` ke `v:"47b"` agar popup muncul lagi bagi yang sudah melihat revisi 1. Label versi tetap `MCFITUR-47` (`MCFITUR-47b` membuat pemeriksaan label versi di tes MCFITUR-44..46 gagal).
+- **Permintaan pemilik:** tombol hapus juga untuk tugas lama.
+  - Helper server baru `mcPjByMe(task, user)` di `src/legacy/15-mcpj-project-helpers.js`: pembuat = `byEmail` bila ada; untuk tugas lama dicocokkan dengan nama pembuat `by` = nama akun.
+  - Dipakai oleh DELETE (`18-legacy-os.js`) dan `canDelete` (`mc25/mine`); frontend `mcPjByMe` sama.
+  - Batas: dua akun dengan nama tampilan sama bisa saling menghapus tugas lama. Tugas yang dibuat lewat "Lihat sebagai" tercatat atas nama admin yang membuatnya.
+- **Tes:**
+  - MCFITUR-47 17/17, MCFITUR-43..46 PASS, unit 4/4.
+  - verify-all macOS 9 PASS / 6 FAIL (H1, H3, H4, A4, A8, A9, pola sama) / 1 N/A; active equivalents OK.
+  - Artifact `34d334aa081208f5…`, 1.428.146 byte. Revisi 3 (`1e886373…`) sudah di-deploy pemilik (dicek dari app.js produksi); revisi 4 belum.
+
+### 11 Des 2026 — MCFITUR-47 revisi 5 (Rapot & Apresiasi: rincian hanya Koordinator)
+
+- **Keputusan pemilik (11 Des 2026):**
+  - Menu *Rapot & Apresiasi* dan rincian tugas setiap orang hanya untuk Koordinator.
+  - Jabatan lain (PIC, Staff, Volunteer, Pembina) hanya melihat peringkat (posisi, nama, poin) dari kartu Leaderboard di Beranda dan tombol **Lihat peringkat**.
+  - Nama pemenang dan sertifikat milik sendiri tetap ada.
+  - Ini perubahan aturan akses yang disetujui pemilik.
+- **Server:** `src/legacy/27-legacy-mc-lbdef.js` memakai `mcLBSlim()`. `GET leaderboard` untuk selain Koordinator hanya mengirim rank, nama, jabatan/divisi dan poin. Email hanya dikirim untuk baris sendiri, dan detail penghargaan hanya untuk penghargaan sendiri. Teks notifikasi pemenang juga diperbarui.
+- **Frontend (Fn):**
+  - Menu disembunyikan untuk selain Koordinator.
+  - `#/leaderboard` menjadi halaman **Peringkat Apresiasi** (`mcLBRank`).
+  - Tombol Beranda menjadi "Lihat peringkat".
+  - Popup "Yang baru" `v:"47c"`.
+- **Tes:**
+  - `alat-uji/mcfitur47/test-rapot-peringkat.mjs` 7/7 PASS.
+  - Regresi: MCFITUR-47 17/17, 43..46 PASS, unit PASS.
+  - verify-all macOS 9 PASS / 6 FAIL (H1, H3, H4, A4, A8, A9, pola sama) / 1 N/A.
+  - Active equivalent yang gagal sudah ada sebelum revisi ini (`AE-CLIENT-PATCHES` dari revisi 2, `AE-POLLING-LIFECYCLE` = 92 listener seperti di `f9c2784`), ditambah `AE-ASSET-Fn` yang menunggu review.
+  - Artifact `4344096a2da8a6d2…`, 1.432.667 byte.
+- **Status:** belum di-commit, belum di-deploy, dan belum diuji di browser. Rincian: `docs/MCFITUR-47-LEMBAR-KERJA-RELAWAN.md` §Revisi 5.
 ## 12 Des 2026 — Perbaikan tombol "Kirim feedback" [MC-B03]
 
 Status **Ready for Testing** di branch `fix/feedback-submit`, dibuat dari `development` `5a688ed`. Dikerjakan di worktree terpisah supaya pekerjaan MCFITUR-48 yang belum di-commit tidak tersentuh. Belum di-commit, belum di-push, belum di-deploy.

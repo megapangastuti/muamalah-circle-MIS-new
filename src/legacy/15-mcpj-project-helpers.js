@@ -145,6 +145,12 @@ function mcPjCan(c, t, r, cap) {
   if (!cap) return !1;
   return (c.accessAll || []).includes(cap) || ((c.access || {})[re(t.email)] || []).includes(cap);
 }
+// MCFITUR-47 (owner decisions 11 Des 2026): the creator of a project task may delete it.
+// New tasks record byEmail; older tasks only recorded the creator's display name (by).
+function mcPjByMe(k, t) {
+  if (!k || !t) return !1;
+  return k.byEmail ? k.byEmail === re(t.email) : !!(k.by && t.name && String(k.by).trim() === String(t.name).trim());
+}
 function mcPjCaps(c, t, r) {
   let o = {};
   for (let k of MCPJ_CAPK) o[k] = mcPjCan(c, t, r, k);
