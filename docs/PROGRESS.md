@@ -1751,3 +1751,29 @@ Status **Ready for Testing** di branch `feature/mcfitur-47-lembar-kerja-relawan`
   - Uji browser lokal: Ketua, Anggota, HP, dan Koordinator sesuai harapan.
   - Artifact `fb3bce294adee26d…`, 1.442.467 byte.
 - **Status:** belum di-commit, belum di-push, belum di-deploy. AE-ASSET-Fn perlu review. Rincian: `docs/MCFITUR-50-RAPAT-PROYEK-RELAWAN.md`.
+
+### 12 Des 2026 — MCFITUR-51 Tab Event proyek (gabungan Mode event + Peserta)
+
+- **Permintaan pemilik:**
+  - Fitur halaman event dari video referensi dimasukkan ke setiap proyek (tanpa Talents, Follower, tiket berbayar, voucher, atau saldo).
+  - Tab Mode event dan Peserta digabung menjadi satu tab bernama "Event".
+  - Tahap 1 dari 5 (MCFITUR-51 sampai 55).
+- **Branch:** `feature/mcfitur-51-halaman-event-proyek`, di atas MCFITUR-50 `52f0f3c` (disetujui pemilik).
+- **Server:**
+  - `mc51Cfg`: kolom acara baru (tagline, kategori, pemateri, provinsi/kota, banner, sampul, link peta), dibersihkan dan divalidasi.
+  - Halaman publik `/acara/<token>` menampilkan detail baru; lokasi diambil dari sesi bila kosong.
+  - Label versi `MCFITUR-51`; teks admin "tab Mode event" → "tab Event".
+  - Tidak ada API atau kunci KV baru.
+- **Frontend (Fn):**
+  - Blok `mc51*` sebelum blok MCFITUR-50.
+  - Tab 🎫 Event menggantikan Mode event dan Peserta; link lama `?tab=live` / `?tab=peserta` dialihkan.
+  - Kartu event, menu kotak 7 item, Detail event, Bagikan & QR, dan sakelar Publikasikan dengan daftar cek.
+  - Popup "Yang baru" `v:"51"`.
+- **Tes:**
+  - `alat-uji/mcfitur51/test-tab-event.mjs` 5/5 PASS.
+  - Regresi 43..50 PASS, unit 4/4.
+  - verify-all macOS 9 PASS / 6 FAIL (H1, H3, H4, A4, A8, A9) / 1 N/A, sama dengan baseline; listener tetap 92.
+  - Smoke local-dev 83/0/2 dan 60/0/1.
+  - Uji browser lokal sebagai Ketua: semua menu, simpan detail, publikasi, dan halaman publik sesuai harapan.
+  - Artifact `45b9fdbd3730a271…`, 1.453.442 byte.
+- **Status:** belum di-commit, belum di-push, belum di-deploy. AE-ASSET-Fn perlu review. Rincian: `docs/MCFITUR-51-TAB-EVENT-PROYEK.md`.
