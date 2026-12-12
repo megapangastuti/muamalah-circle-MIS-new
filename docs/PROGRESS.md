@@ -1724,3 +1724,30 @@ Status **Ready for Testing** di branch `feature/mcfitur-47-lembar-kerja-relawan`
   - Uji browser lokal: Ketua proyek dan Koordinator sesuai harapan.
   - Artifact `f1c633ea0508bb5a…`, 1.440.140 byte.
 - **Status:** belum di-commit, belum di-push, dan belum di-deploy. Rincian: `docs/MCFITUR-49-PESERTA-RAPAT-PROYEK.md`.
+
+### 12 Des 2026 — MCFITUR-50 Rapat & Agenda relawan per proyek ([MC-A03], `#/rapat`)
+
+- **Permintaan pemilik:**
+  - Halaman Rapat & Agenda relawan, yang sebelumnya terkunci, menampilkan rapat dan agenda per proyek.
+  - Jabatan proyek PIC boleh membuat rapat.
+  - Anggota lain bisa menekan tombol untuk minta akses.
+  - Tombol Gabung hanya aktif untuk yang diundang; yang lain melihat tombol abu-abu.
+- **Branch:** `feature/mcfitur-50-rapat-proyek-relawan`, di atas MCFITUR-49 `bf3a8c7` (disetujui pemilik).
+- **Server:**
+  - `mcPjPic`: jabatan proyek "PIC" mendapat hak `rapat` saja.
+  - Data `mc46/kalender` kini memuat `agenda`.
+  - Label versi `MCFITUR-50`.
+  - Tidak ada API baru; memakai ulang `POST projects/:id/akses` (`ajukan`).
+- **Frontend (Fn):**
+  - Fungsi `mc50*`, ditaruh sebelum blok MCFITUR-46.
+  - Router untuk Volunteer yang menu rapat-nya terkunci.
+  - Kartu per proyek, navigasi bulan, dan tiga keadaan tombol Gabung (aktif / abu-abu / tidak tampil bila selesai).
+  - Buat rapat memakai popup proyek yang sudah ada; minta akses memakai popup "Ajukan hak akses".
+  - Popup "Yang baru" `v:"50"`.
+- **Tes:**
+  - `alat-uji/mcfitur50/test-rapat-proyek-relawan.mjs` 7/7 PASS.
+  - Regresi 43..49 PASS, unit 4/4.
+  - verify-all macOS 9 PASS / 6 FAIL (H1, H3, H4, A4, A8, A9) / 1 N/A, sama dengan baseline.
+  - Uji browser lokal: Ketua, Anggota, HP, dan Koordinator sesuai harapan.
+  - Artifact `fb3bce294adee26d…`, 1.442.467 byte.
+- **Status:** belum di-commit, belum di-push, belum di-deploy. AE-ASSET-Fn perlu review. Rincian: `docs/MCFITUR-50-RAPAT-PROYEK-RELAWAN.md`.

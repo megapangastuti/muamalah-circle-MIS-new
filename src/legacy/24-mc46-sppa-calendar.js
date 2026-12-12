@@ -269,6 +269,8 @@ function mc46Events(p, u) {
       zoom: mc46IsZoom(x),
       link: x.hidden ? "" : x.link || "",
       place: x.location || "",
+      // MCFITUR-50: the meeting agenda is visible to every project member; the link stays hidden for non-invitees
+      agenda: mc46Str(x.agenda, 1000),
       invited: (x.attendees || []).length,
       status: x.status || "Terjadwal",
       hidden: !!x.hidden,
