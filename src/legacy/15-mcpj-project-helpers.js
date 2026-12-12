@@ -324,3 +324,76 @@ function mcQR(text, px) {
   for (y = 0; y < N; y++) for (x = 0; x < N; x++) if (Mx[y][x]) p += "M" + (x + q) + " " + (y + q) + "h1v1h-1z";
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + (N + 8) + " " + (N + 8) + '"' + (px ? ' width="' + px + '" height="' + px + '"' : "") + ' shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="' + p + '" fill="#000"/></svg>';
 }
+/* MCFITUR-48 [MC-R07][MC-F03] Drive proyek: the "Folder Drive proyek" link saved on a project (website project: drive,
+   Notion Proyek Gabungan: Cloud Project) becomes a Drive folder that project members can open in the website.
+   Koordinator: every project. Others: only projects they belong to. A project without a valid folder link stays locked. */
+function mc48Fid(u) {
+  return (String(u || "").match(/^https:\/\/drive\.google\.com\/(?:[^?#\s]*\/)?folders\/([A-Za-z0-9_-]{10,})/) || [])[1] || null;
+}
+// The community root folder and the division folders can never act as a project folder (a project link pointing there
+// would otherwise open another division's files to project members). Such a link is treated as not filled in.
+function mc48Reserved(env) {
+  return new Set([env && env.DRIVE_ROOT_FOLDER_ID, Be, ...ee.map((d) => pt(d.drive))].filter(Boolean));
+}
+function mc48Entry(key, name, link, project, src, env) {
+  let id = mc48Fid(link);
+  id && mc48Reserved(env).has(id) && (id = null);
+  return { key, name: String(name || "Proyek").slice(0, 150), icon: "\u{1F4BC}", id, url: id ? String(link) : "", project, src, group: "proyek", locked: !id };
+}
+// opt.only = one key ("pj:<id>" website project, "np:<id>" Notion project): reads only what that key needs.
+async function mc48ProjFolders(e, n, t, opt = {}) {
+  let isK = te(t),
+    me = re(t.email),
+    only = String(opt.only || ""),
+    out = [];
+  if (only && !/^(pj|np):[A-Za-z0-9_-]{1,80}$/.test(only)) return out;
+  if (!only || only.startsWith("pj:")) {
+    let ids = only ? [only.slice(3)] : await mc31MS(e, "projidx", []),
+      ps = (await Promise.all(ids.map((id) => mc31MS(e, "proj:" + id, null)))).filter(Boolean);
+    for (let p of ps) {
+      if (only && p.id !== only.slice(3)) continue;
+      let mem = isK || re(p.owner) === me || (p.members || []).some((x) => re(x.email) === me);
+      mem && out.push(mc48Entry("pj:" + p.id, p.name, p.drive, p.id, "web", e));
+    }
+  }
+  if ((!only || only.startsWith("np:")) && n) {
+    let mine = [me, re(t.notionEmail)].filter(Boolean);
+    for (let p of await Ba(n).catch(() => [])) {
+      if (only && "np:" + p.id !== only) continue;
+      let mem =
+        isK ||
+        (p.team || []).some((x) => x.email && mine.includes(x.email)) ||
+        (!!t.notionId && (p.tasks || []).some((k) => (k.assignees || []).some((z) => z.id === t.notionId)));
+      mem && out.push(mc48Entry("np:" + p.id, p.name, p.drive, p.id, "notion", e));
+    }
+  }
+  return out;
+}
+// MCFITUR-48: Ruang Relawan drive list = manual folders (Kelola) + website project folders + Notion project folders.
+// A project the user belongs to without a folder link is listed as locked (no url) so the volunteer sees why.
+function mc48VolDrives(manual, A, raw, H, env) {
+  let reserved = mc48Reserved(env),
+    seen = new Set(manual.map((d) => String(d.url || ""))),
+    out = [...manual],
+    add = (name, link, project, key, member, src) => {
+      let fid = mc48Fid(link),
+        ok = /^https:\/\/(drive|docs)\.google\.com\//.test(String(link || ""));
+      if (ok) {
+        if (seen.has(String(link))) return;
+        seen.add(String(link));
+        return out.push({
+          title: "Drive " + name,
+          url: String(link),
+          project,
+          note: src === "notion" ? "Cloud Project (Notion)" : "Folder Drive proyek",
+          auto: !0,
+          ...(fid && !reserved.has(fid) ? { key } : {}),
+        });
+      }
+      member &&
+        out.push({ title: "Drive " + name, url: "", project, note: "Link folder Drive proyek belum diisi", auto: !0, locked: !0 });
+    };
+  for (let N of A) add(N.name, (raw.find((x) => x.id === N.id) || {}).drive, N.id, "pj:" + N.id, N.isMember, "web");
+  for (let N of H) add(N.name, N.drive, "", "np:" + N.id, N.isMember, "notion");
+  return out;
+}

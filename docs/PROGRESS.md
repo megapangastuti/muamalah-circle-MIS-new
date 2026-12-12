@@ -1677,3 +1677,28 @@ Status **Ready for Testing** di branch `feature/mcfitur-47-lembar-kerja-relawan`
   - Active equivalent yang gagal sudah ada sebelum revisi ini (`AE-CLIENT-PATCHES` dari revisi 2, `AE-POLLING-LIFECYCLE` = 92 listener seperti di `f9c2784`), ditambah `AE-ASSET-Fn` yang menunggu review.
   - Artifact `4344096a2da8a6d2…`, 1.432.667 byte.
 - **Status:** belum di-commit, belum di-deploy, dan belum diuji di browser. Rincian: `docs/MCFITUR-47-LEMBAR-KERJA-RELAWAN.md` §Revisi 5.
+
+### 11 Des 2026 — MCFITUR-48 Drive proyek ([MC-R07] Google Drive Project, [MC-F03] Google Drive)
+
+- **Permintaan pemilik:**
+  - Drive relawan sinkron dengan link **Folder Drive proyek** yang diisi di halaman proyek; belum diisi = tidak bisa diakses.
+  - Pengurus yang ikut proyek melihat Drive proyek dan Drive divisi secara terpisah.
+  - Pemilik menyetujui perubahan akses ini (11 Des 2026).
+- **Branch:** `feature/mcfitur-48-drive-proyek`, di atas MCFITUR-47 (`d472e6a`).
+- **Server:**
+  - Fungsi baru `mc48*` di `src/legacy/15-mcpj-project-helpers.js`.
+  - `vol` → `drives` (`23-legacy-ls.js`).
+  - `/api/drive` dan `/api/upload` mengenal kunci `pj:`/`np:` khusus anggota (`31-legacy-Zo.js`).
+  - Folder utama dan folder divisi ditolak sebagai folder proyek.
+  - Label versi `MCFITUR-48`.
+- **Frontend (Fn):**
+  - `#/v/drive`: kartu proyek dengan **Lihat isi** / **Buka di Drive**, dan kartu 🔒 untuk proyek tanpa link.
+  - `#/workspace`: kelompok **Drive divisi** / **Drive proyek**.
+  - Popup "Yang baru" `v:"48"`.
+- **Tes:**
+  - `alat-uji/mcfitur48/test-drive-proyek.mjs` 10/10 PASS.
+  - Regresi 43..47 PASS, unit 4/4.
+  - verify-all macOS 8 PASS / 7 FAIL (H1–H4, A4, A8, A9) / 1 N/A, sama dengan baseline di mesin ini. Active equivalents 7/10, sama dengan baseline, ditambah `AE-ASSET-Fn` yang menunggu review.
+  - Uji browser lokal (data tiruan): Koordinator, relawan anggota, dan relawan bukan anggota sesuai harapan. Tata letak kartu relawan diperbaiki setelah uji.
+  - Artifact `e0effbba24dccb9c…`, 1.438.606 byte.
+- **Status:** belum di-commit dan belum di-deploy. Rincian: `docs/MCFITUR-48-DRIVE-PROYEK.md`.
