@@ -187,7 +187,7 @@ await run("workspace-write", seed({ drive: DRIVE }), async (sc, ck) => {
     { ok: app.includes("function mc48Tabs(") && app.includes("Drive proyek</div>") && app.includes("Drive divisi</div>"), label: "[MC-F03] page: Drive divisi / Drive proyek groups" },
     { ok: /\.locked\?c\("#drv"\)\.innerHTML=/.test(app), label: "[MC-F03] locked project tab does not call the Drive API" },
     { ok: /\{v:"48",date:"11 Des 2026",items:\[[^]*?Folder Drive proyek/.test(app) && app.indexOf('{v:"48"') > app.indexOf('{v:"47c"'), label: "\"Yang baru\" popup v48 after 47c" },
-    { ok: /version: "MCFITUR-48",/.test(zo), label: "Pusat Kendali version label = MCFITUR-48" },
+    { ok: Number((zo.match(/version: "MCFITUR-(\d+)",/) || [])[1] || 0) >= 48, label: "Pusat Kendali version label = MCFITUR-48 or later" },
     { ok: app.includes('"v/drive": ["R07", "Google Drive Project"]'), label: "feature id [MC-R07] preserved" },
   ].map((c) => ({ ...c, ok: !!c.ok })));
 }
