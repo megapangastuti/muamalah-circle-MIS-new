@@ -36,6 +36,8 @@ async function mc25Api(a, e, f) {
         projectName: p.name || "Proyek",
         projectStatus: p.status || "",
         pdiv: mem.pdiv || "",
+        completedAt: t.completedAt || "", // MCFITUR-47: monthly recap of finished project tasks
+        canDelete: mcPjByMe(t, f) || mcPjCan(p, f, { isK: te }, "tugas"), // MCFITUR-47
       });
     }
   }
