@@ -221,6 +221,7 @@ async function mcPjX(a, e, t, n, s, u, o, r, c, b, f) {
       let moved = mcXPromote(c, regs);
       moved.length && (await U(e, "pjreg:" + c.id, regs));
       await b();
+      c.pub && (await qr(e).catch(() => {}));
       return r.json({ ok: !0, cfg: A, stats: mcXStats(c, regs) });
     }
     if (y === "peserta") {
@@ -736,4 +737,8 @@ function mc52Form(A, regs, H) {
   max > 1 && (html += `<label>Jumlah tiket (termasuk Anda)</label><select name="qty">${Array.from({ length: max }, (_, i) => `<option value="${i + 1}">${i + 1} orang</option>`).join("")}</select>`);
   let note = (A.wl && A.wl.on ? '<p class="note">\u{1F512} Khusus peserta undangan: gunakan email atau nomor WhatsApp yang didaftarkan panitia.</p>' : "") + ((A.pre || []).length ? `<p class="note">\u{1F517} Khusus peserta yang sudah pernah hadir di: <b>${A.pre.map((p) => H(p.name)).join("</b>, <b>")}</b>.</p>` : "");
   return { open, room, html, note };
+}
+function mc52Landing(p) {
+  let A = p.acara || {}, open = !!(A.on && A.token && !(A.close && new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 16) > A.close));
+  return { daftar: open ? "/acara/" + A.token : "", banner: A.banner ? mc51Img(A.banner) : "", pemateri: (A.spk || []).join(", ").slice(0, 200) };
 }

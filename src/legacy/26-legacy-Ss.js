@@ -587,6 +587,7 @@ async function oo(a, e, i) {
       let H0 = new Set(AG.hidden || []);
       for (let p0 of await Fr(a)) {
         if (!p0 || !p0.pub || H0.has(p0.id)) continue;
+        let ev0 = mc52Landing(p0);
         for (let s0 of p0.live || []) {
           if (s0.status !== "Terjadwal" && s0.status !== "Live") continue;
           let d0 = String(s0.date || ""),
@@ -595,7 +596,7 @@ async function oo(a, e, i) {
           m.push({
             title: s0.title || p0.name,
             date: dt0,
-            pemateri: s0.speaker || "",
+            pemateri: s0.speaker || ev0.pemateri,
             tema: [String(p0.name || "").slice(0, 60)],
             mode: (() => {
               let pf = s0.platform === "Lainnya" && s0.pfName ? s0.pfName : s0.platform === "Zoom" ? "Zoom Meeting" : s0.platform;
@@ -606,6 +607,8 @@ async function oo(a, e, i) {
             proyek: p0.name,
             live: s0.status === "Live",
             url: mcPjU(s0.pubUrl) || "",
+            daftar: ev0.daftar,
+            banner: ev0.banner,
             src: "proyek",
           });
         }

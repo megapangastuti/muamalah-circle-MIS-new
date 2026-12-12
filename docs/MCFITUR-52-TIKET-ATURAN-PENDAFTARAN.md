@@ -128,3 +128,33 @@ Status teknis: **Ready for Testing**. Persetujuan aset frontend (AE-ASSET-Fn) **
   | ID Fitur | [MC-K03] proyek, tab Event |
   | Versi Rilis | MCFITUR-52 |
   | Status | Siap Dites |
+
+## Tambahan (12 Des 2026): event proyek di Agenda terdekat landing page
+
+Permintaan pemilik: event proyek yang tayang di landing page menampilkan banner dan tombol **Daftar** ke halaman pendaftaran.
+
+- Cara tayang tidak berubah: tetap lewat sakelar **Tampilkan di halaman depan** (`c.pub`) di menu 🎬 Sesi & siaran. Tombol **Publikasikan** tetap hanya membuka pendaftaran; menggabungkan keduanya butuh keputusan pemilik.
+- **Server:**
+  - `mc52Landing(p)` (`16-mc18-project-workpackage.js`) menghasilkan:
+    - `daftar = "/acara/<token>"`, hanya bila pendaftaran dibuka dan batas waktunya belum lewat;
+    - `banner` (thumbnail Drive);
+    - `pemateri` dari Detail event.
+  - Builder agenda landing (`26-legacy-Ss.js`) menambah `daftar` dan `banner` ke setiap sesi proyek. Pemateri sesi tetap diutamakan; link sesi (`pubUrl`) tidak berubah.
+  - `POST /api/projects/:id/acara` mengosongkan cache landing (`landing_cache_v3`, lewat `qr()`) bila proyeknya tayang di halaman depan, sama seperti saat sesi diubah.
+- **Frontend (Fn):**
+  - kartu "Agenda berikutnya" menampilkan banner (4:5) dan tombol **📝 Daftar sekarang**. Tombol lama "Ikuti / Daftar" atau "Tonton" tetap ada bila sesi punya link;
+  - daftar jadwal terdekat mendapat link **📝 Daftar**;
+  - tombol Daftar disembunyikan saat sesi Live;
+  - popup "Yang baru" v52 mendapat satu poin baru.
+- **Tes:**
+  - `alat-uji/mcfitur52/test-tiket-aturan.mjs` kini **10/10 PASS**, dengan tambahan: cache landing dikosongkan untuk proyek yang tayang dan tidak disentuh untuk proyek internal; `mc52Landing` (terbuka/ditutup/lewat batas/tanpa event); cek statis kartu landing.
+  - Regresi 43..51 PASS, unit 4/4.
+  - verify-all macOS 9/6/1, sama dengan baseline (listener 92).
+  - Smoke 83/0/2 dan 60/0/1.
+  - Uji browser lokal sebagai tamu: Agenda terdekat menampilkan event proyek, pemateri dari Detail event, tombol **📝 Daftar sekarang**, dan link **📝 Daftar** ke `/acara/<token>`.
+  - Gambar banner diblokir CSP lokal; di produksi tidak ada CSP gambar.
+- **Artifact dan digest:**
+  - Artifact `dist/worker.js` sha256 `6591d8881425e511d9742aa04a92eb6637ea6cd6b6c7009b7269ec3a41e1d090`, 1.465.880 byte.
+  - Digest Fn terdekode `5caa5eeda60003fca1a67cf27d81d8162ef75964675ffe8edcb374f7261e9983`, 1.313.288 byte (perlu review AE-ASSET-Fn). Digest ini menggantikan digest di bagian atas.
+- **Dampak sumber daya:** tidak ada baca KV tambahan saat membangun landing, karena data acara sudah ada di objek proyek. Ada +1 hapus KV (`landing_cache_v3`) per simpan pengaturan event, khusus proyek yang tayang.
+- **Keterbatasan:** tombol Daftar tetap tampil walaupun kuota penuh. Halaman pendaftaran lalu menampilkan "kuota penuh" atau daftar tunggu. Mengecek kuota di landing berarti membaca data peserta setiap kali landing dibangun.

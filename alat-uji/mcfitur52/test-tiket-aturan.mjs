@@ -151,6 +151,42 @@ await run("manual-add-with-ticket", seed({ tix: [{ id: "tkumum", name: "Umum", q
   ck(bad.status === 400, "unknown ticket rejected", bad.status);
 });
 
+await run("landing-cache-cleared-when-published-event-saved", { ...seed(), ["proj:" + F.PID]: proj({}, { pub: true }), landing_cache_v3: JSON.stringify({ old: 1 }) }, async (sc, ck) => {
+  const r = await call(sc, ketua, "POST", `projects/${F.PID}/acara`, { banner: "https://example.org/b.jpg" });
+  ck(r.status === 200 && sc.kv.json("landing_cache_v3") === null, "saving the event of a project shown on the landing page clears the landing cache");
+});
+await run("landing-cache-kept-for-internal-project", { ...seed(), landing_cache_v3: JSON.stringify({ old: 1 }) }, async (sc, ck) => {
+  const r = await call(sc, ketua, "POST", `projects/${F.PID}/acara`, { kat: "Kajian" });
+  ck(r.status === 200 && sc.kv.json("landing_cache_v3")?.old === 1, "internal project (not on the landing page): landing cache untouched");
+});
+
+// ---------------- Landing agenda data (pure helper evaluated from the artifact)
+{
+  const fs = await import("node:fs"), path = await import("node:path"), vm = await import("node:vm"), { fileURLToPath } = await import("node:url");
+  const src = fs.readFileSync(path.join(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".."), "dist", "worker.js"), "utf8");
+  const fn = (name) => { const i = src.indexOf("function " + name + "("), j = src.indexOf("\nfunction ", i + 10); return src.slice(i, j); };
+  const ctx = {};
+  vm.createContext(ctx);
+  vm.runInContext(fn("mc51Img") + "\n" + fn("mc52Landing") + "\nthis.L=mc52Landing;", ctx);
+  const L = ctx.L;
+  const drive = "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/view";
+  const a = L({ acara: { on: true, token: "tok123456789", banner: drive, spk: ["Pemateri Satu", "Pemateri Dua"] } });
+  const b = L({ acara: { on: false, token: "tok123456789" } });
+  const c = L({ acara: { on: true, token: "tok123456789", close: "2000-01-01T00:00" } });
+  const d = L({});
+  const at = src.indexOf("let ev0 = mc52Landing(p0);"), land = src.slice(at, at + 1400);
+  const checks = [
+    [a.daftar === "/acara/tok123456789" && a.banner === "https://drive.google.com/thumbnail?id=1AbCdEfGhIjKlMnOpQrStUvWxYz012345&sz=w1600" && a.pemateri === "Pemateri Satu, Pemateri Dua", "open event: registration link, Drive banner thumbnail and speakers", JSON.stringify(a)],
+    [b.daftar === "" && c.daftar === "" && d.daftar === "" && d.banner === "" && d.pemateri === "", "closed, past-deadline or no event: no registration link", JSON.stringify([b, c, d])],
+    [at > 0 && land.includes("pemateri: s0.speaker || ev0.pemateri") && land.includes("daftar: ev0.daftar") && land.includes("banner: ev0.banner") && land.includes('url: mcPjU(s0.pubUrl) || ""'), "landing agenda items carry daftar/banner; session link and speaker unchanged"],
+  ];
+  scenarios++;
+  const bad = checks.filter(([ok]) => !ok);
+  failures += bad.length ? 1 : 0;
+  console.log(`${bad.length ? "FAIL" : "PASS"}  landing-agenda-data  (${checks.length} checks)`);
+  for (const [, label, info] of bad) console.log(`        ✗ ${label}${info ? " — " + info : ""}`);
+}
+
 // ---------------- Frontend (static checks on the decoded Fn asset)
 {
   const zlib = await import("node:zlib"), fs = await import("node:fs"), path = await import("node:path"), { fileURLToPath } = await import("node:url");
@@ -170,6 +206,8 @@ await run("manual-add-with-ticket", seed({ tix: [{ id: "tkumum", name: "Umum", q
     [!/setInterval|setTimeout|requestAnimationFrame|localStorage|addEventListener/.test(ui), "no timers, polling, browser storage or new event listeners in the new block"],
     [/\{v:"52",date:"12 Des 2026",items:\[/.test(app) && app.indexOf('{v:"52"') > app.indexOf('{v:"51"'), "\"Yang baru di dashboard\" shows the MCFITUR-52 notes (last entry)"],
     [Number((src.match(/version: "MCFITUR-(\d+)",/) || [])[1] || 0) >= 52, "Pusat Kendali version label = MCFITUR-52 or later"],
+    [app.includes("${i.daftar&&!i.live?`<a class=\"btn\"") && app.includes("href=\"${k(location.origin+i.daftar)}\">\\u{1F4DD} Daftar sekarang</a>"), "landing next-event card shows a Daftar sekarang button"],
+    [app.includes("${o.daftar&&!o.live?`<a class=\"small\"") && app.includes("${i.banner?`<img src=\"${k(Z(i.banner))}\""), "landing agenda list shows a Daftar link; next-event card shows the banner"],
   ];
   scenarios++;
   const bad = checks.filter(([ok]) => !ok);

@@ -1803,3 +1803,10 @@ Status **Ready for Testing** di branch `feature/mcfitur-47-lembar-kerja-relawan`
   - Uji browser lokal sebagai Ketua: buat dan urutkan tiket, publik daftar "Ikhwan × 2", daftar peserta, dan kartu event sesuai harapan.
   - Artifact `8e66fc7e4f0de97c…`, 1.465.047 byte.
 - **Status:** belum di-commit, belum di-push, belum di-deploy. AE-ASSET-Fn perlu review. Rincian: `docs/MCFITUR-52-TIKET-ATURAN-PENDAFTARAN.md`.
+- **Tambahan MCFITUR-52 (12 Des 2026):** event proyek di Agenda terdekat landing page.
+  - Banner dan tombol **📝 Daftar sekarang** / link **📝 Daftar** ke `/acara/<token>` (hanya saat pendaftaran dibuka).
+  - Pemateri diambil dari Detail event bila sesi kosong.
+  - Cache landing dikosongkan saat event proyek yang tayang disimpan.
+  - Tes 10/10, regresi dan verify-all sama dengan baseline.
+  - Uji browser lokal sebagai tamu sesuai harapan.
+  - Artifact `6591d888…`, Fn `5caa5eed…` (perlu review).
