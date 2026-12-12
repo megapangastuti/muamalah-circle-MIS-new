@@ -6,8 +6,8 @@
 
 ### Posisi branch
 - `main` = `dbd2d4a` (PR #50, 10 Des). Berisi semua pekerjaan sampai ARCH-02 dan aturan kolaborasi.
-- `development` = `2fcd2ad` (PR #58, 12 Des). Berisi MCFITUR-43 s.d. 48 dan perbaikan Feedback (#56), **belum** di-merge ke `main`.
-- ⚠️ `development` saat ini **rusak**: aset `Fn` hasil merge #57 dan #58 berisi tiga blob gzip yang digabung, sehingga worker hasil build gagal di-parse (SyntaxError). Perbaikannya ada di PR #63 dan harus di-merge **paling dulu**.
+- `development` = `e3c5166` (PR #63, 12 Des). Berisi MCFITUR-43 s.d. 48, perbaikan Feedback (#56) dan perbaikan aset Fn (#63), **belum** di-merge ke `main`.
+- ✅ Aset `Fn` yang rusak akibat merge #57 dan #58 (worker hasil build gagal di-parse) sudah diperbaiki lewat PR #63 (merged 12 Des). `dist/worker.js` hasil build dicek lokal: lolos `node --check` dan bisa di-import.
 - Versi produksi terakhir yang tercatat: **MCFITUR-31** (laporan pemilik, smoke test 15 PASS). Belum ada catatan deploy sesudahnya.
 
 ### Status per pekerjaan sejak MCFITUR-43
@@ -20,7 +20,7 @@
 | Perbaikan tombol Kirim feedback [MC-B03] | `fix/feedback-submit` | #56 | Merged ke `development` | Belum |
 | MCFITUR-47 Lembar Kerja Relawan (rev. 1–5) | `feature/mcfitur-47-lembar-kerja-relawan` | #57 | Merged ke `development` | Belum |
 | MCFITUR-48 Drive proyek | `feature/mcfitur-48-drive-proyek` | #58 | Merged ke `development` | Belum |
-| Perbaikan aset Fn rusak akibat merge #57/#58 | `fix/development-fn-merge` | #63 | **Terbuka** → `development` | Belum |
+| Perbaikan aset Fn rusak akibat merge #57/#58 | `fix/development-fn-merge` | #63 | Merged ke `development` | Belum |
 | MCFITUR-49 Peserta rapat proyek | `feature/mcfitur-49-peserta-rapat-proyek` | #59 | **Terbuka** → `development` | Belum |
 | MCFITUR-50 Rapat & Agenda relawan per proyek | `feature/mcfitur-50-rapat-proyek-relawan` | #60 | **Terbuka** → `development` | Belum |
 | MCFITUR-51 Tab Event proyek | `feature/mcfitur-51-halaman-event-proyek` | #61 | **Terbuka** → `development` | Belum |
@@ -31,12 +31,13 @@
 Nomor 53–55 dicadangkan untuk tahap 3–5 rencana halaman event.
 
 ### Urutan merge yang disarankan
-1. #63 (memperbaiki `development`).
+1. ~~#63 (memperbaiki `development`)~~ — sudah merged.
 2. Rantai bertumpuk: #59 → #60 → #61 → #62 → #64 → #65. Branch 49 s.d. 56 dibuat berurutan dari commit MCFITUR-48 `9e2b2c4` (sebelum merge #58), jadi tiap PR berisi PR sebelumnya. Sesudah #63 masuk, cek ulang konflik di fragmen `Fn` sebelum merge.
 3. `development` → `main`, lalu rilis snapshot dengan `node scripts/release.mjs --id <n>` dan deploy atas persetujuan pemilik.
 
 ### Masalah yang masih terbuka
 - `verify-all` di macOS: 6 FAIL (H1, H3, H4, A4, A8, A9) yang sudah ada sebelum MCFITUR-52; dianggap baseline, belum diperbaiki.
+- CI GitHub (`verify-all (generated artifact)`, `experimental (linux/windows)`) gagal juga pada PR yang sudah merged (#55 s.d. #58, #63): A4, A9 dan "Evidence rejected: artifact identity". Ini baseline, bukan akibat PR baru; perlu tugas tersendiri untuk diperbaiki.
 - Tes MCFITUR-51 "banner Google Drive → thumbnail" gagal sejak build `32c1a31` (bukan akibat MCFITUR-56).
 - Aset `Fn` (AE-ASSET-Fn) untuk MCFITUR-50 s.d. 56 masih perlu review.
 - Uji browser oleh pemilik dan pencatatan di Notion (Peta Fitur, Permintaan Fitur) belum terkonfirmasi untuk MCFITUR-43 s.d. 56.
@@ -48,7 +49,7 @@ Dicatat di sini (bukan di akhir file) supaya tidak bentrok dengan branch MCFITUR
 - **Masalah:** di popup Feedback, handler klik latar `bg.onclick=d=>d.target===bg&&close()` mengembalikan `false` saat tombol Kirim diklik, sehingga form tidak pernah terkirim (tanpa POST, tanpa pesan) untuk semua peran.
 - **Perbaikan:** handler memakai badan blok sehingga mengembalikan `undefined`; klik di latar tetap menutup popup. Commit `2aed717`.
 
-**Aset Fn rusak sesudah merge #57 dan #58** — PR #63, terbuka ke `development`, belum di-deploy.
+**Aset Fn rusak sesudah merge #57 dan #58** — PR #63, merged ke `development` (`e3c5166`), belum di-deploy.
 - **Masalah:** commit merge `7cc1374` dan `da33c75` menyelesaikan konflik di fragmen `Fn` dengan menyimpan kedua sisi, sehingga tiga blob gzip/base64 tergabung dan worker hasil build gagal di-parse (SyntaxError baris 3338).
 - **Perbaikan:** `Fn` dibangun ulang dari merge 3 arah atas `app.js` yang sudah didekode (base `5a688ed`, perbaikan `2aed717`, MCFITUR-47 `d472e6a`, MCFITUR-48 `9e2b2c4`; tanpa konflik), lalu dienkode ulang dengan `scripts/asset-fn.mjs`. Digest hasil dekode `f944d7a8…`; berbeda dari MCFITUR-48 hanya pada perbaikan #56. Commit `19a82f3`.
 
