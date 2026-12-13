@@ -210,6 +210,7 @@ async function mcPjX(a, e, t, n, s, u, o, r, c, b, f) {
       "place" in body && (A.place = String(body.place || "").slice(0, 300));
       "close" in body && (A.close = String(body.close || "").slice(0, 16));
       "wa" in body && (A.wa = String(body.wa || "").replace(/[^\d+]/g, "").slice(0, 20));
+      mc51Cfg(A, body, r);
       if (!A.token || body.newToken) {
         A.token && (await e.MC_KV.delete("acara:" + A.token).catch(() => {}));
         A.token = mcXCode(4).toLowerCase() + Math.random().toString(36).slice(2, 10);
@@ -499,8 +500,9 @@ async function mcAcaraPage(a, e, tok, url, getUser) {
       docs = A.showDocs ? ((c.x || {}).arsip || []).filter((d) => d.pub) : [],
       title = A.title || c.name,
       tabs = [["daftar", "\u{1F4DD} Daftar"], ["hadir", "✅ Presensi"], ...(A.feedback ? [["ulasan", "⭐ Ulasan"]] : []), ...(docs.length ? [["dok", "\u{1F4F8} Dokumentasi"]] : [])];
-    let info = `<div class="card"><div class="tag">\u{1F4E3} ${H(c.jenis === "relawan" ? "Kegiatan relawan" : "Kegiatan")} Muamalah Circle</div><h1>${H(title)}</h1>${A.desc || c.goal ? `<p class="mut">${H(String(A.desc || c.goal).slice(0, 1200)).replace(/\n/g, "<br>")}</p>` : ""}
-<div class="kv"><div>Tanggal</div><div>${S.filter((x) => x.date).map((x) => H(x.title !== title ? x.title + " · " : "") + mcXD(x.date) + (String(x.date).length > 10 ? ", " + H(String(x.date).slice(11, 16)) + " WIB" : "")).join("<br>") || (c.start ? mcXD(c.start) : "—")}</div>${A.place ? `<div>Tempat</div><div>${H(A.place)}</div>` : ""}${q ? `<div>Kuota</div><div>${Math.max(0, q - n)} dari ${q} kursi tersisa</div>` : ""}${A.close ? `<div>Batas daftar</div><div>${mcXD(A.close)}${A.close.length > 10 ? ", " + H(A.close.slice(11, 16)) + " WIB" : ""}</div>` : ""}</div></div>`;
+    let where = A.place || mc51Where(c), maps = A.maps || ((c.live || []).find((x) => x.status !== "Dibatalkan" && x.maps) || {}).maps || "";
+    let info = `${A.cover ? `<img class="cover" src="${H(mc51Img(A.cover))}" alt="">` : ""}<div class="card"><div class="ev">${A.banner ? `<img class="banner" src="${H(mc51Img(A.banner))}" alt="Banner ${H(title)}">` : ""}<div><div class="tag">\u{1F4E3} ${H(c.jenis === "relawan" ? "Kegiatan relawan" : "Kegiatan")} Muamalah Circle${A.kat ? " · " + H(A.kat) : ""}</div><h1>${H(title)}</h1>${A.tagline ? `<p class="tagline">${H(A.tagline)}</p>` : ""}</div></div>${A.desc || c.goal ? `<p class="mut">${H(String(A.desc || c.goal).slice(0, 1200)).replace(/\n/g, "<br>")}</p>` : ""}
+<div class="kv"><div>Tanggal</div><div>${S.filter((x) => x.date).map((x) => H(x.title !== title ? x.title + " · " : "") + mcXD(x.date) + (String(x.date).length > 10 ? ", " + H(String(x.date).slice(11, 16)) + " WIB" : "")).join("<br>") || (c.start ? mcXD(c.start) : "—")}</div>${(A.spk || []).length ? `<div>Pemateri</div><div>${A.spk.map(H).join("<br>")}</div>` : ""}${where ? `<div>Tempat</div><div>${H(where)}${maps ? ` · <a href="${H(maps)}" target="_blank" rel="noopener">\u{1F4CD} Lihat peta</a>` : ""}</div>` : ""}${A.kota || A.prov ? `<div>Wilayah</div><div>${H([A.kota, A.prov].filter(Boolean).join(", "))}</div>` : ""}${q ? `<div>Kuota</div><div>${Math.max(0, q - n)} dari ${q} kursi tersisa</div>` : ""}${A.close ? `<div>Batas daftar</div><div>${mcXD(A.close)}${A.close.length > 10 ? ", " + H(A.close.slice(11, 16)) + " WIB" : ""}</div>` : ""}</div></div>`;
     let nav = `<div class="tabs">${tabs.map(([k, l]) => `<a class="${k === mode ? "on" : ""}" href="?m=${k}">${l}</a>`).join("")}</div>`, act = "";
     if (mode === "tiket") {
       let rg = regs.find((x) => x.code === code);
@@ -537,7 +539,8 @@ label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}input,selec
 .tiket{text-align:center}.qr svg{width:220px;height:220px;max-width:70vw;height:auto}.code{font:800 28px ui-monospace,monospace;letter-spacing:.2em;margin:6px 0}.pan{margin-top:14px;padding:12px;border:1.5px dashed var(--g);border-radius:12px;text-align:left}
 .stars{display:flex;gap:6px;flex-wrap:wrap}.stars label{margin:0;font-weight:400}.stars input{width:auto}.stars span{color:#d4a017}
 .doc{display:block;padding:12px;border:1px solid var(--line);border-radius:12px;margin-top:8px;text-decoration:none;color:var(--ink)}.doc span{display:block}
-.foot{color:var(--mut);font-size:14px;text-align:center}.foot a{color:var(--g)}</style></head><body>
+.foot{color:var(--mut);font-size:14px;text-align:center}.foot a{color:var(--g)}.kv a{color:var(--g)}
+.cover{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:16px;margin-bottom:14px;background:#e7efeb}.ev{display:flex;gap:16px;align-items:flex-start}.banner{width:150px;aspect-ratio:4/5;object-fit:cover;border-radius:12px;flex:none;background:#e7efeb}.tagline{margin:4px 0 0;font-weight:600;color:#24443a}@media(max-width:520px){.ev{flex-direction:column}.banner{width:100%;max-width:320px}}</style></head><body>
 <div class="top"><img src="/logo.png" alt=""><div><b>Muamalah Circle</b><span>Pendaftaran · Presensi · Ulasan acara</span></div></div><main>${body}<p class="foot"><a href="/">Website Muamalah Circle</a> · <a href="/privasi">Privasi</a></p></main>
 <script>(function(){var T=${JSON.stringify(ok ? tok : "")},P=${JSON.stringify(ok ? c.id : "")},C=${JSON.stringify(code)};
 var f=document.getElementById("f");if(f)f.onsubmit=async function(ev){ev.preventDefault();var b=f.querySelector("button"),m=document.getElementById("msg"),d={mode:f.dataset.mode};new FormData(f).forEach(function(v,k){d[k]=v});b.disabled=true;m.textContent="Mengirim…";
@@ -583,4 +586,36 @@ async function mcPjDaily(e) {
     }
   }
   return { sent };
+}
+/* MCFITUR-51 — Tab Event proyek: detail event (kategori, tagline, pemateri, provinsi/kota, banner, sampul) */
+var MC51_KAT = ["Kajian", "Kelas", "Seminar", "Webinar", "Workshop", "Pelatihan", "Talkshow", "Kegiatan sosial", "Lainnya"];
+var MC51_PROV = ["Aceh", "Sumatera Utara", "Sumatera Barat", "Riau", "Kepulauan Riau", "Jambi", "Bengkulu", "Sumatera Selatan", "Kepulauan Bangka Belitung", "Lampung", "Banten", "DKI Jakarta", "Jawa Barat", "Jawa Tengah", "DI Yogyakarta", "Jawa Timur", "Bali", "Nusa Tenggara Barat", "Nusa Tenggara Timur", "Kalimantan Barat", "Kalimantan Tengah", "Kalimantan Selatan", "Kalimantan Timur", "Kalimantan Utara", "Sulawesi Utara", "Gorontalo", "Sulawesi Tengah", "Sulawesi Barat", "Sulawesi Selatan", "Sulawesi Tenggara", "Maluku", "Maluku Utara", "Papua", "Papua Barat", "Papua Barat Daya", "Papua Tengah", "Papua Pegunungan", "Papua Selatan"];
+function mc51Cfg(A, body, r) {
+  let s = (v, n) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+  "tagline" in body && (A.tagline = s(body.tagline, 120));
+  "kat" in body && (A.kat = MC51_KAT.includes(body.kat) ? body.kat : "");
+  "prov" in body && (A.prov = MC51_PROV.includes(body.prov) ? body.prov : "");
+  "kota" in body && (A.kota = s(body.kota, 80));
+  if ("spk" in body) {
+    let L = Array.isArray(body.spk) ? body.spk : String(body.spk ?? "").split(/[\n,]/), out = [];
+    for (let v of L) (v = s(v, 120)) && !out.some((z) => z.toLowerCase() === v.toLowerCase()) && out.length < 10 && out.push(v);
+    A.spk = out;
+  }
+  for (let [key, label] of [["banner", "banner"], ["cover", "sampul"], ["maps", "Google Maps"]])
+    if (key in body) {
+      let raw = s(body[key], 600), v = mcXUrl(raw);
+      raw && !v && r.bad(`Link ${label} tidak valid`);
+      A[key] = v;
+    }
+}
+function mc51Img(u) {
+  u = String(u || "");
+  let m = /drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{20,})/.exec(u);
+  return m ? "https://drive.google.com/thumbnail?id=" + m[1] + "&sz=w1600" : u;
+}
+function mc51Where(c) {
+  let s = (c.live || []).find((x) => x.status !== "Dibatalkan");
+  if (!s) return "";
+  let md = s.mode || "Online", off = [s.venue, s.room, s.address].filter(Boolean).join(", ");
+  return md === "Offline" ? off : md === "Hybrid" ? (off ? off + " + online" : "Hybrid (tatap muka + online)") : "Online" + (s.platform ? " · " + s.platform : "");
 }
