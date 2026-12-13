@@ -140,9 +140,15 @@ var MCPJ_CAPK = ["event", "materi", "tugas", "dokumen", "tim", "proyek", "rapat"
 function mcPjCapL(k) {
   return MCPJ_CAPN[k] || k;
 }
+// MCFITUR-50 (owner decision 12 Des 2026): a project member whose project role contains "PIC"
+// (e.g. "PIC Acara") may manage project meetings. Only the "rapat" capability; other rights unchanged.
+function mcPjPic(c, t) {
+  return (c.members || []).some((x) => re(x.email) === re(t.email) && /\bpic\b/i.test(x.role || ""));
+}
 function mcPjCan(c, t, r, cap) {
   if (Nt(c, t, r.isK)) return !0;
   if (!cap) return !1;
+  if (cap === "rapat" && mcPjPic(c, t)) return !0;
   return (c.accessAll || []).includes(cap) || ((c.access || {})[re(t.email)] || []).includes(cap);
 }
 // MCFITUR-47 (owner decisions 11 Des 2026): the creator of a project task may delete it.
