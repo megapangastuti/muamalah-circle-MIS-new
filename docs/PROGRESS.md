@@ -1702,6 +1702,28 @@ Status **Ready for Testing** di branch `feature/mcfitur-47-lembar-kerja-relawan`
   - Uji browser lokal (data tiruan): Koordinator, relawan anggota, dan relawan bukan anggota sesuai harapan. Tata letak kartu relawan diperbaiki setelah uji.
   - Artifact `e0effbba24dccb9c…`, 1.438.606 byte.
 - **Status:** belum di-commit dan belum di-deploy. Rincian: `docs/MCFITUR-48-DRIVE-PROYEK.md`.
+
+### 12 Des 2026 — MCFITUR-49 Pilih peserta rapat proyek ([MC-K03.rapat], popup «Buat rapat proyek»)
+
+- **Permintaan pemilik:** peserta rapat proyek awalnya tidak tercentang, dikelompokkan per divisi/jabatan, dengan pilih semua, cari orang, cari divisi, dan urutan. Berlaku untuk semua jabatan dan divisi.
+- **Branch:** `feature/mcfitur-49-peserta-rapat-proyek`, di atas commit lokal MCFITUR-48 `9e2b2c4` (disetujui pemilik).
+- **Frontend (Fn):**
+  - Fungsi `mc49*`.
+  - Tidak ada yang tercentang.
+  - Kelompok `Tim proyek · <jabatan>` dan `🏢 <divisi>`.
+  - Cari, filter, urut, dan penghitung pilihan.
+  - **Pilih semua** hanya untuk yang sedang tampil.
+  - Popup "Yang baru" `v:"49"`.
+  - Label versi `MCFITUR-49`.
+- **Server:** tidak berubah.
+- **Tes:**
+  - `alat-uji/mcfitur49/test-peserta-rapat-proyek.mjs` 2/2 PASS.
+  - Regresi 43..48 PASS. Pemeriksaan label versi tes 48 diubah menjadi "≥ 48".
+  - Unit 4/4.
+  - verify-all macOS 8 PASS / 7 FAIL (H1–H4, A4, A8, A9) / 1 N/A, sama dengan baseline.
+  - Uji browser lokal: Ketua proyek dan Koordinator sesuai harapan.
+  - Artifact `f1c633ea0508bb5a…`, 1.440.140 byte.
+- **Status:** belum di-commit, belum di-push, dan belum di-deploy. Rincian: `docs/MCFITUR-49-PESERTA-RAPAT-PROYEK.md`.
 ## 12 Des 2026 — Perbaikan tombol "Kirim feedback" [MC-B03]
 
 Status **Ready for Testing** di branch `fix/feedback-submit`, dibuat dari `development` `5a688ed`. Dikerjakan di worktree terpisah supaya pekerjaan MCFITUR-48 yang belum di-commit tidak tersentuh. Belum di-commit, belum di-push, belum di-deploy.
@@ -1725,3 +1747,11 @@ Status **Ready for Testing** di branch `fix/feedback-submit`, dibuat dari `devel
 - **Catatan lingkungan lokal:** `GET /api/feedback` untuk non-Koordinator memberi 500 di server lokal ("reading 'id'"), karena fixture tiruan tidak punya database Feedback (properti "Email Pengirim"). Ini tidak terkait perbaikan dan belum diverifikasi di produksi.
 - **Koordinasi:** MCFITUR-47 dan MCFITUR-48 juga mengubah fragmen Fn. Branch yang digabung belakangan harus menerapkan ulang baris ini lewat `asset-fn.mjs decode` → ubah → `encode --write`, bukan menggabungkan blob base64.
 - **Rollback:** versi Worker sebelumnya lewat Cloudflare Deployments.
+
+### Penyelesaian konflik PR #59 — 12 Des 2026
+
+- Perubahan development digabung secara lokal ke branch MCFITUR-49. Fn digabung dalam bentuk terdekode agar perbaikan pengiriman feedback tetap ada.
+- SHA-256 Fn terdekode: `66019c610c2aaa43afaa4608587e742c9d1273514c2511d502f4d8be83ac9ac7`. Digest ini memerlukan review manusia dan deklarasi yang disetujui.
+- Build berhasil; tes MCFITUR-49 2/2 dan MCFITUR-48 10/10 lulus menggunakan artifact baru.
+- `node scripts/verify-all.mjs`: 13 PASS, A4 dan A9 FAIL, P1 NOT APPLICABLE. A4 melaporkan AE-ASSET-Fn belum direview, AE-CLIENT-PATCHES, AE-POLLING-LIFECYCLE, dan deklarasi divergensi stale; A9 gagal pada pemeriksaan AE-CLIENT-PATCHES. Hasil ini belum memenuhi gate rilis.
+- Belum commit, push, merge PR, atau deploy. Rollback lokal: batalkan merge atau kembali ke branch semula; produksi tidak berubah.
