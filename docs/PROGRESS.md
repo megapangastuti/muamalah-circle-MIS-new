@@ -1777,6 +1777,39 @@ Status **Ready for Testing** di branch `feature/mcfitur-47-lembar-kerja-relawan`
   - Uji browser lokal sebagai Ketua: semua menu, simpan detail, publikasi, dan halaman publik sesuai harapan.
   - Artifact `45b9fdbd3730a271…`, 1.453.442 byte.
 - **Status:** belum di-commit, belum di-push, belum di-deploy. AE-ASSET-Fn perlu review. Rincian: `docs/MCFITUR-51-TAB-EVENT-PROYEK.md`.
+
+### 12 Des 2026 — MCFITUR-52 Tiket & aturan pendaftaran event proyek
+
+- **Permintaan pemilik:** Tahap 2 dari 5 ("lanjutkan"): jenis tiket gratis, pengaturan order, whitelist, dan prasyarat event.
+- **Branch:** `feature/mcfitur-52-tiket-aturan-pendaftaran`, di atas MCFITUR-51 `34b5d4d` (PR #61).
+- **Server:**
+  - `mc52Cfg` menyimpan `tix`, `order`, `wl`, dan `pre` dengan validasi.
+  - Pendaftaran publik memeriksa whitelist, batas per orang, tiket, jumlah tiket, prasyarat, dan kuota per kursi/per tiket.
+  - Daftar tunggu naik per tiket.
+  - `mcXStats` mendapat `kursi` dan `tix`.
+  - Halaman publik menampilkan pilihan tiket dan jumlah.
+  - Tidak ada API atau kunci KV baru.
+- **Frontend (Fn):**
+  - Blok `mc52*` sebelum blok MCFITUR-51.
+  - Menu Event › 🎟️ Tiket & aturan.
+  - Label tiket di daftar peserta, kolom CSV Tiket/Jumlah, dan tiket/jumlah di tambah manual.
+  - Popup `v:"52"`; label versi `MCFITUR-52`.
+- **Tes:**
+  - `alat-uji/mcfitur52/test-tiket-aturan.mjs` 7/7 PASS.
+  - MCFITUR-51 5/5: ekspektasi menu diperbarui untuk kotak "tiket".
+  - Regresi 43..50 PASS, unit 4/4.
+  - verify-all macOS 9 PASS / 6 FAIL (H1, H3, H4, A4, A8, A9) / 1 N/A, sama dengan baseline; listener tetap 92.
+  - Smoke 83/0/2 dan 60/0/1.
+  - Uji browser lokal sebagai Ketua: buat dan urutkan tiket, publik daftar "Ikhwan × 2", daftar peserta, dan kartu event sesuai harapan.
+  - Artifact `8e66fc7e4f0de97c…`, 1.465.047 byte.
+- **Status:** belum di-commit, belum di-push, belum di-deploy. AE-ASSET-Fn perlu review. Rincian: `docs/MCFITUR-52-TIKET-ATURAN-PENDAFTARAN.md`.
+- **Tambahan MCFITUR-52 (12 Des 2026):** event proyek di Agenda terdekat landing page.
+  - Banner dan tombol **📝 Daftar sekarang** / link **📝 Daftar** ke `/acara/<token>` (hanya saat pendaftaran dibuka).
+  - Pemateri diambil dari Detail event bila sesi kosong.
+  - Cache landing dikosongkan saat event proyek yang tayang disimpan.
+  - Tes 10/10, regresi dan verify-all sama dengan baseline.
+  - Uji browser lokal sebagai tamu sesuai harapan.
+  - Artifact `6591d888…`, Fn `5caa5eed…` (perlu review).
 ## 12 Des 2026 — Perbaikan tombol "Kirim feedback" [MC-B03]
 
 Status **Ready for Testing** di branch `fix/feedback-submit`, dibuat dari `development` `5a688ed`. Dikerjakan di worktree terpisah supaya pekerjaan MCFITUR-48 yang belum di-commit tidak tersentuh. Belum di-commit, belum di-push, belum di-deploy.
@@ -1808,3 +1841,11 @@ Status **Ready for Testing** di branch `fix/feedback-submit`, dibuat dari `devel
 - Build berhasil; tes MCFITUR-49 2/2 dan MCFITUR-48 10/10 lulus menggunakan artifact baru.
 - `node scripts/verify-all.mjs`: 13 PASS, A4 dan A9 FAIL, P1 NOT APPLICABLE. A4 melaporkan AE-ASSET-Fn belum direview, AE-CLIENT-PATCHES, AE-POLLING-LIFECYCLE, dan deklarasi divergensi stale; A9 gagal pada pemeriksaan AE-CLIENT-PATCHES. Hasil ini belum memenuhi gate rilis.
 - Belum commit, push, merge PR, atau deploy. Rollback lokal: batalkan merge atau kembali ke branch semula; produksi tidak berubah.
+
+### Penyelesaian konflik PR #62 — 13 Des 2026
+
+- Fn di development rusak karena penggabungan fragmen terkompresi pada PR #60 dan #61. Fn dibangun kembali dari versi valid PR #62 dengan mempertahankan perbaikan pengiriman feedback dari PR #59; perbandingan terdekode memastikan hanya perbaikan tersebut yang ditambahkan ke Fn PR #62.
+- SHA-256 Fn terdekode: `3163cad5adfa879febdca8584d29cb49ff59f855b0d31913e887e2df6f5bf28c`; memerlukan review manusia dan deklarasi yang disetujui.
+- Build berhasil. Tes MCFITUR-52 10/10, 51 5/5, 50 7/7, 49 2/2, 48 10/10, dan 44 8/8 lulus dengan artifact baru.
+- `node scripts/verify-all.mjs`: 13 PASS, A4 dan A9 FAIL, P1 NOT APPLICABLE. A4 melaporkan AE-ASSET-Fn, AE-CLIENT-PATCHES, AE-POLLING-LIFECYCLE, dan AE-CRITICAL-READS (29 pembacaan non-strict dibanding referensi 28), serta deklarasi divergensi stale. A9 gagal pada pemeriksaan AE-CLIENT-PATCHES. Gate rilis belum terpenuhi.
+- Belum deploy. Rollback setelah deploy menggunakan snapshot rilis sebelumnya atau Cloudflare Deployments → Rollback; tidak ada migrasi data.

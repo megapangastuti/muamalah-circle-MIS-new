@@ -195,7 +195,7 @@ async function mcKApi(a, e, l, f, n, g, w, adm) {
       overrides: Object.keys(over || {}).length,
       menuOff: Object.values((await M(e, "kendali_menu", {})).items || {}).filter((v) => v.off).length,
       ops,
-      version: "MCFITUR-51",
+      version: "MCFITUR-52",
     });
   }
   if (d === "refresh" && a.method === "POST") return (Pa.clear(), await mcKApply(e, !0), V({ ok: !0 }));
