@@ -1724,3 +1724,34 @@ Status **Ready for Testing** di branch `feature/mcfitur-47-lembar-kerja-relawan`
   - Uji browser lokal: Ketua proyek dan Koordinator sesuai harapan.
   - Artifact `f1c633ea0508bb5a…`, 1.440.140 byte.
 - **Status:** belum di-commit, belum di-push, dan belum di-deploy. Rincian: `docs/MCFITUR-49-PESERTA-RAPAT-PROYEK.md`.
+## 12 Des 2026 — Perbaikan tombol "Kirim feedback" [MC-B03]
+
+Status **Ready for Testing** di branch `fix/feedback-submit`, dibuat dari `development` `5a688ed`. Dikerjakan di worktree terpisah supaya pekerjaan MCFITUR-48 yang belum di-commit tidak tersentuh. Belum di-commit, belum di-push, belum di-deploy.
+
+- **Gejala (laporan pemilik):** tombol **Kirim feedback** di `#/feedback` tidak merespons, untuk semua divisi dan jabatan.
+- **Penyebab (terkonfirmasi di server lokal):**
+  - Formulir feedback MCFITUR-44 memasang `bg.onclick=d=>d.target===bg&&close()` pada latar popup.
+  - Klik tombol submit ikut naik ke latar. Di sana handler mengembalikan `false`, dan untuk handler `onclick` nilai `false` membatalkan aksi bawaan. Akibatnya formulir tidak pernah di-submit: tidak ada POST, tidak ada pesan.
+  - Peringatan "wajib diisi" dari browser juga ikut hilang.
+  - Server `POST /api/feedback` normal (200).
+- **Perubahan:** `src/legacy/11-asset-Fn-app-js.js` (lewat `scripts/asset-fn.mjs`), satu baris menjadi `bg.onclick=d=>{d.target===bg&&close()}`.
+  - Tanpa entri "Yang baru" dan tanpa ubah label versi, karena ini perbaikan bug.
+  - Digest Fn terdekode `0c359f414c410a01e90097b193cb6c7d6cf1cef6f5701fe52bc53566938251d9`; perlu review AE-ASSET-Fn.
+- **Tidak diubah:** pola serupa di dialog konfirmasi umum (`ca`). Dialog itu tidak memuat formulir, jadi tidak bermasalah.
+- **Tes (macOS, Node v24.14.0, mock saja):**
+  - Uji browser lokal sebagai Anggota proyek dengan klik sungguhan:
+    - isian kosong → fokus ke Judul dengan pesan "wajib diisi";
+    - isian lengkap → `POST /api/feedback` 200, pesan "Feedback terkirim ke Koordinator ✓", popup tertutup;
+    - klik latar gelap → popup tertutup.
+  - verify-all 8 PASS / 7 FAIL (H1–H4, A4, A8, A9) / 1 NOT APPLICABLE, sama dengan pola gzip OS 19 di mesin ini. AE-ASSET-Fn menunggu review. CI Linux belum dijalankan.
+- **Catatan lingkungan lokal:** `GET /api/feedback` untuk non-Koordinator memberi 500 di server lokal ("reading 'id'"), karena fixture tiruan tidak punya database Feedback (properti "Email Pengirim"). Ini tidak terkait perbaikan dan belum diverifikasi di produksi.
+- **Koordinasi:** MCFITUR-47 dan MCFITUR-48 juga mengubah fragmen Fn. Branch yang digabung belakangan harus menerapkan ulang baris ini lewat `asset-fn.mjs decode` → ubah → `encode --write`, bukan menggabungkan blob base64.
+- **Rollback:** versi Worker sebelumnya lewat Cloudflare Deployments.
+
+### Penyelesaian konflik PR #59 — 12 Des 2026
+
+- Perubahan development digabung secara lokal ke branch MCFITUR-49. Fn digabung dalam bentuk terdekode agar perbaikan pengiriman feedback tetap ada.
+- SHA-256 Fn terdekode: `66019c610c2aaa43afaa4608587e742c9d1273514c2511d502f4d8be83ac9ac7`. Digest ini memerlukan review manusia dan deklarasi yang disetujui.
+- Build berhasil; tes MCFITUR-49 2/2 dan MCFITUR-48 10/10 lulus menggunakan artifact baru.
+- `node scripts/verify-all.mjs`: 13 PASS, A4 dan A9 FAIL, P1 NOT APPLICABLE. A4 melaporkan AE-ASSET-Fn belum direview, AE-CLIENT-PATCHES, AE-POLLING-LIFECYCLE, dan deklarasi divergensi stale; A9 gagal pada pemeriksaan AE-CLIENT-PATCHES. Hasil ini belum memenuhi gate rilis.
+- Belum commit, push, merge PR, atau deploy. Rollback lokal: batalkan merge atau kembali ke branch semula; produksi tidak berubah.
