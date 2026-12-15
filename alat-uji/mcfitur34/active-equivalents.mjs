@@ -22,6 +22,7 @@ import os from "node:os";
 import { readProvenance, validateProvenance, LINEAGE } from "../../scripts/source-policy.mjs";
 import { pollingEvidenceErrors } from "../mcfitur36/evidence.mjs";
 import { digestProfile } from "../mcfitur35a/digest-profile.mjs";
+import { callSiteErrors, isPinnedReferenceFn } from "../rec01/proposal-d-callsites.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");
@@ -36,11 +37,12 @@ export const EQUIVALENTS = {
   "AE-ASSET-zn": "decompressed zn (CSS) equals the reference snapshot, or a reviewed digest declared for an approved change",
   "AE-ASSET-Fn": "decompressed Fn (app.js) equals the reference snapshot, or a reviewed digest declared for an approved change",
   "AE-ASSET-Hn": "decompressed Hn (knowledge text) equals the reference snapshot, or a reviewed digest declared for an approved change",
-  "AE-CLIENT-PATCHES": "every T3/T4/T5 client-patch result present in the reference app.js is still present in the active app.js (no reviewed client fix reverted)",
+  "AE-CLIENT-PATCHES": "every T3/T4/T5 client-patch result present in the reference app.js is still present in the active app.js (no reviewed client fix reverted); T5-7b and (REC-01) T3-15a/b may instead be proven by fresh behavioural evidence on this artifact",
   "AE-LINEAGE": "validated provenance: record matches the artifact bytes and carries the MCFITUR-31 fragment lineage (stage T2c)",
   "AE-PRESENCE-FLAG": "the presence switch is exactly one server line 'var MC31_PRESENCE = !1;' (OFF) and does not occur in app.js",
   "AE-CRITICAL-READS": "no critical-key read reverted to the non-strict M() fallback (count ≤ reference)",
   "AE-POLLING-LIFECYCLE": "MCFITUR-36 (HC25, HC26): without the mcfitur36 polling helpers, app.js listener registrations and the forum / Hari H polling statements equal the reference; with them, exactly one additional listener (the page-lifetime visibilitychange listener of mc36Resume), every reference listener registration still present, forum interval 45e3 with the initial read POST and Hari H 2e4 unchanged, notification and ping statements unchanged, and the focused polling verification (alat-uji/mcfitur36/test-polling.mjs: S01, S02, S09, S13 required among all 25 scenarios / 48 checks, 6/6 mutants) passes on THIS artifact in a fresh run",
+  "AE-CLIENT-CALLSITES": "REC-01 (t3 timers/requests, t4 22./23., t5 39.): the human-approved call-site manifest is bound to the pinned reference Fn and to the evaluated candidate Fn digest; every setTimeout( / setInterval( / fetch( / T( call site not in the reference Fn (identity = kind + owner + statement guard + exact call expression; method and endpoint re-derived) is an individually reviewed entry; setInterval( and fetch( counts equal the reference",
   "AE-NOTIF-READS": "MCFITUR-35A (HC24): every raw KV get beyond the reference is the single one inside mc35ReadList (MCFITUR-37A profile, only for the reviewed Qn validated by alat-uji/mcfitur35a/digest-profile.mjs: plus exactly the 1 snapshot read and the 2 approved re-reads in Qn); no new delay/retry construct; M(), U(), the strict-key rule and its cache bypass unchanged and mc35Put delegates strict keys to U(); runtime: successful-path KV counts equal the reviewed expectations, failure paths read each key at most once and schedule no retry delay",
 };
 
@@ -83,6 +85,39 @@ export function validateDeclarations(registry) {
   return { valid, errors };
 }
 
+// REC-01 (T3-15a/b) — validation of the rec01-vrep-behavior.mjs subprocess proof (exported for the transition test and
+// alat-uji/rec01/test-validator-proposals.mjs). harnessSha256 is recorded for audit only: it is never compared with a pinned
+// value, so a reviewed harness change needs no validator change, and no candidate digest is ever exempted.
+export const VREP_LABEL = /^T3-15[ab] /;
+const HEX64 = /^[0-9a-f]{64}$/;
+export const VREP_REQUIRED = ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8a", "B8b", "B9", "M1", "M2", "M3"];
+export function vrepProofErrors(result, artifactSha256, decodedFnSha256) {
+  const errs = [];
+  let proof;
+  try { proof = JSON.parse(String(result?.stdout || "").trim()); } catch {}
+  if (!result || result.error || result.signal || result.status !== 0) errs.push("subprocess failed");
+  if (!proof || typeof proof !== "object") return [...errs, "no proof"];
+  if (proof.suite !== "REC-01-T3-15") errs.push("suite");
+  if (proof.artifactSha256 !== artifactSha256) errs.push("artifact sha256 mismatch (stale or foreign evidence)");
+  if (proof.decodedFnSha256 !== decodedFnSha256 || proof.harnessDecodedSha256 !== decodedFnSha256) errs.push("decoded Fn sha256 mismatch");
+  if (typeof proof.harnessSha256 !== "string" || !HEX64.test(proof.harnessSha256)) errs.push("harness sha256 missing or malformed");
+  if (proof.ok !== true) errs.push("not ok");
+  if (!Array.isArray(proof.failed) || proof.failed.length !== 0) errs.push("failing checks");
+  if (!Array.isArray(proof.passed) || !VREP_REQUIRED.every((id) => proof.passed.includes(id))) errs.push("required checks missing");
+  if (proof.postSites !== 1) errs.push("POST vol/report sites ≠ 1 (new or removed submission path needs review)");
+  return errs;
+}
+
+// Pure T3-15 decision (exported for tests). Canonical path: both reviewed results present → no evidence needed. Otherwise the
+// unprotected original text must be absent and a fresh behavioural proof (runProof → error list) must be valid.
+export function t315Errors(vrepPatches, aFn, runProof) {
+  if (vrepPatches.length !== 2) return ["T3-15 reference missing or ambiguous"];
+  if (vrepPatches.every((p) => aFn.includes(p.to))) return [];
+  if (vrepPatches.some((p) => aFn.includes(p.from))) return ["T3-15 unprotected original text present"];
+  const errs = runProof();
+  return errs.length ? ["T3-15 behavioral evidence missing or invalid (" + errs.join(", ") + ")"] : [];
+}
+
 export function loadBuildModule() {
   return createRequire(import.meta.url)(path.join(T31, "build.js"));
 }
@@ -115,7 +150,8 @@ export function evaluateEquivalents(artifactFile, registry, declarations = [], s
     const patches = files.flatMap((f) => B.loadClientPatches(f));
     const applicable = patches.filter((p) => rFn.includes(p.to));
     const seenPatch = applicable.filter(p => p.label.startsWith("T5-7b "));
-    const lost = applicable.filter(p => !p.label.startsWith("T5-7b ") && !aFn.includes(p.to)).map(p => p.label);
+    const vrepPatches = applicable.filter((p) => VREP_LABEL.test(p.label));
+    const lost = applicable.filter(p => !p.label.startsWith("T5-7b ") && !VREP_LABEL.test(p.label) && !aFn.includes(p.to)).map(p => p.label);
     // Preserve the canonical historical exact-string path; newer candidate uses behavioral evidence.
     if (seenPatch.length !== 1) lost.push("T5-7b reference missing or ambiguous");
     else if (!aFn.includes(seenPatch[0].to)) {
@@ -127,6 +163,11 @@ export function evaluateEquivalents(artifactFile, registry, declarations = [], s
           !Array.isArray(proof.mutant) || !proof.mutant.includes("old-session: response updated badge"))
         lost.push("T5-7b behavioral evidence missing or invalid");
     }
+    // REC-01: T3-15a/b protected the volunteer weekly report modal that MCFITUR-47 removed on purpose. Exact strings stay
+    // the canonical path; without them the candidate must not contain the unprotected original text and must pass fresh
+    // behavioural evidence on THIS artifact (route, reachable POST sites, T3 behaviour, mutants) — fail closed otherwise.
+    lost.push(...t315Errors(vrepPatches, aFn, () =>
+      vrepProofErrors(seenRunner(process.execPath, [path.join(HERE, "rec01-vrep-behavior.mjs"), artifactFile], { encoding: "utf8", timeout: 120000 }), sha(art), sha(Buffer.from(aFn, "utf8")))));
     return { ok: applicable.length > 0 && !lost.length, info: lost.length ? "reverted: " + lost.join(" | ") : `${applicable.length}/${patches.length} patch results present (as in the reference)` };
   });
   put("AE-LINEAGE", () => {
@@ -145,6 +186,16 @@ export function evaluateEquivalents(artifactFile, registry, declarations = [], s
   });
   put("AE-NOTIF-READS", () => notifReads(artifactFile, artText, refText));
   put("AE-POLLING-LIFECYCLE", () => pollingLifecycle(artifactFile, art, blob(artLines, "Fn"), blob(refLines, "Fn")));
+  put("AE-CLIENT-CALLSITES", () => {
+    const aFn = blob(artLines, "Fn"), rFn = blob(refLines, "Fn");
+    // K2: only an Fn identical to the verified pinned reference Fn needs no manifest (no call site outside the reference)
+    if (isPinnedReferenceFn(aFn, rFn)) return { ok: true, info: "evaluated Fn is identical to the verified pinned reference Fn: no call site outside the reference (manifest not applicable)" };
+    const file = path.join(ROOT, "alat-uji", "rec01", "proposal-d-callsites.json");
+    if (!fs.existsSync(file)) return { ok: false, info: "reviewed call-site manifest alat-uji/rec01/proposal-d-callsites.json missing" };
+    let man; try { man = JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { return { ok: false, info: "call-site manifest unreadable: " + e.message }; }
+    const errs = callSiteErrors(aFn, rFn, man);
+    return { ok: !errs.length, info: errs.length ? errs.slice(0, 4).join(" | ") + (errs.length > 4 ? ` (+${errs.length - 4})` : "") : `${man.sites.length} reviewed call sites (setTimeout/setInterval/fetch/T identity, manifest bound to candidate Fn); setInterval/fetch counts = reference` };
+  });
   return { results: R, reference: { file: ref.file, sha256: ref.sha256 } };
 }
 
@@ -224,6 +275,63 @@ const HIST_POLL = ["mc19Reads(u,t,a,!1)},45e3)", "window.__mcXpoll=setInterval(a
 const KEEP_POLL = ['$.notifTimer=setInterval(()=>document.visibilityState==="visible"&&we(),12e4)', "mc19S.timer=setInterval(mc19Ping,6e4)", "Date.now()-mc19S.last>2e4&&mc19Ping()", "mc19Reads(u,t,a,!0)"];
 const cntStr = (t, s) => t.split(s).length - 1;
 const listenerSites = (t) => { const m = new Map(); for (let i = t.indexOf("addEventListener("); i >= 0; i = t.indexOf("addEventListener(", i + 1)) { const k = t.slice(i, i + 60); m.set(k, (m.get(k) || 0) + 1); } return m; };
+// REC-01 proposal: the four MCFITUR-46 registration sites (f9c2784) are accepted only all together, each exactly once, absent
+// from the reference, and only with fresh runtime evidence on THIS artifact's app.js (alat-uji/rec01/test-listener-lifecycle.mjs:
+// one listener per site per render, no accumulation across reopenings, stale-response guard incl. its mutant, no request after
+// close). Any other additional registration still fails the count; the reference count is read from the pinned snapshot.
+export const MC46_SITES = Object.freeze([
+  '["date","time","duration","platform"].forEach(nm=>f[nm]&&f[nm].addEventListener("change",chk))',
+  'f.pstart.addEventListener("change",()=>{',
+  'M("[data-mc46b]",f).forEach(i=>i.addEventListener("input",()=>{',
+  `M(".modal-b a[href^='#/proyek/']").forEach(a=>a.addEventListener("click",()=>q()))`,
+]);
+export const MC46_LISTENER_REQUIRED = ["ST-S1", "ST-S2", "ST-S3", "ST-S4", "ST5", "ST6", "ST8", "L1", "L2", "L3b", "L4", "L6", "L6-M", "L7", "L8b", "L9", "L10", "L11", "L12", "L13", "L14", "L15"];
+export function mc46ListenerEvidenceErrors(j, decodedFnSha256) {
+  const errs = [];
+  if (!j || typeof j !== "object") return ["no evidence"];
+  if (j.suite !== "REC-01-listener-lifecycle") errs.push("suite");
+  if (j.decodedSha256 !== decodedFnSha256) errs.push("decoded Fn sha256 mismatch (stale or foreign evidence)");
+  const checks = Array.isArray(j.checks) ? j.checks : [];
+  if (!Array.isArray(j.checks) || !checks.length) errs.push("no checks");
+  if (j.fail !== 0 || checks.some((c) => c.ok !== true)) errs.push("failing checks: " + checks.filter((c) => c.ok !== true).map((c) => c.id).join(","));
+  if (j.pass !== checks.filter((c) => c.ok === true).length) errs.push("pass count inconsistent with checks");
+  const miss = MC46_LISTENER_REQUIRED.filter((id) => !checks.some((c) => c.id === id && c.ok === true));
+  if (miss.length) errs.push("required checks missing: " + miss.join(","));
+  return errs;
+}
+// every file the runtime verification executes (audit digest only — not a pin; all must be committed)
+export const MC46_LISTENER_HARNESS = ["alat-uji/rec01/test-listener-lifecycle.mjs", "alat-uji/rec01/lib.mjs", "alat-uji/rec01/appenv.mjs", "alat-uji/rec01/minidom.mjs", "alat-uji/mcfitur31/fnsandbox.mjs"];
+export function mc46ListenerHarnessSha256() {
+  return sha(MC46_LISTENER_HARNESS.map((f) => f + "\0" + (fs.existsSync(path.join(ROOT, f)) ? sha(fs.readFileSync(path.join(ROOT, f))) : "missing") + "\n").join(""));
+}
+// Fresh runtime evidence on this app.js; returns the error list (empty = valid). Exported for tests.
+export function mc46ListenerRuntime(aFn) {
+  const script = path.join(ROOT, "alat-uji", "rec01", "test-listener-lifecycle.mjs");
+  if (!fs.existsSync(script)) return ["listener lifecycle verification alat-uji/rec01/test-listener-lifecycle.mjs missing"];
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ae-mc46-listeners-")), app = path.join(tmp, "app.js"), out = path.join(tmp, "listeners.json");
+  try {
+    fs.writeFileSync(app, aFn);
+    const r = spawnSync(process.execPath, [script, "--app", app, "--json", out], { cwd: ROOT, encoding: "utf8", timeout: 5 * 60e3 });
+    let j = null;
+    try { j = JSON.parse(fs.readFileSync(out, "utf8")); } catch {}
+    return [...(r.status !== 0 ? [`listener lifecycle verification exit ${r.status}`] : []), ...mc46ListenerEvidenceErrors(j, sha(Buffer.from(aFn, "utf8")))];
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+}
+// Pure static listener decision for an artifact WITH the MCFITUR-36 helpers (exported for tests): reference + 1 mc36Resume
+// visibilitychange listener + (only all together) the four MCFITUR-46 sites; no reference registration lost.
+export function listenerCountErrors(aFn, rFn) {
+  const nA = cntStr(aFn, "addEventListener("), nR = cntStr(rFn, "addEventListener(");
+  const vis = (t) => cntStr(t, 'addEventListener("visibilitychange"');
+  const errs = [];
+  const mc46 = MC46_SITES.filter((s) => cntStr(aFn, s) > 0).length, extra = mc46 ? MC46_SITES.length : 0;
+  if (mc46 && MC46_SITES.some((s) => cntStr(aFn, s) !== 1 || cntStr(rFn, s) !== 0)) errs.push("MCFITUR-46 listener sites: all four exactly once (and absent from the reference) required");
+  if (nA !== nR + 1 + extra) errs.push(`listener registrations ${nA}, expected reference ${nR} + 1${extra ? " + 4 (MCFITUR-46 sites)" : ""}`);
+  if (vis(aFn) !== vis(rFn) + 1 || cntStr(aFn, 'document.addEventListener("visibilitychange",mc36Resume)') !== 1) errs.push("not exactly one additional visibilitychange listener (mc36Resume)");
+  const ra = listenerSites(rFn), aa = listenerSites(aFn);
+  const lost = [...ra].filter(([k, n]) => (aa.get(k) || 0) < n).map(([k]) => k.slice(0, 40));
+  if (lost.length) errs.push("reference listener registration(s) missing: " + lost.slice(0, 3).join(" | "));
+  return { errs, extra, nA, nR };
+}
 export function pollingLifecycle(artifactFile, artBytes, aFn, rFn) {
   const nA = cntStr(aFn, "addEventListener("), nR = cntStr(rFn, "addEventListener(");
   const vis = (t) => cntStr(t, 'addEventListener("visibilitychange"');
@@ -231,12 +339,8 @@ export function pollingLifecycle(artifactFile, artBytes, aFn, rFn) {
     const same = nA === nR && vis(aFn) === vis(rFn) && HIST_POLL.every((x) => cntStr(rFn, x) === 1 && cntStr(aFn, x) === 1);
     return { ok: same, info: same ? `no MCFITUR-36 polling helpers: ${nA} listener registrations and the polling statements = reference` : `listener count (${nA} vs reference ${nR}) or polling statements changed without the MCFITUR-36 lifecycle helpers` };
   }
-  const errs = [];
-  if (nA !== nR + 1) errs.push(`listener registrations ${nA}, expected reference ${nR} + 1`);
-  if (vis(aFn) !== vis(rFn) + 1 || cntStr(aFn, 'document.addEventListener("visibilitychange",mc36Resume)') !== 1) errs.push("not exactly one additional visibilitychange listener (mc36Resume)");
-  const ra = listenerSites(rFn), aa = listenerSites(aFn);
-  const lost = [...ra].filter(([k, n]) => (aa.get(k) || 0) < n).map(([k]) => k.slice(0, 40));
-  if (lost.length) errs.push("reference listener registration(s) missing: " + lost.slice(0, 3).join(" | "));
+  const { errs, extra } = listenerCountErrors(aFn, rFn);
+  if (extra) errs.push(...mc46ListenerRuntime(aFn).map((e) => "MCFITUR-46 listeners: " + e));
   if (cntStr(aFn, 'mc36Poll("forum",45e3,') !== 1 || cntStr(aFn, "mc36Tick(mc36f)},45e3)") !== 1 || cntStr(aFn, "mc19Reads(u,t,a,!0);clearInterval(mc19S.rdT);const mc36f=") !== 1) errs.push("forum: 45e3 interval / initial read POST statement not found exactly once");
   if (cntStr(aFn, 'mc36Poll("harih",2e4,') !== 1 || cntStr(aFn, "mc36Tick(mc36h)},2e4)") !== 1) errs.push("Hari H: 2e4 interval statement not found exactly once");
   for (const x of KEEP_POLL) if (cntStr(aFn, x) !== cntStr(rFn, x) || !cntStr(rFn, x)) errs.push(`statement changed: ${x.slice(0, 50)}`);
@@ -259,7 +363,7 @@ export function pollingLifecycle(artifactFile, artBytes, aFn, rFn) {
     const bad = MC36_REQUIRED.filter((id) => !(j.results || []).some((x) => x.id === id && x.ok === true));
     if (bad.length) errs.push("required scenario(s) not passing: " + bad.join(", "));
   }
-  return { ok: !errs.length, info: errs.length ? errs.join("; ") : `${nA} listener registrations (reference ${nR} + 1 visibilitychange); forum 45e3 + initial POST, Hari H 2e4; runtime ${j.summary.pass}/${j.summary.scenarios} scenarios, ${j.summary.checks} checks, mutants ${j.mutation.killed}/${j.mutation.total} (${MC36_REQUIRED.join(", ")} passing)` };
+  return { ok: !errs.length, info: errs.length ? errs.join("; ") : `${nA} listener registrations (reference ${nR} + 1 visibilitychange${extra ? ` + 4 MCFITUR-46 sites with runtime evidence, harness ${mc46ListenerHarnessSha256().slice(0, 12)}` : ""}); forum 45e3 + initial POST, Hari H 2e4; runtime ${j.summary.pass}/${j.summary.scenarios} scenarios, ${j.summary.checks} checks, mutants ${j.mutation.killed}/${j.mutation.total} (${MC36_REQUIRED.join(", ")} passing)` };
 }
 
 // Pure decision for one failing dist-mode check (exported for the negative-path / transition tests).

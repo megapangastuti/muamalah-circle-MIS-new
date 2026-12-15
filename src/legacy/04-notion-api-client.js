@@ -26,9 +26,16 @@ function x(a) {
     ? String(a || "")
     : `${e.slice(0, 8)}-${e.slice(8, 12)}-${e.slice(12, 16)}-${e.slice(16, 20)}-${e.slice(20)}`;
 }
+/* REC-01: opt-in write policy. Default (no policy) = unchanged bounded retries for every caller. With
+   { retryAmbiguousWrites: !1 } a request is never repeated after an attempt whose effect is unknown (transport failure,
+   5xx, unreadable or non-rate_limited 429); it is repeated only after a confirmed Notion rate-limit rejection
+   (429 + error body code "rate_limited", which Notion does not apply). This is not exactly-once delivery. */
+function noRetryAmbiguous(p) {
+  return !!p && p.retryAmbiguousWrites === !1;
+}
 function Dt(a) {
   let e = a.NOTION_TOKEN;
-  async function i(s, u, o, r = 0) {
+  async function i(s, u, o, r = 0, p) {
     if (!e) throw new oa(500, { message: "NOTION_TOKEN belum diisi di Cloudflare" });
     if (s === "DELETE") throw new Error("Penghapusan data dinonaktifkan");
     let m;
@@ -39,16 +46,22 @@ function Dt(a) {
         body: o ? JSON.stringify(o) : void 0,
       });
     } catch {
-      if (r < 2) return (await new Promise((y) => setTimeout(y, 400 * (r + 1))), i(s, u, o, r + 1));
+      if (r < 2 && !noRetryAmbiguous(p)) return (await new Promise((y) => setTimeout(y, 400 * (r + 1))), i(s, u, o, r + 1, p));
       throw new oa(503, { message: "Notion tidak dapat dihubungi, coba lagi sebentar" });
     }
-    if ([500, 502, 503, 504].includes(m.status) && r < 2)
-      return (await new Promise((w) => setTimeout(w, 500 * (r + 1))), i(s, u, o, r + 1));
+    if ([500, 502, 503, 504].includes(m.status) && r < 2 && !noRetryAmbiguous(p))
+      return (await new Promise((w) => setTimeout(w, 500 * (r + 1))), i(s, u, o, r + 1, p));
+    let l;
     if (m.status === 429 && r < 3) {
-      let w = Number(m.headers.get("Retry-After") || 1);
-      return (await new Promise((y) => setTimeout(y, Math.min(w, 3) * 1e3)), i(s, u, o, r + 1));
+      // REC-01: under { retryAmbiguousWrites: false } only a readable Notion "rate_limited" error is retried; the default
+      // policy keeps its unchanged behaviour (retry without reading the body). One shared delay construct for both.
+      noRetryAmbiguous(p) && (l = await m.json().catch(() => ({})));
+      if (!noRetryAmbiguous(p) || (l?.object === "error" && l.status === 429 && l.code === "rate_limited")) {
+        let w = Number(m.headers.get("Retry-After") || 1);
+        return (await new Promise((y) => setTimeout(y, Math.min(w, 3) * 1e3)), i(s, u, o, r + 1, p));
+      }
     }
-    let l = await m.json().catch(() => ({}));
+    l === void 0 && (l = await m.json().catch(() => ({})));
     if (!m.ok) throw new oa(m.status, l);
     return l;
   }
@@ -92,14 +105,20 @@ function Dt(a) {
       }
       return { results: w, next_cursor: y };
     },
-    createPage: (s, u, o) =>
-      i("POST", "/pages", {
-        parent: { type: "data_source_id", data_source_id: x(s) },
-        properties: u,
-        ...(o ? { children: o } : {}),
-      }),
-    appendChildren: async (s, u) => {
-      let o = await i("PATCH", `/blocks/${x(s)}/children`, { children: u });
+    createPage: (s, u, o, q) =>
+      i(
+        "POST",
+        "/pages",
+        {
+          parent: { type: "data_source_id", data_source_id: x(s) },
+          properties: u,
+          ...(o ? { children: o } : {}),
+        },
+        0,
+        q,
+      ),
+    appendChildren: async (s, u, q) => {
+      let o = await i("PATCH", `/blocks/${x(s)}/children`, { children: u }, 0, q);
       return (n.clearCache("children:" + x(s)), o);
     },
     trashPage: (s, u = !0) => i("PATCH", `/pages/${x(s)}`, { in_trash: !!u }),
@@ -107,7 +126,7 @@ function Dt(a) {
       let r = await i("PATCH", `/data_sources/${x(s)}`, { properties: { [u]: o } });
       return (n.clearCache("ds:" + x(s)), r);
     },
-    updatePage: (s, u) => i("PATCH", `/pages/${x(s)}`, { properties: u }),
+    updatePage: (s, u, q) => i("PATCH", `/pages/${x(s)}`, { properties: u }, 0, q),
     async listUsers() {
       return t("users", 600, async () => {
         let s = [],

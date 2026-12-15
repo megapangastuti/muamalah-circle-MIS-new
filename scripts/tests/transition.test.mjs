@@ -233,14 +233,125 @@ try {
       if (n === 1) { B.writeBlob(ls, "Fn", js.replace(seen, "seq===mc19S.relSeenSeq")); mutant = mk("seen-mutant", Buffer.from(ls.join("\n"))); }
       const evaluate = (file, runner) => AE.evaluateEquivalents(file, REG, [], runner).results["AE-CLIENT-PATCHES"];
       let mutantProof;
-      const capturingRunner = (...args) => { const r = spawnSync(...args); try { mutantProof = JSON.parse(r.stdout); } catch {} return r; };
+      // REC-01 K1: AE-CLIENT-PATCHES' second evidence subprocess (T3-15, rec01-vrep-behavior.mjs) runs through the same runner after
+      // T5-7b; only the T5-7b subprocess result is captured, every subprocess is still really executed and returned unchanged
+      const capturingRunner = (cmd, args, o) => { const r = spawnSync(cmd, args, o); if (/rel01-seen-behavior\.mjs$/.test(args[0])) { try { mutantProof = JSON.parse(r.stdout); } catch {} } return r; };
       const good = evaluate(f), bad = mutant && evaluate(mutant, capturingRunner);
       const hash = sha(bytes), proof = JSON.stringify({ suite:"REL-01-T5-7b", artifactSha256:hash, ok:true, normal:[], mutant:["old-session: response updated badge"] });
-      const fake = output => () => ({ status:0, stdout:output });
+      // REC-01: one runner serves both evidence subprocesses; the fake replaces only the T5-7b proof
+      const fake = output => (cmd, args, o) => (/rel01-seen-behavior\.mjs$/.test(args[0]) ? { status:0, stdout:output } : spawnSync(cmd, args, o));
       const invalid = ["", "{", "{}", JSON.stringify({ suite:"REL-01-T5-7b", artifactSha256:hash, ok:true, normal:[], mutant:[] })].map(out => evaluate(f, fake(out)));
       ok(n === 1 && good.ok && bad && !bad.ok && mutantProof?.normal?.includes("old-session: response updated badge") && invalid.every(x => !x.ok) && evaluate(f, fake(proof)).ok,
         "T3.6b actual T5-7b equivalent rejects generation mutant and invalid subprocess evidence",
         JSON.stringify({ good, bad, invalid }).slice(0, 1000));
+    }
+  }
+  // T3.6c (REC-01): T3-15a/b behavioural evidence — the candidate passes; busy-guard, unlock and reachability
+  // mutants of the remaining #vrf handler and missing, malformed, stale or mismatched evidence are rejected.
+  {
+    const f = path.join(ROOT, "dist", "worker.js");
+    if (!fs.existsSync(f)) ok(false, "T3.6c REC-01 artifact required");
+    else {
+      const bytes = fs.readFileSync(f), base = bytes.toString("utf8").split("\n"), js = B.readBlob(base, "Fn");
+      const H0 = 'c("#vrf").onsubmit=async b=>{', H1 = "}catch(w){mc31Fail(w,f)}}", GT = 'if(a==="laporan"||a==="kelola")return Ar(a,n,l,u);';
+      const at = js.indexOf(H0), end = js.indexOf(H1, at), handler = at >= 0 && end > at ? js.slice(at, end + H1.length) : null;
+      const once = (s) => js.split(s).length === 2;
+      const mut = (name, edit) => { const l = base.slice(); B.writeBlob(l, "Fn", edit(js)); return mk("vrep-" + name, Buffer.from(l.join("\n"))); };
+      const evalV = (file, runner = spawnSync) => AE.evaluateEquivalents(file, REG, [], runner).results["AE-CLIENT-PATCHES"];
+      const ready = !!handler && once(H0) && once(GT) && handler.includes("if(mc31Busy(f))return;");
+      const muts = ready ? {
+        guard: mut("guard", (s) => s.replace(handler, handler.replace("if(mc31Busy(f))return;", ""))),
+        unlock: mut("unlock", (s) => s.replace(handler, handler.replace("catch(w){mc31Fail(w,f)}", 'catch(w){y(w.message,"err"),K(f,!1)}'))),
+        reachable: mut("reachable", (s) => s.replace(GT, 'if(a==="kelola")return Ar(a,n,l,u);')),
+      } : {};
+      const good = evalV(f), bad = Object.fromEntries(Object.entries(muts).map(([k, file]) => [k, evalV(file)]));
+      const hash = sha(bytes), fnSha = sha(Buffer.from(js, "utf8"));
+      const valid = { suite: "REC-01-T3-15", artifactSha256: hash, decodedFnSha256: fnSha, harnessDecodedSha256: fnSha, harnessSha256: "f".repeat(64), ok: true, passed: AE.VREP_REQUIRED, failed: [], postSites: 1 };
+      const fakeV = (out) => (cmd, args, o) => (/rec01-vrep-behavior\.mjs$/.test(args[0]) ? { status: 0, stdout: out } : spawnSync(cmd, args, o));
+      const invalid = ["", "{", "{}", { ...valid, artifactSha256: "0".repeat(64) }, { ...valid, decodedFnSha256: "0".repeat(64) }, { ...valid, ok: false },
+        { ...valid, failed: ["M1"] }, { ...valid, passed: AE.VREP_REQUIRED.filter((x) => x !== "M2") }, { ...valid, postSites: 2 }, { ...valid, suite: "REL-01-T5-7b" }
+        , { ...valid, harnessSha256: undefined }, { ...valid, harnessSha256: "XYZ" }]
+        .map((o) => evalV(f, fakeV(typeof o === "string" ? o : JSON.stringify(o))));
+      ok(ready && good.ok && Object.keys(bad).length === 3 && Object.values(bad).every((x) => !x.ok && /T3-15/.test(x.info)) && invalid.every((x) => !x.ok) && evalV(f, fakeV(JSON.stringify(valid))).ok,
+        "T3.6c actual T3-15 equivalent accepts the candidate and rejects guard / unlock / reachability mutants and missing, malformed, stale or mismatched evidence",
+        JSON.stringify({ good, bad, invalid: invalid.map((x) => x.ok) }).slice(0, 1000));
+    }
+  }
+  // T3.6d (REC-01): AE-POLLING-LIFECYCLE accepts the candidate (exactly the four reviewed MCFITUR-46 listener sites) and
+  // rejects a duplicated site, a removed site and the removal of the stale-response guard of the clash check.
+  {
+    const f = path.join(ROOT, "dist", "worker.js");
+    if (!fs.existsSync(f)) ok(false, "T3.6d REC-01 artifact required");
+    else {
+      const base = fs.readFileSync(f, "utf8").split("\n"), js = B.readBlob(base, "Fn");
+      // syntax-preserving mutants: S0 is a complete expression (duplicated with the comma operator); in S2 the
+      // registration is turned into removeEventListener (one listener fewer, code still valid)
+      const S0 = AE.MC46_SITES[0], S2 = AE.MC46_SITES[2], G = "if(my!==seq)return;";
+      const once = (s) => js.split(s).length === 2;
+      const mut = (name, edit) => { const l = base.slice(); B.writeBlob(l, "Fn", edit(js)); return mk("lsn-" + name, Buffer.from(l.join("\n"))); };
+      const evalP = (file) => AE.evaluateEquivalents(file, REG, []).results["AE-POLLING-LIFECYCLE"];
+      const ready = once(S0) && once(S2) && js.includes(G);
+      const good = evalP(f);
+      const bad = ready ? {
+        duplicated: evalP(mut("dup", (s) => s.replace(S0, S0 + "," + S0))),
+        removed: evalP(mut("rm", (s) => s.replace(S2, S2.replace("addEventListener(", "removeEventListener(")))),
+        stale: evalP(mut("stale", (s) => s.split(G).join(""))),
+      } : {};
+      ok(ready && good.ok && Object.keys(bad).length === 3 && Object.values(bad).every((x) => !x.ok && /MCFITUR-46/.test(x.info)),
+        "T3.6d MCFITUR-46 listener sites: candidate accepted; duplicated, removed and stale-guard mutants rejected",
+        JSON.stringify({ good, bad }).slice(0, 1000));
+    }
+  }
+  // T3.6e (REC-01): AE-CLIENT-CALLSITES accepts the candidate with the human-approved, candidate-bound manifest.
+  // (1) digest binding, through the real equivalent: a changed Fn without a re-reviewed manifest is rejected with BINDING.
+  // (2) call-site semantics, separately: the manifest is re-bound (test only) to each mutant's Fn digest so that only the
+  //     semantic check can reject; every mutant must be rejected for its specific reason and without any BINDING error.
+  // (3) manifest integrity: empty, unapproved, stale and digest-inconsistent manifests are rejected for their reason.
+  {
+    const f = path.join(ROOT, "dist", "worker.js"), mf = path.join(ROOT, "alat-uji", "rec01", "proposal-d-callsites.json");
+    if (!fs.existsSync(f) || !fs.existsSync(mf)) ok(false, "T3.6e REC-01 artifact and approved call-site manifest required");
+    else {
+      const D = await import(pathToFileURL(path.join(ROOT, "alat-uji", "rec01", "proposal-d-callsites.mjs")).href);
+      const base = fs.readFileSync(f, "utf8").split("\n"), js = B.readBlob(base, "Fn"), man = JSON.parse(fs.readFileSync(mf, "utf8"));
+      const rFn = B.readBlob(fs.readFileSync(path.join(ROOT, REG.activeReference.file), "utf8").split("\n"), "Fn");
+      const once = (a, b, s = js) => (s.split(a).length === 2 ? s.replace(a, b) : null);
+      const evalC = (file) => AE.evaluateEquivalents(file, REG, []).results["AE-CLIENT-CALLSITES"];
+      const good = evalC(f);
+      // (1) binding — real equivalent, unbound mutant
+      const lb = base.slice(); B.writeBlob(lb, "Fn", js + "\n;void 0;");
+      const bound = evalC(mk("cs-bind", Buffer.from(lb.join("\n"))));
+      const bindOk = !bound.ok && /BINDING: manifest\.candidateFn/.test(bound.info);
+      // (2) semantics — re-bound manifest, specific reason, no BINDING error
+      const KC = 'T("kendali/checkin",{fresh:!0})', rel = once(KC, "null");
+      const sem = {
+        interval: [js + "\n;setInterval(()=>0,1e3);", /^COUNT: setInterval\(/],
+        intervalDuration: [once("setInterval(mc19Ping,6e4)", "setInterval(mc19Ping,6e3)"), /^UNREVIEWED: setInterval .*mc19Ping,6e3/],
+        fetchEndpoint: [once('fetch("/api/public/daftar-opsi")', 'fetch("/api/public/daftar-opsi2")'), /^UNREVIEWED: fetch .*daftar-opsi2/],
+        endpoint: [once(KC, 'T("kendali/checkout",{fresh:!0})'), /^UNREVIEWED: T .*"kendali\/checkout"/],
+        method: [once('T("kendali/checkin",{method:"PUT"', 'T("kendali/checkin",{method:"POST"'), /^UNREVIEWED: T .*POST "kendali\/checkin"/],
+        prefix: [once('T(`projects/${a}/acara`,{method:"POST",body:{newToken:!0}})', 'T(`projects/${a}/akses`,{method:"POST",body:{newToken:!0}})'), /^UNREVIEWED: T .*\/akses`/],
+        relocated: [rel && once("function mcSData(){", "function mcSData(){void 0&&" + KC + ";", rel), /^UNREVIEWED: T .* in mcSData/],
+      };
+      const semRes = Object.fromEntries(Object.entries(sem).map(([k, [m, re]]) => {
+        if (!m) return [k, "mutant not built"];
+        const errs = D.callSiteErrors(m, rFn, { ...man, candidateFn: D.sha(m) });
+        return [k, errs.some((e) => re.test(e)) && !errs.some((e) => /^BINDING:/.test(e)) ? true : errs.slice(0, 2).join(" | ") || "not rejected"];
+      }));
+      // (3) manifest integrity
+      const e0 = man.sites[0];
+      const badMan = {
+        empty: [{ ...man, sites: [] }, /^ENTRY: .*missing or empty/],
+        unapproved: [{ ...man, sites: [{ ...e0, approval: "" }, ...man.sites.slice(1)] }, /^APPROVAL: /],
+        stale: [{ ...man, sites: [...man.sites, { ...e0, guard: e0.guard + "x", sha256: D.identity(e0.kind, e0.owner, e0.guard + "x", e0.expression) }] }, /^STALE: /],
+        digest: [{ ...man, sites: [{ ...e0, expression: e0.expression + " " }, ...man.sites.slice(1)] }, /^ENTRY: .*digest does not match/],
+      };
+      const manRes = Object.fromEntries(Object.entries(badMan).map(([k, [m, re]]) => [k, D.callSiteErrors(js, rFn, m).some((e) => re.test(e))]));
+      // (4) K2: only the verified pinned reference Fn itself is accepted without a manifest (the real equivalent on the
+      //     canonical artifact is covered by T3.8); a modified Fn, an invalid reference or the candidate are not
+      const k2 = { canonical: D.isPinnedReferenceFn(rFn, rFn), modified: !D.isPinnedReferenceFn(rFn + ";", rFn), invalidRef: !D.isPinnedReferenceFn(rFn + " ", rFn + " "), tamperedRef: !D.isPinnedReferenceFn(rFn, rFn + " "), candidate: !D.isPinnedReferenceFn(js, rFn) };
+      ok(good.ok && bindOk && Object.values(semRes).every((x) => x === true) && Object.values(manRes).every(Boolean) && Object.values(k2).every(Boolean),
+        "T3.6e reviewed call sites: candidate accepted; unbound Fn change rejected (BINDING); interval / fetch / T same-count replacements, new interval, same-prefix and relocation rejected for their specific reason; empty, unapproved, stale and digest-inconsistent manifests rejected; only the verified pinned reference Fn is exempt from the manifest",
+        JSON.stringify({ good, bound, semRes, manRes, k2 }).slice(0, 1000));
     }
   }
   const presenceOn = Buffer.from(replaceOnce(canonBytes.toString("utf8"), "\nvar MC31_PRESENCE = !1;\n", "\nvar MC31_PRESENCE = !0;\n"));

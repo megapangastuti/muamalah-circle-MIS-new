@@ -716,7 +716,7 @@ async function mc52Cfg(A, body, r, e, t, c, regs) {
         out.push(prev);
         continue;
       }
-      let p = await M(e, "proj:" + id, null);
+      let p = await mc31MS(e, "proj:" + id, null);
       (p && !p.deleted) || r.bad("Event prasyarat tidak ditemukan");
       r.isK(t) || (p.members || []).some((m) => re(m.email) === re(t.email)) || r.deny("Anda hanya bisa memilih event prasyarat dari proyek yang Anda ikuti");
       out.push({ id, name: s((p.acara && p.acara.title) || p.name, 160) });

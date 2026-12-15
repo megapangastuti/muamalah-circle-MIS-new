@@ -180,9 +180,68 @@ function mc46Blocks(sections) {
   return out.slice(0, 90);
 }
 function mc46NotionError(err) {
+  /* REC-01: a 401 from Notion means the website integration token was refused — not the user's session. Never forward it as
+     HTTP 401 (the frontend would end the user's session); no upstream detail in the message. */
+  if (err?.status === 401)
+    return V({ error: "Integrasi Notion website sedang bermasalah. Hubungi admin website; data belum tersimpan." }, 503);
   if (err?.status === 404 || err?.status === 403)
     return V({ error: "Database Program Kerja (SPPA) belum bisa dibuka website. Pastikan database ini dibagikan ke integrasi website di Notion." }, 503);
   return V({ error: err?.message || "Notion tidak dapat dihubungi, coba lagi sebentar" }, err?.status >= 400 && err?.status < 600 ? err.status : 502);
+}
+/* REC-01: outcome classification of SPPA Notion writes (no extra Notion request, no rollback, not exactly-once).
+   Every SPPA write uses MC46_WRITE_POLICY: the shared client never repeats it after an attempt with an unknown effect, and
+   repeats it only after a confirmed rate-limit rejection. So the final answer describes the whole attempt sequence:
+   earlier attempts (if any) were all confirmed, unapplied 429 rejections.
+   - rejected: the final attempt got a parseable Notion error object with a 4xx other than 409 (429 only with code
+     "rate_limited") → this request was refused; no earlier attempt can have applied it.
+   - anything else (transport failure, 5xx, 409, unreadable error, malformed success body) may have been applied →
+     "unknown".
+   - PATCH = updatePage then appendChildren: a confirmed update followed by a failed or ambiguous append is "partial".
+   - a confirmed write whose success response cannot be built is reported as saved ("partial", stage "response"), never
+     as a failure that would invite a resend. */
+var MC46_WRITE_POLICY = Object.freeze({ retryAmbiguousWrites: !1 });
+function mc46WriteRejected(err) {
+  return (
+    err instanceof oa &&
+    err.status >= 400 && err.status < 500 && err.status !== 409 && err.body?.object === "error" &&
+    (err.status !== 429 || err.body.code === "rate_limited")
+  );
+}
+function mc46IsPage(p) {
+  return !!(p && p.object === "page" && typeof p.id === "string" && p.id && p.properties && typeof p.properties === "object");
+}
+function mc46WriteStatus(err) {
+  let s = err?.status;
+  return s === 401 || s === 403 || s === 404 ? 503 : s >= 400 && s < 600 ? s : 502;
+}
+function mc46WriteUnknown(err, stage) {
+  return V(
+    {
+      error: "Hasil penyimpanan ke Notion belum bisa dipastikan. Data mungkin sudah tersimpan. Jangan kirim ulang dulu: muat ulang halaman Program Kerja dan periksa datanya.",
+      unknown: !0,
+      outcome: "unknown",
+      stage,
+    },
+    mc46WriteStatus(err),
+  );
+}
+function mc46WritePartial(err, ambiguous) {
+  return V(
+    {
+      error: ambiguous
+        ? "Data program sudah tersimpan di Notion, tetapi penambahan isi proposal belum bisa dipastikan. Jangan kirim ulang: muat ulang halaman dan periksa isi proposal di Notion."
+        : "Data program sudah tersimpan di Notion, tetapi isi proposal gagal ditambahkan. Jangan kirim ulang: muat ulang halaman dan periksa isi proposal di Notion.",
+      partial: !0,
+      outcome: "partial",
+      stage: "sections",
+      sections: ambiguous ? "unknown" : "failed",
+      ...(ambiguous ? { unknown: !0 } : {}),
+    },
+    mc46WriteStatus(err),
+  );
+}
+function mc46WriteSaved(stage) {
+  return V({ error: "Data sudah tersimpan di Notion, tetapi tampilan belum bisa diperbarui. Jangan kirim ulang: muat ulang halaman Program Kerja.", partial: !0, outcome: "partial", stage }, 502);
 }
 async function mc46SppaApi(a, u, notion, id) {
   if (u.level === "Volunteer") return V({ error: "Program Kerja hanya untuk pengurus" }, 403);
@@ -217,9 +276,25 @@ async function mc46SppaApi(a, u, notion, id) {
       vals.Status = "Draft";
       vals.Keterangan = vals.Keterangan || `Draft dibuat lewat website oleh ${mc46Str(u.name, 80)}.`;
       let ds = await notion.getDataSource(MC46_SPPA_DS),
-        page = await notion.createPage(MC46_SPPA_DS, Z(ds.properties, vals), mc46Blocks(body.sections));
+        props = Z(ds.properties, vals),
+        blocks = mc46Blocks(body.sections),
+        page;
+      try {
+        page = await notion.createPage(MC46_SPPA_DS, props, blocks, MC46_WRITE_POLICY);
+      } catch (err) {
+        if (mc46WriteRejected(err)) return mc46NotionError(err);
+        notion.clearCache("mc46:");
+        return mc46WriteUnknown(err, "create");
+      }
       notion.clearCache("mc46:");
-      return V({ ok: !0, program: mc46Row(page) });
+      if (!mc46IsPage(page)) return mc46WriteUnknown(null, "create");
+      let created;
+      try {
+        created = mc46Row(page);
+      } catch {
+        return mc46WriteSaved("response");
+      }
+      return V({ ok: !0, program: created });
     }
     if (a.method === "PATCH" && id) {
       if (!/^[0-9a-f-]{32,36}$/i.test(id)) return V({ error: "ID program tidak valid" }, 400);
@@ -237,10 +312,41 @@ async function mc46SppaApi(a, u, notion, id) {
         return V({ error: e.message }, 400);
       }
       let ds = await notion.getDataSource(MC46_SPPA_DS),
-        updated = await notion.updatePage(id, Z(ds.properties, vals));
-      Array.isArray(body.sections) && body.sections.length && (await notion.appendChildren(id, mc46Blocks(body.sections)));
+        props = Z(ds.properties, vals),
+        blocks = Array.isArray(body.sections) && body.sections.length ? mc46Blocks(body.sections) : null,
+        updated,
+        appended;
+      try {
+        updated = await notion.updatePage(id, props, MC46_WRITE_POLICY);
+      } catch (err) {
+        if (mc46WriteRejected(err)) return mc46NotionError(err);
+        notion.clearCache("mc46:");
+        return mc46WriteUnknown(err, "update");
+      }
+      if (!mc46IsPage(updated)) {
+        notion.clearCache("mc46:");
+        return mc46WriteUnknown(null, "update");
+      }
+      if (blocks) {
+        try {
+          appended = await notion.appendChildren(id, blocks, MC46_WRITE_POLICY);
+        } catch (err) {
+          notion.clearCache("mc46:");
+          return mc46WritePartial(err, !mc46WriteRejected(err));
+        }
+        if (!(appended && appended.object === "list" && Array.isArray(appended.results))) {
+          notion.clearCache("mc46:");
+          return mc46WritePartial(null, !0);
+        }
+      }
       notion.clearCache("mc46:");
-      return V({ ok: !0, program: mc46Row(updated) });
+      let program;
+      try {
+        program = mc46Row(updated);
+      } catch {
+        return mc46WriteSaved("response");
+      }
+      return V({ ok: !0, program });
     }
     return V({ error: "Metode tidak didukung" }, 405);
   } catch (err) {
