@@ -1,8 +1,8 @@
 {
- "note": "ACTIVE reviewed call-site manifest (REC-02A, 45 entries). Entries 1–44 are the REC-01 manifest (docs/rec01-proposals/D-callsites-manifest.PROPOSED.json revision 3, sha256 a9b21dccee0e28a2…, owner authorization REC-01 AP-02, 2026-12-15), unchanged byte for byte. Entry 45 (setTimeout in mcXScan>loop, PR #64 / MCFITUR-52b) was added from docs/rec02a-approvals/AP-B-callsites-manifest.PROPOSED.json; only its 'approval' was filled from owner authorization REC-02A AP-B (2026-12-15). Bound to candidate Fn 03ce2b76…: any Fn change requires a re-reviewed manifest.",
+ "note": "ACTIVE reviewed call-site manifest (REC-02B, 46 entries). Entries 1–45 are the REC-02A manifest (entries 1–44 = REC-01 manifest, owner authorization REC-01 AP-02, 2026-12-15; entry 45 = REC-02A AP-B, 2026-12-15), unchanged byte for byte. Entry 46 (T POST projects/:id/acara in mc56Open>onsubmit, PR #65 / MCFITUR-56) was added from docs/rec02b-approvals/AP-B-callsites-manifest.PROPOSED.json; only its approval was filled from owner authorization REC-02B AP-B (2026-12-16). Bound to candidate Fn b13ac06b… (REC-02B after K2): any Fn change requires a re-reviewed manifest.",
  "reference": "d8b59708417d5a96c2929a80ebd82c4c11c2b489",
  "referenceFn": "1dfa6e814bcac0cfd9488f1bb24a96fe1ac09de14c68ff745c2a65cccfc0581a",
- "candidateFn": "03ce2b76d30e6cdc27df77a833399d56e0cd3362c659a75d3bcd971a2648d919",
+ "candidateFn": "b13ac06bba7239e7bf5f2a7c1f4d70367f427b7205dfcdfe85033d5f35b691ad",
  "sites": [
   {
    "kind": "setTimeout",
@@ -813,6 +813,23 @@
    "resources": "tanpa request dari timer; CPU di HP: dekode frame ≤480 px (~150 ms per frame 480×360 di Node, belum diukur di HP); request hanya lewat mark() → POST projects/:id/hadir yang sudah ada saat QR baru terbaca",
    "securityNote": "tidak ada jaringan dari timer; hasil scan hanya dicocokkan dengan pendaftar (mcXFind) dan presensi tetap divalidasi server (khusus anggota proyek)",
    "approval": "REC-02A-AP-B-OWNER-APPROVAL-2026-12-15"
+  },
+  {
+   "kind": "T",
+   "sha256": "50e1b7356dcc4c4cf26e3dab6271843fdba92c4073c3c48f01d4f882eb99d72e",
+   "owner": "mc56Open>onsubmit",
+   "method": "POST",
+   "endpoint": "`projects/${a}/acara`",
+   "guard": "await ",
+   "expression": "T(`projects/${a}/acara`,{method:\"POST\",body:{copyFrom:src,copy}})",
+   "feature": "MCFITUR-56 Salin dari event lain",
+   "introducedBy": "5eb7c34 (#65, MCFITUR-56); new site, no reference site replaced (identity delta development → candidate: +1 / −0)",
+   "purpose": "menyalin detail, pengaturan pendaftaran, tiket, dan (opsional) prasyarat dari event proyek lain ke proyek ini lewat endpoint event yang sudah ada",
+   "trigger": "pengelola menekan 📋 Salin di popup Salin dari event lain (tab Event, kartu hanya tampil untuk pengelola proyek tanpa peserta)",
+   "execution": "dipicu pengguna; satu request per klik; tombol dinonaktifkan selama request (K(bt,!0)); tidak ada retry otomatis (T tidak me-retry non-GET); tanpa timer atau polling",
+   "resources": "1 invocation Worker per salin; KV: baca proj:<tujuan> dan pjreg:<tujuan> (strict) seperti simpan event biasa + 1 baca strict proj:<sumber> (+maks. 3 baca strict prasyarat bila dipilih); tulis: 1 proj:<tujuan> (+1 acara:<token> hanya bila tujuan belum punya link); tanpa Notion/Google/Zoom; sesudah sukses go() memuat ulang tab Event (1 GET acara yang sudah ada)",
+   "securityNote": "server memeriksa Kelola peserta di proyek tujuan (mcXCap) dan pemimpin/Koordinator atau anggota dengan Kelola peserta di proyek sumber (accessAll tidak berlaku untuk bukan anggota); tujuan berpeserta (termasuk Batal) ditolak; whitelist tidak pernah disalin (REC-02B K2: permintaan wl ditolak 400 sebelum sumber dibaca); pilihan bagian divalidasi server, tidak bergantung pada checkbox",
+   "approval": "REC-02B-AP-B-OWNER-APPROVAL-2026-12-16"
   }
  ]
 }

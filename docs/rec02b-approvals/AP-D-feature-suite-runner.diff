@@ -1,0 +1,45 @@
+diff --git a/.github/workflows/regression.yml b/.github/workflows/regression.yml
+index 9baebf9..449f87f 100644
+--- a/.github/workflows/regression.yml
++++ b/.github/workflows/regression.yml
+@@ -57,7 +57,7 @@ jobs:
+       - name: Verify (Track H historical + Track A active + release policy)
+         run: node scripts/verify-all.mjs --track all
+ 
+-      # REC-02A (owner decision 2026-12-15): mandatory feature regression suites (explicit inventory of 14) against the
++      # REC-02A (owner decision 2026-12-15): mandatory feature regression suites (explicit inventory of 14; REC-02B AP-D: 15 with MCFITUR-56) against the
+       # artifact verified by the step above; never rebuilds, fails closed on a missing / stale artifact or any failing
+       # suite. Runs only after verify-all succeeded (default step behaviour); not part of the 15-stage gate contract.
+       - name: Feature regression suites
+diff --git a/scripts/run-feature-suites.mjs b/scripts/run-feature-suites.mjs
+index 6d1e16e..6adbabd 100644
+--- a/scripts/run-feature-suites.mjs
++++ b/scripts/run-feature-suites.mjs
+@@ -37,6 +37,7 @@ export const SUITES = Object.freeze([
+   "alat-uji/mcfitur50/test-rapat-proyek-relawan.mjs",
+   "alat-uji/mcfitur51/test-tab-event.mjs",
+   "alat-uji/mcfitur52/test-tiket-aturan.mjs",
++  "alat-uji/mcfitur56/test-salin-event.mjs",
+   "alat-uji/rec01/test-sppa-submit.mjs",
+   "alat-uji/rec01/test-sppa-backend.mjs",
+   "alat-uji/rec01/test-mc52-prerequisite-read.mjs",
+diff --git a/scripts/tests/rec02a-feature-suites.unit.test.mjs b/scripts/tests/rec02a-feature-suites.unit.test.mjs
+index e66135d..6dfa4a7 100644
+--- a/scripts/tests/rec02a-feature-suites.unit.test.mjs
++++ b/scripts/tests/rec02a-feature-suites.unit.test.mjs
+@@ -12,11 +12,11 @@ const quiet = () => {};
+ const ok = () => ({ status: 0, signal: null });
+ const run = (suites, o = {}) => runSuites(suites, { root: '/repo', exists: () => true, spawn: ok, log: quiet, ...o });
+ 
+-test('inventory: the 14 approved suites, explicit, unique, present in the repository', () => {
+-  assert.equal(SUITES.length, 14);
+-  assert.equal(new Set(SUITES).size, 14);
++test('inventory: the 15 approved suites, explicit, unique, present in the repository', () => {
++  assert.equal(SUITES.length, 15);
++  assert.equal(new Set(SUITES).size, 15);
+   assert.ok(Object.isFrozen(SUITES));
+-  for (const s of ['alat-uji/rec02a/test-attendance-sessions.mjs', 'alat-uji/rec02a/test-qr-decoder.mjs', 'alat-uji/mcfitur52/test-tiket-aturan.mjs', 'alat-uji/rec01/test-mc52-prerequisite-read.mjs']) assert.ok(SUITES.includes(s), s);
++  for (const s of ['alat-uji/rec02a/test-attendance-sessions.mjs', 'alat-uji/rec02a/test-qr-decoder.mjs', 'alat-uji/mcfitur52/test-tiket-aturan.mjs', 'alat-uji/rec01/test-mc52-prerequisite-read.mjs', 'alat-uji/mcfitur56/test-salin-event.mjs']) assert.ok(SUITES.includes(s), s);
+   for (const s of SUITES) assert.ok(fs.existsSync(path.join(ROOT, s)), `missing: ${s}`);
+   // already covered by the mandatory gate (A4 active equivalents), deliberately not duplicated here
+   assert.ok(!SUITES.includes('alat-uji/rec01/test-volunteer-report.mjs') && !SUITES.includes('alat-uji/rec01/test-listener-lifecycle.mjs'));
