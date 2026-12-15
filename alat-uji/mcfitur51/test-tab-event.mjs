@@ -69,7 +69,8 @@ await run("public-page-shows-detail", seed({ tagline: "Ilmu <i>bermanfaat</i>", 
   const h = r.text;
   ck(r.status === 200, "public page served", r.status);
   ck(h.includes('class="cover" src="https://example.org/cover.jpg"'), "cover image shown");
-  ck(h.includes('class="banner" src="https://drive.google.com/thumbnail?id=1AbCdEfGhIjKlMnOpQrStUvWxYz012345&amp;sz=w1600"') || h.includes('class="banner" src="https://drive.google.com/thumbnail?id=1AbCdEfGhIjKlMnOpQrStUvWxYz012345&sz=w1600"'), "Google Drive banner converted to a thumbnail image", (h.match(/class="banner"[^>]*/) || [""])[0]);
+  // MCFITUR-52b (REC-02A D2, owner-approved): the banner is shown as the page poster (class "poster"); same image source.
+  ck(h.includes('class="poster" src="https://drive.google.com/thumbnail?id=1AbCdEfGhIjKlMnOpQrStUvWxYz012345&amp;sz=w1600"') || h.includes('class="poster" src="https://drive.google.com/thumbnail?id=1AbCdEfGhIjKlMnOpQrStUvWxYz012345&sz=w1600"'), "Google Drive banner converted to a thumbnail image (shown as the poster)", (h.match(/class="poster"[^>]*/) || [""])[0]);
   ck(h.includes("Muamalah Circle · Kajian"), "category shown in the tag");
   ck(h.includes('<p class="tagline">Ilmu &lt;i&gt;bermanfaat&lt;/i&gt;</p>') && h.includes("Ustadz &lt;A&gt;") && h.includes("Kajian &lt;b&gt;Akhir&lt;/b&gt; Tahun"), "tagline, speakers and title escaped");
   ck(/Tempat<\/div><div>Masjid Al-Ikhlas, Jl\. Mawar 1 · <a href="https:\/\/maps\.app\.goo\.gl\/abc"/.test(h), "location falls back to the session venue with its map link", (h.match(/Tempat<\/div><div>[^]{0,160}/) || [""])[0]);
@@ -80,7 +81,7 @@ await run("public-page-shows-detail", seed({ tagline: "Ilmu <i>bermanfaat</i>", 
 await run("public-page-legacy-event-unchanged", seed({ place: "Aula lt. 2" }, { live: [] }), async (sc, ck) => {
   const r = await sc.call("GET", "/acara/" + TOK), h = r.text;
   ck(r.status === 200 && h.includes("<div>Tempat</div><div>Aula lt. 2</div>"), "explicit place still used", (h.match(/Tempat<\/div><div>[^<]*/) || [""])[0]);
-  ck(!/class="(cover|banner)"\s+src/.test(h) && !h.includes("Wilayah") && !h.includes("Pemateri</div>") && !h.includes('class="tagline"'), "events without the new fields render without them");
+  ck(!/class="(cover|banner|poster)"\s+src/.test(h) && !h.includes("Wilayah") && !h.includes("Pemateri</div>") && !h.includes('class="tagline"'), "events without the new fields render without them");
   const d = await sc.call("POST", "/api/public/acara/" + TOK, { body: { mode: "daftar", name: "Peserta Uji", wa: "081234567890" } });
   ck(d.status === 200 && d.json?.reg?.status === "Terdaftar", "public registration still works", d.status + " " + d.text.slice(0, 120));
 });

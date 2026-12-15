@@ -1991,3 +1991,34 @@ Next sequence after REC-01:
 6. Resume ARCH-03A after the development baseline and pending PR integrations are stable.
 
 No production deployment. Existing architecture constraints and deferred technical debt remain unchanged.
+
+## 2026-12-15 — REC-02A PR #64 (MCFITUR-52b) Integration
+
+**Status:** IMPLEMENTATION COMPLETE — OWNER TESTS AND AP-A / AP-B / AP-C APPROVAL PENDING (not committed)
+
+- Branch `fix/rec-02a-pr64-integration` from `development` `f28501e`; original PR #64 commit `32c1a31` merged with `--no-ff --no-commit`. PR #64 branch and PR #65 untouched.
+- Fn conflict resolved by decoded three-way merge (base `d24cc41`) and written with `scripts/asset-fn.mjs encode --write`: Fn `836be894…` → `03ce2b76d30e6cdc27df77a833399d56e0cd3362c659a75d3bcd971a2648d919` (1,325,441 bytes); statement delta identical to PR #64 (+387/−6). REC-01 fragments 04/24, C2 strict read and SPPA guards unchanged.
+- D1 label stays `MCFITUR-52`; D2 MCFITUR-51 poster assertion; D3 committee ticket picker keeps past sessions (`mcXSessOpts`), server unchanged; D5 QR decoder regression `alat-uji/rec02a/test-qr-decoder.mjs`; D3 regression `alat-uji/rec02a/test-attendance-sessions.mjs`.
+- Call sites: one changed identity (`mcXScan>loop` `setTimeout(loop,det?350:250)`), all other counts unchanged; 44 approved entries preserved.
+- Proposals (not activated): `docs/rec02a-approvals/AP-A-reviewedAssets-Fn.diff`, `docs/rec02a-approvals/AP-B-callsites-manifest.PROPOSED.json`; AP-C esbuild pins to be measured by the owner.
+- Tests not executed by Claude. No commit, push, PR, or deployment. Details: `docs/REC-02A-PR64-INTEGRATION.md`.
+
+## 2026-12-15 — REC-02A approval activation
+
+**Status:** AP-A / AP-B / AP-C ACTIVATED — FULL ENGINEERING GATE AND PHYSICAL CAMERA UAT PENDING (not committed)
+
+- Owner verification (PowerShell, Node v24.14.0, esbuild 0.28.2, 40 fragments): 16/16 focused and version suites PASS — attendance 8/8, QR decoder 48/0, MCFITUR-51 5/5, MCFITUR-52 10/10, MCFITUR-44–50 7 suites, MC52 prerequisite 10/10, SPPA frontend 22/22, SPPA backend 78/78, listener lifecycle 22/22, volunteer report 21/21; experimental esbuild `verify.mjs` PASS.
+- Identities: Fn `03ce2b76…` (1,325,441 B); production `2ea8fa4ee35e3656…` (1,483,054 B); experimental `48998823c33408a9…` (1,424,443 B).
+- AP-A: `historical-only.json` declaration [3] Fn digest + `REC-02A-AP-A-OWNER-APPROVAL-2026-12-15`. AP-B: 45-entry manifest (44 unchanged + `mcXScan>loop` `7d266cae…`, `REC-02A-AP-B-OWNER-APPROVAL-2026-12-15`). AP-C: `evidence.mjs` production/experimental pins.
+- Scanner semantic review: `mark(last)` → `mark(val)` equivalent; no new request, retry or write amplification (repeat write every ~4 s for a code held in view is pre-existing). QR fixture in the D5 test is v5 (earlier v4 figures came from an exploratory probe).
+- `tmp/asset-fn/app.js` = unedited stale decode of `c9e1aa6`; untouched.
+- Mandatory CI does not run REC-02A, MCFITUR-44–52 or the SPPA/prerequisite suites; separate CI step proposed, pending approval.
+- Pending: full `verify-all`, physical camera UAT, commit/PR/CI/review. Details: `docs/REC-02A-PR64-INTEGRATION.md` §12–13.
+
+## 2026-12-15 — REC-02A full gate and mandatory feature-suite CI coverage
+
+**Status:** WORKING-TREE ENGINEERING GATE PASSED — FEATURE RUNNER INTEGRATION PENDING OWNER VERIFICATION (not committed)
+
+- Owner full gate (working tree): run `2026-12-15T153847617Z-19792`, Node v24.14.0, 773.7 s — 15 PASS, 0 FAIL, 0 NOT RUN, P1 NOT APPLICABLE, exit 0; historical 666/0/23, transition 56/56, equivalents 11/11, functional 34/34, polling 25/25, notification integrity 137/137, REL-01 26/26, runtime config 41/41; production Worker `2ea8fa4e…` (1,483,054 B).
+- CI decision (approved, no A12): `scripts/run-feature-suites.mjs` (`npm run test:features`; 14 explicit suites; fail closed; never rebuilds; checks the artifact against the successful verify-all report and fresh provenance) + step "Feature regression suites" after verify-all in the required job; unit tests `scripts/tests/rec02a-feature-suites.unit.test.mjs`. 15-stage gate contract unchanged.
+- Pending: runner/unit verification by the owner, clean-checkout verification, hosted CI, contributor review, browser and physical camera UAT. Details: `docs/REC-02A-PR64-INTEGRATION.md` §14.
