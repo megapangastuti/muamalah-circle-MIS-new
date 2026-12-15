@@ -421,8 +421,15 @@ try {
     ["Ar", async (fn, sb) => { fn("laporan", { isLead: false, reports: [], projects: [{ name: "Proyek A", percent: 0 }] }, () => {}, false); await sb.reg.get("#vrep33").onclick(); }, "#vrf", { project: "Proyek A", periode: "Minggu 1", done: "Membuat poster", next: "", kendala: "", percent: "50", link: "" }, /^POST \/api\/vol\/report$/, B.PARTIAL_MSG, "volunteer report"],
   ];
   for (const [fnName, call, sel, fields, route, msg, label] of SITES) {
+    // REC-01 proposal D2: a site whose page structure no longer exists in the evaluated build (e.g. the volunteer-report
+    // modal #vrep33 that MCFITUR-47 replaced) must not abort the whole suite when it fails before the site's first assertion. The same four assertions are still emitted
+    // — as FAILs carrying the exception — so nothing is skipped or silently accepted; all later sections keep running.
+    const siteLabels = [`${label}: partial → T3 locks the button (1 POST, persistent notice); MCFITUR-30 allowed a duplicate (? POSTs)`, `${label}: complete failure → button re-enabled (manual retry)`, `${label}: unknown outcome → locked, notice`, `${label}: success unchanged (confirmation shown, no warning notices)`];
+    let started = false;
+    try {
     const p30 = await submitForm("v30", fnName, call, sel, fields, route, J({ error: msg, partial: true }, 503));
     const p = await submitForm("t3", fnName, call, sel, fields, route, J({ error: msg, partial: true }, 503));
+    started = true;
     ok(p30.posts === 2 && p.posts === 1 && p.b.disabled && hasText(p.sb, msg), `${label}: partial → T3 locks the button (1 POST, persistent notice); MCFITUR-30 allowed a duplicate (${p30.posts} POSTs)`);
     const c = await submitForm("t3", fnName, call, sel, fields, route, J({ error: B.STRICT_MSG }, 503));
     ok(c.posts === 2 && c.b.disabled === false, `${label}: complete failure → button re-enabled (manual retry)`);
@@ -430,6 +437,10 @@ try {
     ok(n.posts === 1 && n.b.disabled && hasText(n.sb, B.UNKNOWN_MSG), `${label}: unknown outcome → locked, notice`);
     const s = await submitForm("t3", fnName, call, sel, fields, route, J({ ok: true, item: { id: "x", account: "Canva" }, koordinator: [] }));
     ok(s.posts === 1 && noWarn(s.sb) && s.sb.log.toasts.length + s.sb.log.q > 0, `${label}: success unchanged (confirmation shown, no warning notices)`);
+    } catch (e) {
+      if (started) throw e; // a failure after the first assertion is a genuine crash, reported as before
+      for (const l of siteLabels) ok(false, l, "site could not run on this build: " + String((e && e.message) || e).slice(0, 160));
+    }
   }
 
   // =====================================================================

@@ -1,0 +1,30 @@
+diff --git a/src/legacy/04-notion-api-client.js b/src/legacy/04-notion-api-client.js
+index 8a5982d..d059375 100644
+--- a/src/legacy/04-notion-api-client.js
++++ b/src/legacy/04-notion-api-client.js
+@@ -51,15 +51,17 @@ function Dt(a) {
+     }
+     if ([500, 502, 503, 504].includes(m.status) && r < 2 && !noRetryAmbiguous(p))
+       return (await new Promise((w) => setTimeout(w, 500 * (r + 1))), i(s, u, o, r + 1, p));
+-    if (m.status === 429 && r < 3 && !noRetryAmbiguous(p)) {
+-      let w = Number(m.headers.get("Retry-After") || 1);
+-      return (await new Promise((y) => setTimeout(y, Math.min(w, 3) * 1e3)), i(s, u, o, r + 1, p));
+-    }
+-    let l = await m.json().catch(() => ({}));
+-    if (m.status === 429 && r < 3 && noRetryAmbiguous(p) && l?.object === "error" && l.status === 429 && l.code === "rate_limited") {
+-      let w = Number(m.headers.get("Retry-After") || 1);
+-      return (await new Promise((y) => setTimeout(y, Math.min(w, 3) * 1e3)), i(s, u, o, r + 1, p));
++    let l;
++    if (m.status === 429 && r < 3) {
++      // REC-01: under { retryAmbiguousWrites: false } only a readable Notion "rate_limited" error is retried; the default
++      // policy keeps its unchanged behaviour (retry without reading the body). One shared delay construct for both.
++      noRetryAmbiguous(p) && (l = await m.json().catch(() => ({})));
++      if (!noRetryAmbiguous(p) || (l?.object === "error" && l.status === 429 && l.code === "rate_limited")) {
++        let w = Number(m.headers.get("Retry-After") || 1);
++        return (await new Promise((y) => setTimeout(y, Math.min(w, 3) * 1e3)), i(s, u, o, r + 1, p));
++      }
+     }
++    l === void 0 && (l = await m.json().catch(() => ({})));
+     if (!m.ok) throw new oa(m.status, l);
+     return l;
+   }

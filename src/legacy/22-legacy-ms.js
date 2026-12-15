@@ -1,3 +1,61 @@
+/* MCFITUR-43: daily check-in popup support.
+   - mc43DayBefore(n): WIB date (YYYY-MM-DD) n days before today, same clock as Te().
+   - mc43PendingOut(): newest own check-in of the previous 7 days, returned only when it has no check-out.
+     Called only by GET checkin/today?pending=1 (the once-a-day popup check), never by the default call.
+   - mc43Remind(): in-app reminder in notif:<email> only (same item shape as Q()); deliberately no push and no
+     email/digest, so notification delivery policy is unchanged. A failed write never fails the check-in. */
+const MC43_LOOKBACK_DAYS = 7;
+function mc43DayBefore(n) {
+  return new Date(Date.now() + 7 * 36e5 - n * 864e5).toISOString().slice(0, 10);
+}
+async function mc43PendingOut(e, email) {
+  for (let n = 1; n <= MC43_LOOKBACK_DAYS; n++) {
+    let date = mc43DayBefore(n),
+      mine = (await M(e, "ci:" + date, [])).find((x) => x.email === email);
+    if (mine) return mine.tout ? null : { date, entry: mine };
+  }
+  return null;
+}
+async function mc43Remind(e, email, title, body) {
+  if (!e.MC_KV || !email) return;
+  try {
+    let key = "notif:" + ye(email),
+      r = await mc35ReadList(e, key);
+    if (!r.ok) return;
+    let list = r.v;
+    list.unshift({
+      id: crypto.randomUUID().slice(0, 8),
+      t: new Date().toISOString(),
+      kind: "checkin",
+      title: String(title).slice(0, 200),
+      body: String(body).slice(0, 400),
+      link: "#/",
+      read: !1,
+    });
+    await mc35Put(e, key, list.slice(0, 60), 60 * 86400);
+  } catch {}
+}
+/* MCFITUR-43 popup settings (Pusat Kendali tab "Check-in harian"), KV key "mc43_popup".
+   in/out: whether the check-in / check-out popups are mandatory; levels: role letters that get them
+   (K Koordinator, P PIC, S Staff, V Volunteer; Pembina is never included); msgIn/msgOut: optional popup text.
+   A missing key means the defaults below = the behaviour before this setting existed. Read only by
+   GET checkin/today?pending=1 (the once-a-day popup check) and by the Pusat Kendali tab. */
+var MC43_POPUP_DEF = { in: !0, out: !0, levels: ["K", "P", "S", "V"], msgIn: "", msgOut: "" };
+function mc43PopupClean(c) {
+  c = c && typeof c == "object" ? c : {};
+  let lv = Array.isArray(c.levels) ? c.levels.filter((x) => MC43_POPUP_DEF.levels.includes(x)) : MC43_POPUP_DEF.levels;
+  return {
+    in: c.in !== !1,
+    out: c.out !== !1,
+    levels: [...new Set(lv)],
+    msgIn: String(c.msgIn || "").trim().slice(0, 300),
+    msgOut: String(c.msgOut || "").trim().slice(0, 300),
+  };
+}
+async function mc43Popup(e) {
+  return mc43PopupClean(await M(e, "mc43_popup", null));
+}
+
 async function ms(a, e, i, t, n, s, u, o, r) {
   let [m, l, w, y] = o,
     {
@@ -69,11 +127,50 @@ async function ms(a, e, i, t, n, s, u, o, r) {
           : b(t)
             ? !0
             : t.level === "PIC" && ["Staff", "Volunteer"].includes(T.level) && T.divKey === t.divKey;
+    // MCFITUR-47: own check-in history for one month (read-only; only the signed-in account's own records).
+    // Reads the existing daily KV lists ci:<date> (at most one read per elapsed day of the month); writes nothing.
+    if (l === "mine" && _ === "GET") {
+      let mon = /^\d{4}-\d{2}$/.test(i.searchParams.get("month") || "") ? i.searchParams.get("month") : Te().slice(0, 7),
+        today = Te(),
+        days = [];
+      for (let z = 1; z <= 31; z++) {
+        let dd = mon + "-" + String(z).padStart(2, "0"),
+          dt = new Date(dd + "T00:00:00Z");
+        if (isNaN(dt) || dt.toISOString().slice(0, 10) !== dd || dd > today) break;
+        days.push(dd);
+      }
+      let lists = await Promise.all(days.map((dd) => M(e, "ci:" + dd, []).catch(() => []))),
+        rows = [];
+      days.forEach((dd, ix) => {
+        let F = (Array.isArray(lists[ix]) ? lists[ix] : []).find((O) => O && O.email === t.email);
+        F &&
+          rows.push({
+            date: dd,
+            tin: F.tin || null,
+            tout: F.tout || null,
+            tugas: F.tugas || "",
+            ci: F.ci || null,
+            co: F.co || null,
+            lateIn: !!F.lateIn,
+            lateOut: !!F.lateOut,
+            approvedBy: F.approvedBy || null,
+          });
+      });
+      return d({
+        month: mon,
+        label: ha(mon),
+        workdays: days.filter((dd) => new Date(dd + "T00:00:00Z").getUTCDay() !== 0).length,
+        rows,
+      });
+    }
     if (l === "today" && _ === "GET") {
-      let L = (await M(e, "ci:" + Te(), [])).find((O) => O.email === t.email) || null,
+      // MCFITUR-43: lite=1 skips the Notion page read (row); pending=1 adds pendingOut. Default response unchanged.
+      let lite = i.searchParams.get("lite") === "1",
+        wantPending = i.searchParams.get("pending") === "1",
+        L = (await M(e, "ci:" + Te(), [])).find((O) => O.email === t.email) || null,
         $ = null;
       return (
-        L && ($ = J((await n.getPage(L.id).catch(() => null)) || { properties: {} })),
+        L && !lite && ($ = J((await n.getPage(L.id).catch(() => null)) || { properties: {} })),
         d({
           date: Te(),
           mine: L,
@@ -81,6 +178,7 @@ async function ms(a, e, i, t, n, s, u, o, r) {
           approver: await C({ level: t.level, divKey: t.divKey }),
           deadlines: { in: si, out: ri },
           divisi: t.divisi || "",
+          ...(wantPending ? { pendingOut: L ? null : await mc43PendingOut(e, t.email), popup: await mc43Popup(e) } : {}),
         })
       );
     }
@@ -213,14 +311,31 @@ ${$.co.evaluasi}`
 Rencana: ${T.rencana}`.slice(0, 300),
           link: "#/laporan?tab=checkin",
         }),
+        await mc43Remind(
+          e,
+          t.email,
+          "⏰ Jangan lupa check-out",
+          `Check-out maksimal pukul ${ri.replace(":", ".")} WIB hari ini.`,
+        ),
         d({ ok: !0, id: G.id })
       );
     }
     if (l === "out" && _ === "POST") {
-      let T = await a.json().catch(() => ({})),
-        L = await M(e, "ci:" + Te(), []),
+      // MCFITUR-43: ?date=YYYY-MM-DD allows a late check-out of one's own check-in from the previous 7 days.
+      let od = i.searchParams.get("date") || "",
+        past = !!od && od !== Te();
+      if (past) {
+        /^\d{4}-\d{2}-\d{2}$/.test(od) || c("Tanggal tidak valid");
+        let age = Math.round((Date.parse(Te()) - Date.parse(od)) / 864e5);
+        (age >= 1 && age <= MC43_LOOKBACK_DAYS) ||
+          c(`Check-out susulan hanya untuk ${MC43_LOOKBACK_DAYS} hari terakhir`);
+      }
+      let ck = "ci:" + (past ? od : Te()),
+        T = await a.json().catch(() => ({})),
+        L = await M(e, ck, []),
         $ = L.find((G) => G.email === t.email);
-      $ || c("Anda belum check-in hari ini");
+      $ || c(past ? "Tidak ada check-in Anda pada tanggal tersebut" : "Anda belum check-in hari ini");
+      past && $.tout && c("Check-out untuk tanggal tersebut sudah diisi");
       let O = (Array.isArray(T.selesaiList) ? T.selesaiList : [])
           .map((G) => String(G || "").trim())
           .filter(Boolean),
@@ -281,11 +396,12 @@ ${$.co.evaluasi}`
           Z(p.properties, { Realisasi: T.realisasi, Blocker: T.blocker || "", Status: "Submit" }),
         ),
         ($.tout = ua().slice(11)),
-        ($.lateOut = $.tout > ri),
-        await U(e, "ci:" + Te(), L, 120 * 86400),
+        ($.lateOut = past || $.tout > ri),
+        past && ($.toutOn = Te()),
+        await U(e, ck, L, 120 * 86400),
         await Q(e, await I(), {
           kind: "checkin",
-          title: `\u{1F3C1} ${t.name} check-out`,
+          title: past ? `\u{1F3C1} ${t.name} check-out susulan (${od})` : `\u{1F3C1} ${t.name} check-out`,
           body: `Realisasi: ${T.realisasi}${
             T.blocker
               ? `

@@ -613,6 +613,7 @@ Butuh langkah lebih rinci? Buka menu **Panduan** atau tanya lagi dengan kata kun
           .slice(0, 30),
         created: Ra(),
         by: t.name,
+        byEmail: re(t.email), // MCFITUR-47: the creator may delete their own task
       };
     h.status === "Selesai" && (h.completedAt = Ra());
     return (
@@ -663,7 +664,10 @@ Butuh langkah lebih rinci? Buka menu **Panduan** atau tanya lagi dengan kata kun
   }
   if (w === "tasks" && y && d === "DELETE")
     return (
-      mcPjCan(c, t, r, "tugas") || r.deny("Hanya ketua proyek / PJ / Koordinator acara, atau anggota yang diberi hak akses"),
+      mcPjCan(c, t, r, "tugas") ||
+        // MCFITUR-47 (owner decision 11 Des 2026): the member who created the task may delete it
+        mcPjByMe(c.tasks.find((k) => k.id === y), t) ||
+        r.deny("Hanya pembuat tugas, ketua proyek / PJ / Koordinator acara, atau anggota yang diberi hak akses"),
       (c.tasks = c.tasks.filter((k) => k.id !== y)),
       await b(),
       r.json({ ok: !0 })

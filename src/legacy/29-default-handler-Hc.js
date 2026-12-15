@@ -404,6 +404,7 @@ async function Fo(a, e, i) {
     return Fs(a, e, f, l, w, { json: V, isSuper: ba, loadAccessList: ke, notion: o });
   if (y === "mc25") return await mc25Api(a, e, f);
   if (y === "mc27") return await mc27Api(a, e, f, o);
+  if (y === "mc46") return await mc46Api(a, e, t, f, o, w);
   if (y === "mc23") return await mc23Api(a, e, f, o, w, f.level === "Koordinator" || ba(l, e));
   if (y === "access-cfg") {
     if (a.method === "GET")

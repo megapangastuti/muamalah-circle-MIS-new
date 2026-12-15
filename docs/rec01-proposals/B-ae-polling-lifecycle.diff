@@ -1,0 +1,92 @@
+diff --git a/alat-uji/mcfitur34/active-equivalents.mjs b/alat-uji/mcfitur34/active-equivalents.mjs
+index dbb23ab..d4d2b5b 100644
+--- a/alat-uji/mcfitur34/active-equivalents.mjs
++++ b/alat-uji/mcfitur34/active-equivalents.mjs
+@@ -224,19 +224,72 @@ const HIST_POLL = ["mc19Reads(u,t,a,!1)},45e3)", "window.__mcXpoll=setInterval(a
+ const KEEP_POLL = ['$.notifTimer=setInterval(()=>document.visibilityState==="visible"&&we(),12e4)', "mc19S.timer=setInterval(mc19Ping,6e4)", "Date.now()-mc19S.last>2e4&&mc19Ping()", "mc19Reads(u,t,a,!0)"];
+ const cntStr = (t, s) => t.split(s).length - 1;
+ const listenerSites = (t) => { const m = new Map(); for (let i = t.indexOf("addEventListener("); i >= 0; i = t.indexOf("addEventListener(", i + 1)) { const k = t.slice(i, i + 60); m.set(k, (m.get(k) || 0) + 1); } return m; };
+-export function pollingLifecycle(artifactFile, artBytes, aFn, rFn) {
++// REC-01 proposal: the four MCFITUR-46 registration sites (f9c2784) are accepted only all together, each exactly once, absent
++// from the reference, and only with fresh runtime evidence on THIS artifact's app.js (alat-uji/rec01/test-listener-lifecycle.mjs:
++// one listener per site per render, no accumulation across reopenings, stale-response guard incl. its mutant, no request after
++// close). Any other additional registration still fails the count; the reference count is read from the pinned snapshot.
++export const MC46_SITES = Object.freeze([
++  '["date","time","duration","platform"].forEach(nm=>f[nm]&&f[nm].addEventListener("change",chk))',
++  'f.pstart.addEventListener("change",()=>{',
++  'M("[data-mc46b]",f).forEach(i=>i.addEventListener("input",()=>{',
++  `M(".modal-b a[href^='#/proyek/']").forEach(a=>a.addEventListener("click",()=>q()))`,
++]);
++export const MC46_LISTENER_REQUIRED = ["ST-S1", "ST-S2", "ST-S3", "ST-S4", "ST5", "ST6", "ST8", "L1", "L2", "L3b", "L4", "L6", "L6-M", "L7", "L8b", "L9", "L10", "L11", "L12", "L13", "L14", "L15"];
++export function mc46ListenerEvidenceErrors(j, decodedFnSha256) {
++  const errs = [];
++  if (!j || typeof j !== "object") return ["no evidence"];
++  if (j.suite !== "REC-01-listener-lifecycle") errs.push("suite");
++  if (j.decodedSha256 !== decodedFnSha256) errs.push("decoded Fn sha256 mismatch (stale or foreign evidence)");
++  const checks = Array.isArray(j.checks) ? j.checks : [];
++  if (!Array.isArray(j.checks) || !checks.length) errs.push("no checks");
++  if (j.fail !== 0 || checks.some((c) => c.ok !== true)) errs.push("failing checks: " + checks.filter((c) => c.ok !== true).map((c) => c.id).join(","));
++  if (j.pass !== checks.filter((c) => c.ok === true).length) errs.push("pass count inconsistent with checks");
++  const miss = MC46_LISTENER_REQUIRED.filter((id) => !checks.some((c) => c.id === id && c.ok === true));
++  if (miss.length) errs.push("required checks missing: " + miss.join(","));
++  return errs;
++}
++// every file the runtime verification executes (audit digest only — not a pin; all must be committed)
++export const MC46_LISTENER_HARNESS = ["alat-uji/rec01/test-listener-lifecycle.mjs", "alat-uji/rec01/lib.mjs", "alat-uji/rec01/appenv.mjs", "alat-uji/rec01/minidom.mjs", "alat-uji/mcfitur31/fnsandbox.mjs"];
++export function mc46ListenerHarnessSha256() {
++  return sha(MC46_LISTENER_HARNESS.map((f) => f + "\0" + (fs.existsSync(path.join(ROOT, f)) ? sha(fs.readFileSync(path.join(ROOT, f))) : "missing") + "\n").join(""));
++}
++// Fresh runtime evidence on this app.js; returns the error list (empty = valid). Exported for tests.
++export function mc46ListenerRuntime(aFn) {
++  const script = path.join(ROOT, "alat-uji", "rec01", "test-listener-lifecycle.mjs");
++  if (!fs.existsSync(script)) return ["listener lifecycle verification alat-uji/rec01/test-listener-lifecycle.mjs missing"];
++  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ae-mc46-listeners-")), app = path.join(tmp, "app.js"), out = path.join(tmp, "listeners.json");
++  try {
++    fs.writeFileSync(app, aFn);
++    const r = spawnSync(process.execPath, [script, "--app", app, "--json", out], { cwd: ROOT, encoding: "utf8", timeout: 5 * 60e3 });
++    let j = null;
++    try { j = JSON.parse(fs.readFileSync(out, "utf8")); } catch {}
++    return [...(r.status !== 0 ? [`listener lifecycle verification exit ${r.status}`] : []), ...mc46ListenerEvidenceErrors(j, sha(Buffer.from(aFn, "utf8")))];
++  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
++}
++// Pure static listener decision for an artifact WITH the MCFITUR-36 helpers (exported for tests): reference + 1 mc36Resume
++// visibilitychange listener + (only all together) the four MCFITUR-46 sites; no reference registration lost.
++export function listenerCountErrors(aFn, rFn) {
+   const nA = cntStr(aFn, "addEventListener("), nR = cntStr(rFn, "addEventListener(");
+   const vis = (t) => cntStr(t, 'addEventListener("visibilitychange"');
+-  if (!cntStr(aFn, MC36_DECL)) {
+-    const same = nA === nR && vis(aFn) === vis(rFn) && HIST_POLL.every((x) => cntStr(rFn, x) === 1 && cntStr(aFn, x) === 1);
+-    return { ok: same, info: same ? `no MCFITUR-36 polling helpers: ${nA} listener registrations and the polling statements = reference` : `listener count (${nA} vs reference ${nR}) or polling statements changed without the MCFITUR-36 lifecycle helpers` };
+-  }
+   const errs = [];
+-  if (nA !== nR + 1) errs.push(`listener registrations ${nA}, expected reference ${nR} + 1`);
++  const mc46 = MC46_SITES.filter((s) => cntStr(aFn, s) > 0).length, extra = mc46 ? MC46_SITES.length : 0;
++  if (mc46 && MC46_SITES.some((s) => cntStr(aFn, s) !== 1 || cntStr(rFn, s) !== 0)) errs.push("MCFITUR-46 listener sites: all four exactly once (and absent from the reference) required");
++  if (nA !== nR + 1 + extra) errs.push(`listener registrations ${nA}, expected reference ${nR} + 1${extra ? " + 4 (MCFITUR-46 sites)" : ""}`);
+   if (vis(aFn) !== vis(rFn) + 1 || cntStr(aFn, 'document.addEventListener("visibilitychange",mc36Resume)') !== 1) errs.push("not exactly one additional visibilitychange listener (mc36Resume)");
+   const ra = listenerSites(rFn), aa = listenerSites(aFn);
+   const lost = [...ra].filter(([k, n]) => (aa.get(k) || 0) < n).map(([k]) => k.slice(0, 40));
+   if (lost.length) errs.push("reference listener registration(s) missing: " + lost.slice(0, 3).join(" | "));
++  return { errs, extra, nA, nR };
++}
++export function pollingLifecycle(artifactFile, artBytes, aFn, rFn) {
++  const nA = cntStr(aFn, "addEventListener("), nR = cntStr(rFn, "addEventListener(");
++  const vis = (t) => cntStr(t, 'addEventListener("visibilitychange"');
++  if (!cntStr(aFn, MC36_DECL)) {
++    const same = nA === nR && vis(aFn) === vis(rFn) && HIST_POLL.every((x) => cntStr(rFn, x) === 1 && cntStr(aFn, x) === 1);
++    return { ok: same, info: same ? `no MCFITUR-36 polling helpers: ${nA} listener registrations and the polling statements = reference` : `listener count (${nA} vs reference ${nR}) or polling statements changed without the MCFITUR-36 lifecycle helpers` };
++  }
++  const { errs, extra } = listenerCountErrors(aFn, rFn);
++  if (extra) errs.push(...mc46ListenerRuntime(aFn).map((e) => "MCFITUR-46 listeners: " + e));
+   if (cntStr(aFn, 'mc36Poll("forum",45e3,') !== 1 || cntStr(aFn, "mc36Tick(mc36f)},45e3)") !== 1 || cntStr(aFn, "mc19Reads(u,t,a,!0);clearInterval(mc19S.rdT);const mc36f=") !== 1) errs.push("forum: 45e3 interval / initial read POST statement not found exactly once");
+   if (cntStr(aFn, 'mc36Poll("harih",2e4,') !== 1 || cntStr(aFn, "mc36Tick(mc36h)},2e4)") !== 1) errs.push("Hari H: 2e4 interval statement not found exactly once");
+   for (const x of KEEP_POLL) if (cntStr(aFn, x) !== cntStr(rFn, x) || !cntStr(rFn, x)) errs.push(`statement changed: ${x.slice(0, 50)}`);
+@@ -259,7 +312,7 @@ export function pollingLifecycle(artifactFile, artBytes, aFn, rFn) {
+     const bad = MC36_REQUIRED.filter((id) => !(j.results || []).some((x) => x.id === id && x.ok === true));
+     if (bad.length) errs.push("required scenario(s) not passing: " + bad.join(", "));
+   }
+-  return { ok: !errs.length, info: errs.length ? errs.join("; ") : `${nA} listener registrations (reference ${nR} + 1 visibilitychange); forum 45e3 + initial POST, Hari H 2e4; runtime ${j.summary.pass}/${j.summary.scenarios} scenarios, ${j.summary.checks} checks, mutants ${j.mutation.killed}/${j.mutation.total} (${MC36_REQUIRED.join(", ")} passing)` };
++  return { ok: !errs.length, info: errs.length ? errs.join("; ") : `${nA} listener registrations (reference ${nR} + 1 visibilitychange${extra ? ` + 4 MCFITUR-46 sites with runtime evidence, harness ${mc46ListenerHarnessSha256().slice(0, 12)}` : ""}); forum 45e3 + initial POST, Hari H 2e4; runtime ${j.summary.pass}/${j.summary.scenarios} scenarios, ${j.summary.checks} checks, mutants ${j.mutation.killed}/${j.mutation.total} (${MC36_REQUIRED.join(", ")} passing)` };
+ }
+ 
+ // Pure decision for one failing dist-mode check (exported for the negative-path / transition tests).

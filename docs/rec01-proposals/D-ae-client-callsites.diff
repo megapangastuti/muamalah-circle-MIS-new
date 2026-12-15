@@ -1,0 +1,34 @@
+diff --git a/alat-uji/mcfitur34/active-equivalents.mjs b/alat-uji/mcfitur34/active-equivalents.mjs
+index bc3972e..988409a 100644
+--- a/alat-uji/mcfitur34/active-equivalents.mjs
++++ b/alat-uji/mcfitur34/active-equivalents.mjs
+@@ -22,6 +22,7 @@ import os from "node:os";
+ import { readProvenance, validateProvenance, LINEAGE } from "../../scripts/source-policy.mjs";
+ import { pollingEvidenceErrors } from "../mcfitur36/evidence.mjs";
+ import { digestProfile } from "../mcfitur35a/digest-profile.mjs";
++import { callSiteErrors } from "../rec01/proposal-d-callsites.mjs";
+ 
+ const HERE = path.dirname(fileURLToPath(import.meta.url));
+ const ROOT = path.resolve(HERE, "..", "..");
+@@ -41,6 +42,7 @@ export const EQUIVALENTS = {
+   "AE-PRESENCE-FLAG": "the presence switch is exactly one server line 'var MC31_PRESENCE = !1;' (OFF) and does not occur in app.js",
+   "AE-CRITICAL-READS": "no critical-key read reverted to the non-strict M() fallback (count ≤ reference)",
+   "AE-POLLING-LIFECYCLE": "MCFITUR-36 (HC25, HC26): without the mcfitur36 polling helpers, app.js listener registrations and the forum / Hari H polling statements equal the reference; with them, exactly one additional listener (the page-lifetime visibilitychange listener of mc36Resume), every reference listener registration still present, forum interval 45e3 with the initial read POST and Hari H 2e4 unchanged, notification and ping statements unchanged, and the focused polling verification (alat-uji/mcfitur36/test-polling.mjs: S01, S02, S09, S13 required among all 25 scenarios / 48 checks, 6/6 mutants) passes on THIS artifact in a fresh run",
++  "AE-CLIENT-CALLSITES": "REC-01 (t3 timers/requests, t4 22./23., t5 39.): the human-approved call-site manifest is bound to the pinned reference Fn and to the evaluated candidate Fn digest; every setTimeout( / setInterval( / fetch( / T( call site not in the reference Fn (identity = kind + owner + statement guard + exact call expression; method and endpoint re-derived) is an individually reviewed entry; setInterval( and fetch( counts equal the reference",
+   "AE-NOTIF-READS": "MCFITUR-35A (HC24): every raw KV get beyond the reference is the single one inside mc35ReadList (MCFITUR-37A profile, only for the reviewed Qn validated by alat-uji/mcfitur35a/digest-profile.mjs: plus exactly the 1 snapshot read and the 2 approved re-reads in Qn); no new delay/retry construct; M(), U(), the strict-key rule and its cache bypass unchanged and mc35Put delegates strict keys to U(); runtime: successful-path KV counts equal the reviewed expectations, failure paths read each key at most once and schedule no retry delay",
+ };
+ 
+@@ -184,6 +186,13 @@ export function evaluateEquivalents(artifactFile, registry, declarations = [], s
+   });
+   put("AE-NOTIF-READS", () => notifReads(artifactFile, artText, refText));
+   put("AE-POLLING-LIFECYCLE", () => pollingLifecycle(artifactFile, art, blob(artLines, "Fn"), blob(refLines, "Fn")));
++  put("AE-CLIENT-CALLSITES", () => {
++    const file = path.join(ROOT, "alat-uji", "rec01", "proposal-d-callsites.json");
++    if (!fs.existsSync(file)) return { ok: false, info: "reviewed call-site manifest alat-uji/rec01/proposal-d-callsites.json missing" };
++    let man; try { man = JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { return { ok: false, info: "call-site manifest unreadable: " + e.message }; }
++    const errs = callSiteErrors(blob(artLines, "Fn"), blob(refLines, "Fn"), man);
++    return { ok: !errs.length, info: errs.length ? errs.slice(0, 4).join(" | ") + (errs.length > 4 ? ` (+${errs.length - 4})` : "") : `${man.sites.length} reviewed call sites (setTimeout/setInterval/fetch/T identity, manifest bound to candidate Fn); setInterval/fetch counts = reference` };
++  });
+   return { results: R, reference: { file: ref.file, sha256: ref.sha256 } };
+ }
+ 

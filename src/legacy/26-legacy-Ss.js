@@ -587,6 +587,7 @@ async function oo(a, e, i) {
       let H0 = new Set(AG.hidden || []);
       for (let p0 of await Fr(a)) {
         if (!p0 || !p0.pub || H0.has(p0.id)) continue;
+        let ev0 = mc52Landing(p0);
         for (let s0 of p0.live || []) {
           if (s0.status !== "Terjadwal" && s0.status !== "Live") continue;
           let d0 = String(s0.date || ""),
@@ -595,7 +596,7 @@ async function oo(a, e, i) {
           m.push({
             title: s0.title || p0.name,
             date: dt0,
-            pemateri: s0.speaker || "",
+            pemateri: s0.speaker || ev0.pemateri,
             tema: [String(p0.name || "").slice(0, 60)],
             mode: (() => {
               let pf = s0.platform === "Lainnya" && s0.pfName ? s0.pfName : s0.platform === "Zoom" ? "Zoom Meeting" : s0.platform;
@@ -606,6 +607,8 @@ async function oo(a, e, i) {
             proyek: p0.name,
             live: s0.status === "Live",
             url: mcPjU(s0.pubUrl) || "",
+            daftar: ev0.daftar,
+            banner: ev0.banner,
             src: "proyek",
           });
         }
@@ -1079,6 +1082,8 @@ var Ka = (a) =>
     checkin: 1,
     checkinTepat: 1,
     checkout: 1,
+    checkoutTelat: -1,
+    newFrom: "2026-12-11",
     progres: 1,
     konsisten: 10,
     rajin: 5,
@@ -1178,6 +1183,10 @@ async function Wt(a, e, i, { month: t = Ga(), div: n = "" } = {}) {
           open: 0,
           checkins: 0,
           checkouts: 0,
+          coOld: 0,
+          ciBonus: 0,
+          coOnTime: 0,
+          coLate: 0,
           ciOnTime: 0,
           highProg: 0,
           pctSum: 0,
@@ -1216,16 +1225,21 @@ async function Wt(a, e, i, { month: t = Ga(), div: n = "" } = {}) {
     f.push(S);
   }
   let k = await Promise.all(f.map((p) => M(a, "ci:" + p, [])));
-  for (let p of k)
+  // MCFITUR-43 (owner decision 11 Dec 2026): days before go.newFrom keep the old point rule
+  // (+1 bonus for an on-time check-in, +1 for any check-out); from go.newFrom on, check-in is +1 at any time,
+  // check-out is +1 on time and -1 late.
+  for (let [x, p] of k.entries()) {
+    let nw = f[x] >= go.newFrom;
     for (let S of p) {
       let I = l.get(Ka(S.email));
       I &&
         (I.checkins++,
-        S.lateIn || I.ciOnTime++,
-        S.tout && I.checkouts++,
+        S.lateIn || (I.ciOnTime++, nw || I.ciBonus++),
+        S.tout && (I.checkouts++, nw ? (S.lateOut ? I.coLate++ : I.coOnTime++) : I.coOld++),
         typeof S.co?.percent == "number" &&
           ((I.pctSum += S.co.percent), I.pctN++, S.co.percent >= 80 && I.highProg++));
     }
+  }
   let h = f.filter((p) => new Date(p + "T00:00:00Z").getUTCDay() !== 0).length,
     j = go,
     v = [...l.values()].map((p) => {
@@ -1238,8 +1252,8 @@ async function Wt(a, e, i, { month: t = Ga(), div: n = "" } = {}) {
           tepatWaktu: p.onTime * j.tepat,
           terlambat: p.late * j.telat,
           lewatDeadline: p.overdue * j.lewat,
-          checkin: p.checkins * j.checkin + p.ciOnTime * j.checkinTepat,
-          checkout: p.checkouts * j.checkout,
+          checkin: p.checkins * j.checkin + p.ciBonus * j.checkinTepat,
+          checkout: (p.coOld + p.coOnTime) * j.checkout + p.coLate * j.checkoutTelat,
           progresHarian: p.highProg * j.progres,
           konsisten: S !== null && S >= 80 ? j.konsisten : S !== null && S >= 50 ? j.rajin : 0,
         },
@@ -1285,7 +1299,7 @@ async function Wt(a, e, i, { month: t = Ga(), div: n = "" } = {}) {
           .sort(
             (p, S) =>
               (S.consistency || 0) - (p.consistency || 0) ||
-              (S.ciOnTimeRate || 0) - (p.ciOnTimeRate || 0) ||
+              (t < go.newFrom.slice(0, 7) ? (S.ciOnTimeRate || 0) - (p.ciOnTimeRate || 0) : 0) ||
               S.checkouts - p.checkouts,
           )[0] || null,
     },

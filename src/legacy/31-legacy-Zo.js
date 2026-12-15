@@ -1123,7 +1123,13 @@ Dibuat oleh: ${t.name}`,
     let g = await s.connected().catch(() => !1),
       c = async (f) => {
         let k = d.find((h) => h.key === f);
+        // MCFITUR-48: project folders (pj:/np:) are resolved on demand, membership checked by mc48ProjFolders.
+        if (!k && /^(pj|np):/.test(String(f || ""))) {
+          k = (await mc48ProjFolders(e, n, t, { only: f }))[0];
+          k ? d.push(k) : ae("Folder Drive proyek ini hanya untuk anggota proyek");
+        }
         if ((k || ae("Folder Drive divisi ini tidak bisa diakses"), k.id)) return k.id;
+        k.group === "proyek" && se("Link folder Drive proyek belum diisi. Ketua proyek / Koordinator dapat mengisinya di halaman proyek.");
         if (!g) throw new ze(400, "Akun Google komunitas belum terhubung");
         return ((k.id = await s.findOrCreateFolder(k.name, e.DRIVE_ROOT_FOLDER_ID || Be)), k.id);
       },
@@ -1141,7 +1147,18 @@ Dibuat oleh: ${t.name}`,
     if (m === "folders" && a.method === "GET")
       return V({
         connected: g,
-        folders: d.map(({ key: f, name: k, icon: h, url: j }) => ({ key: f, name: k, icon: h, url: j })),
+        folders: [
+          ...d.map(({ key: f, name: k, icon: h, url: j }) => ({ key: f, name: k, icon: h, url: j, group: "divisi" })),
+          ...(await mc48ProjFolders(e, n, t).catch(() => [])).map(({ key: f, name: k, icon: h, url: j, locked: l, src: q }) => ({
+            key: f,
+            name: k,
+            icon: h,
+            url: j,
+            group: "proyek",
+            locked: l,
+            src: q,
+          })),
+        ],
       });
     if (!m && a.method === "GET") {
       if (!g) return V({ connected: !1, files: [] });
@@ -1359,12 +1376,17 @@ Dibuat oleh: ${t.name}`,
     g.length || se("Pilih file terlebih dahulu");
     for (let j of g) j.file.size > 25 * 1024 * 1024 && se(`File "${j.file.name}" lebih dari 25 MB`);
     let c = d.division || t.divKey || (t.level === "Volunteer" ? "volunteer" : ""),
-      b = ga(c);
-    !te(t) &&
+      b = ga(c),
+      mc48P = /^(pj|np):/.test(String(c)) ? (await mc48ProjFolders(e, n, t, { only: c }))[0] || ae("Folder Drive proyek ini hanya untuk anggota proyek") : null; // MCFITUR-48
+    mc48P &&
+      !mc48P.id &&
+      se("Link folder Drive proyek belum diisi. Ketua proyek / Koordinator dapat mengisinya di halaman proyek.");
+    !mc48P &&
+      !te(t) &&
       t.divKey !== c &&
       !(t.level === "Volunteer" && c === "volunteer") &&
       ae("Anda hanya bisa mengunggah ke Drive divisi sendiri");
-    let f = pt(b?.drive);
+    let f = mc48P ? mc48P.id : pt(b?.drive);
     f ||
       (f = await s.findOrCreateFolder(
         b ? b.name : c === "volunteer" ? "Volunteer" : "Koordinator",
