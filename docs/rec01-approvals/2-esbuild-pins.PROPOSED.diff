@@ -1,0 +1,13 @@
+diff --git a/scripts/experiments/esbuild/evidence.mjs b/scripts/experiments/esbuild/evidence.mjs
+index 2915ef5..52e7e5a 100644
+--- a/scripts/experiments/esbuild/evidence.mjs
++++ b/scripts/experiments/esbuild/evidence.mjs
+@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
+ import { sourceIdentity } from '../../source-policy.mjs';
+ 
+ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+-export const EXPECTED = Object.freeze({ node: 'v24.14.0', esbuild: '0.28.2', production: { sha256: '4cdf9f9a68f435b178d79102286dea3fa1123f0a8c078057433cf7c4a432e277', bytes: 1374848 }, experimental: { sha256: '9aadaabb5a488f7fabd6e4c72209ee21aa155c02fdabd881eb7a6de2a2e45c7f', bytes: 1324479 } });
++export const EXPECTED = Object.freeze({ node: 'v24.14.0', esbuild: '0.28.2', production: { sha256: '347a4bb8ba8bd1bf7630a2700158136c4abd7063bef94b07774745380e8b6294', bytes: 1471781 }, experimental: { sha256: 'f78c5c367a1da5d478a993e2f1556254b4d509c36fbe2e77d261a04deca4c436', bytes: 1413962 } });
+ export const SCENARIOS = Object.freeze(['anonymous', 'invalid-expired-session', 'project-permission', 'task-project', 'forum-notification-history', 'strict-kv-read-failure', 'strict-kv-write-failure', 'digest-queue', 'daily-digest-success', 'daily-digest-gmail-failure', 'daily-digest-gmail-quota', 'daily-digest-gmail-token-recovery', 'hourly-cron']);
+ export const STEPS = Object.freeze(['production-build', 'experimental-build', 'initial-verification', 'differential', 'workerd', 'evidence-tests']);
+ const TEST_FILES = ['.github/workflows/esbuild-experimental.yml', 'scripts/build.mjs', 'scripts/source-policy.mjs', 'scripts/experiments/esbuild/build.mjs', 'scripts/experiments/esbuild/verify.mjs', 'scripts/experiments/esbuild/phase3-common.mjs', 'scripts/experiments/esbuild/differential.mjs', 'scripts/experiments/esbuild/workerd.mjs', 'scripts/experiments/esbuild/evidence.mjs', 'scripts/experiments/esbuild/run-ci.mjs', 'scripts/experiments/esbuild/compare-ci.mjs', 'scripts/experiments/esbuild/evidence.test.mjs', 'alat-uji/mcfitur33/fixtures.mjs', 'alat-uji/local-dev/dev.mjs', 'alat-uji/local-dev/entry.mjs', 'alat-uji/local-dev/mocks.mjs', 'alat-uji/local-dev/prepare.mjs', 'alat-uji/local-dev/fixtures.mjs', 'alat-uji/local-dev/package.json', 'alat-uji/local-dev/package-lock.json'];

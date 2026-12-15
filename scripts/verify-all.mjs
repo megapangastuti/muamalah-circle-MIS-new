@@ -75,10 +75,10 @@ const CANON = { bytes: 1362976, sha256: "6ef747134808b376ea00829387d606205c06d99
 // Expected counts. A change here is a reviewed change (never automatic).
 // exact number of transition tests (scripts/tests/transition.test.mjs); T3.16 and T5.5 added by MCFITUR-35A, T5.6 by
 // MCFITUR-36-P0A, T5.7 by MCFITUR-36 (A5 polling evidence)
-const TRANSITION_PASS = 53;
+const TRANSITION_PASS = 56; // REC-01: + T3.6c (T3-15a/b behavioural equivalent, proposal A) + T3.6d (MCFITUR-46 listener sites, proposal B) + T3.6e (reviewed call sites, proposal D)
 const EXPECT = {
   historicalArtifact: [17, 0], identityNeg: [27, 0], historical: [666, 0, 23], adapter: { cases: 0, failed: 0, adapterCases: 13, adapterFailed: 0 },
-  activeArtifact: [22, 0], testDist: [31, 0, 0], dist: { executed: 587, passedPlusDeclared: 567, failed: 0, skipped: 20 }, equivalents: 10,
+  activeArtifact: [22, 0], testDist: [31, 0, 0], dist: { executed: 587, passedPlusDeclared: 567, failed: 0, skipped: 20 }, equivalents: 11, // REC-01 proposal D: + AE-CLIENT-CALLSITES
   // MCFITUR-36: + FE-polling hidden counts for forum and Hari H (4 checks) + scenario FE-visibility-polling (33 checks: exit,
   // evidence, 25 focused scenarios, 6 mutants), whose evidence is validated separately below (POLLING_EXPECT)
   regression: { scenarios: 34, failed: 0, checks: 156, checksFailed: 0, exact: 31, instrumented: 1, frontend: 2 },

@@ -1,0 +1,143 @@
+diff --git a/alat-uji/mcfitur34/active-equivalents.mjs b/alat-uji/mcfitur34/active-equivalents.mjs
+index dbb23ab..eeea257 100644
+--- a/alat-uji/mcfitur34/active-equivalents.mjs
++++ b/alat-uji/mcfitur34/active-equivalents.mjs
+@@ -36,7 +36,7 @@ export const EQUIVALENTS = {
+   "AE-ASSET-zn": "decompressed zn (CSS) equals the reference snapshot, or a reviewed digest declared for an approved change",
+   "AE-ASSET-Fn": "decompressed Fn (app.js) equals the reference snapshot, or a reviewed digest declared for an approved change",
+   "AE-ASSET-Hn": "decompressed Hn (knowledge text) equals the reference snapshot, or a reviewed digest declared for an approved change",
+-  "AE-CLIENT-PATCHES": "every T3/T4/T5 client-patch result present in the reference app.js is still present in the active app.js (no reviewed client fix reverted)",
++  "AE-CLIENT-PATCHES": "every T3/T4/T5 client-patch result present in the reference app.js is still present in the active app.js (no reviewed client fix reverted); T5-7b and (REC-01) T3-15a/b may instead be proven by fresh behavioural evidence on this artifact",
+   "AE-LINEAGE": "validated provenance: record matches the artifact bytes and carries the MCFITUR-31 fragment lineage (stage T2c)",
+   "AE-PRESENCE-FLAG": "the presence switch is exactly one server line 'var MC31_PRESENCE = !1;' (OFF) and does not occur in app.js",
+   "AE-CRITICAL-READS": "no critical-key read reverted to the non-strict M() fallback (count ≤ reference)",
+@@ -83,6 +83,39 @@ export function validateDeclarations(registry) {
+   return { valid, errors };
+ }
+ 
++// REC-01 (T3-15a/b) — validation of the rec01-vrep-behavior.mjs subprocess proof (exported for the transition test and
++// alat-uji/rec01/test-validator-proposals.mjs). harnessSha256 is recorded for audit only: it is never compared with a pinned
++// value, so a reviewed harness change needs no validator change, and no candidate digest is ever exempted.
++export const VREP_LABEL = /^T3-15[ab] /;
++const HEX64 = /^[0-9a-f]{64}$/;
++export const VREP_REQUIRED = ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8a", "B8b", "B9", "M1", "M2", "M3"];
++export function vrepProofErrors(result, artifactSha256, decodedFnSha256) {
++  const errs = [];
++  let proof;
++  try { proof = JSON.parse(String(result?.stdout || "").trim()); } catch {}
++  if (!result || result.error || result.signal || result.status !== 0) errs.push("subprocess failed");
++  if (!proof || typeof proof !== "object") return [...errs, "no proof"];
++  if (proof.suite !== "REC-01-T3-15") errs.push("suite");
++  if (proof.artifactSha256 !== artifactSha256) errs.push("artifact sha256 mismatch (stale or foreign evidence)");
++  if (proof.decodedFnSha256 !== decodedFnSha256 || proof.harnessDecodedSha256 !== decodedFnSha256) errs.push("decoded Fn sha256 mismatch");
++  if (typeof proof.harnessSha256 !== "string" || !HEX64.test(proof.harnessSha256)) errs.push("harness sha256 missing or malformed");
++  if (proof.ok !== true) errs.push("not ok");
++  if (!Array.isArray(proof.failed) || proof.failed.length !== 0) errs.push("failing checks");
++  if (!Array.isArray(proof.passed) || !VREP_REQUIRED.every((id) => proof.passed.includes(id))) errs.push("required checks missing");
++  if (proof.postSites !== 1) errs.push("POST vol/report sites ≠ 1 (new or removed submission path needs review)");
++  return errs;
++}
++
++// Pure T3-15 decision (exported for tests). Canonical path: both reviewed results present → no evidence needed. Otherwise the
++// unprotected original text must be absent and a fresh behavioural proof (runProof → error list) must be valid.
++export function t315Errors(vrepPatches, aFn, runProof) {
++  if (vrepPatches.length !== 2) return ["T3-15 reference missing or ambiguous"];
++  if (vrepPatches.every((p) => aFn.includes(p.to))) return [];
++  if (vrepPatches.some((p) => aFn.includes(p.from))) return ["T3-15 unprotected original text present"];
++  const errs = runProof();
++  return errs.length ? ["T3-15 behavioral evidence missing or invalid (" + errs.join(", ") + ")"] : [];
++}
++
+ export function loadBuildModule() {
+   return createRequire(import.meta.url)(path.join(T31, "build.js"));
+ }
+@@ -115,7 +148,8 @@ export function evaluateEquivalents(artifactFile, registry, declarations = [], s
+     const patches = files.flatMap((f) => B.loadClientPatches(f));
+     const applicable = patches.filter((p) => rFn.includes(p.to));
+     const seenPatch = applicable.filter(p => p.label.startsWith("T5-7b "));
+-    const lost = applicable.filter(p => !p.label.startsWith("T5-7b ") && !aFn.includes(p.to)).map(p => p.label);
++    const vrepPatches = applicable.filter((p) => VREP_LABEL.test(p.label));
++    const lost = applicable.filter(p => !p.label.startsWith("T5-7b ") && !VREP_LABEL.test(p.label) && !aFn.includes(p.to)).map(p => p.label);
+     // Preserve the canonical historical exact-string path; newer candidate uses behavioral evidence.
+     if (seenPatch.length !== 1) lost.push("T5-7b reference missing or ambiguous");
+     else if (!aFn.includes(seenPatch[0].to)) {
+@@ -127,6 +161,11 @@ export function evaluateEquivalents(artifactFile, registry, declarations = [], s
+           !Array.isArray(proof.mutant) || !proof.mutant.includes("old-session: response updated badge"))
+         lost.push("T5-7b behavioral evidence missing or invalid");
+     }
++    // REC-01: T3-15a/b protected the volunteer weekly report modal that MCFITUR-47 removed on purpose. Exact strings stay
++    // the canonical path; without them the candidate must not contain the unprotected original text and must pass fresh
++    // behavioural evidence on THIS artifact (route, reachable POST sites, T3 behaviour, mutants) — fail closed otherwise.
++    lost.push(...t315Errors(vrepPatches, aFn, () =>
++      vrepProofErrors(seenRunner(process.execPath, [path.join(HERE, "rec01-vrep-behavior.mjs"), artifactFile], { encoding: "utf8", timeout: 120000 }), sha(art), sha(Buffer.from(aFn, "utf8")))));
+     return { ok: applicable.length > 0 && !lost.length, info: lost.length ? "reverted: " + lost.join(" | ") : `${applicable.length}/${patches.length} patch results present (as in the reference)` };
+   });
+   put("AE-LINEAGE", () => {
+diff --git a/alat-uji/mcfitur34/rec01-vrep-behavior.mjs b/alat-uji/mcfitur34/rec01-vrep-behavior.mjs
+new file mode 100644
+index 0000000..8e00c02
+--- /dev/null
++++ b/alat-uji/mcfitur34/rec01-vrep-behavior.mjs
+@@ -0,0 +1,62 @@
++// REC-01 PROPOSAL (inactive until reviewed and approved) — T3-15a/b behavioural evidence for AE-CLIENT-PATCHES.
++// The MCFITUR-31 T3-15 patches protected the volunteer weekly report modal (#vrep33 → #vrf), which MCFITUR-47 removed on
++// purpose. For an artifact without the T3-15 result strings, this subprocess proves, on THIS artifact, that
++//   (route)    #/v/laporan → gt('laporan') → Ar('laporan') → mc47Laporan, without any vol/report POST (A4–A8),
++//   (sites)    exactly one POST vol/report site exists and it is unreachable behind gt's early return (A1, A3, A4),
++//   (behaviour) that remaining handler keeps the T3 protection: duplicate / concurrent / partial / unknown / no retry (B1–B9),
++//   (mutation) removing the busy guard or unlocking after partial / unknown is detected (M1–M3 killed).
++// It runs the REC-01 harness alat-uji/rec01/test-volunteer-report.mjs on the app.js decoded from the given artifact and
++// prints one JSON proof bound to the artifact sha256 and the decoded Fn sha256. Fresh run every time: no cached evidence.
++import fs from "node:fs";
++import os from "node:os";
++import path from "node:path";
++import crypto from "node:crypto";
++import { spawnSync } from "node:child_process";
++import { fileURLToPath } from "node:url";
++import { decodeAppJs } from "./frontend.mjs";
++
++const HERE = path.dirname(fileURLToPath(import.meta.url));
++const HARNESS = path.join(HERE, "..", "rec01", "test-volunteer-report.mjs");
++// every file the harness executes (audit digest only — not a pin; all must be committed for a clean-checkout run)
++export const HARNESS_FILES = ["alat-uji/rec01/test-volunteer-report.mjs", "alat-uji/rec01/lib.mjs", "alat-uji/rec01/appenv.mjs", "alat-uji/rec01/minidom.mjs", "alat-uji/mcfitur31/fnsandbox.mjs"];
++const ROOT = path.resolve(HERE, "..", "..");
++export const SUITE = "REC-01-T3-15";
++export const REQUIRED = ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8a", "B8b", "B9", "M1", "M2", "M3"];
++const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
++export function harnessSha256() {
++  return sha(HARNESS_FILES.map((f) => f + "\0" + (fs.existsSync(path.join(ROOT, f)) ? sha(fs.readFileSync(path.join(ROOT, f))) : "missing") + "\n").join(""));
++}
++
++// Fresh proof for a decoded app.js bound to the given artifact sha256 (exported so the proof logic can be tested on decoded
++// fixtures without a worker artifact); the CLI below always derives both from the artifact it is given.
++export function proofFromApp(source, artifactSha256) {
++  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "rec01-vrep-")), app = path.join(tmp, "app.js"), out = path.join(tmp, "result.json");
++  let proof = { suite: SUITE, artifactSha256, decodedFnSha256: sha(Buffer.from(source, "utf8")), harnessSha256: harnessSha256(), harnessFiles: HARNESS_FILES, ok: false, passed: [], failed: ["no result"], postSites: null };
++  try {
++    fs.writeFileSync(app, source);
++    const r = spawnSync(process.execPath, [HARNESS, "--app", app, "--json", out], { encoding: "utf8", timeout: 60000 });
++    const j = JSON.parse(fs.readFileSync(out, "utf8"));
++    const checks = Array.isArray(j.checks) ? j.checks : [];
++    const passed = checks.filter((c) => c.ok === true).map((c) => c.id), failed = checks.filter((c) => c.ok !== true).map((c) => c.id);
++    const sites = j.metrics?.A0?.value;
++    proof = {
++      ...proof,
++      harnessDecodedSha256: j.decodedSha256,
++      passed, failed,
++      postSites: Array.isArray(sites) ? sites.filter((s) => /:POST:/.test(s)).length : null,
++      ok: r.status === 0 && j.suite === "REC-01-volunteer-report" && j.decodedSha256 === proof.decodedFnSha256 && failed.length === 0 && REQUIRED.every((id) => passed.includes(id)),
++    };
++  } catch (e) {
++    proof.failed = ["harness error: " + String(e && e.message).slice(0, 120)];
++  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
++  return proof;
++}
++
++if (process.argv[1]?.endsWith("rec01-vrep-behavior.mjs")) {
++  const file = process.argv[2];
++  if (!file) throw Error("usage: node alat-uji/mcfitur34/rec01-vrep-behavior.mjs <worker.js>");
++  const bytes = fs.readFileSync(file);
++  const proof = proofFromApp(decodeAppJs(bytes), sha(bytes));
++  console.log(JSON.stringify(proof));
++  process.exitCode = proof.ok ? 0 : 1;
++}

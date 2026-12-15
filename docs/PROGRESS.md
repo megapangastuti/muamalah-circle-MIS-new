@@ -1,6 +1,7 @@
 # PROGRESS — Refactoring MIS Muamalah Circle
 
 ## Fase 0 — Audit read-only (selesai, 5 Des 2026)
+
 - Laporan: `docs/REFACTORING_AUDIT.md`.
 - Sumber: `worker-v2-MCFITUR-30.js` (dikonfirmasi pemilik sebagai versi yang ter-deploy).
 - Paket Cloudflare: **Free** (dikonfirmasi pemilik).
@@ -8,6 +9,7 @@
 - Tidak ada perubahan kode, konfigurasi, KV, Notion, atau deploy.
 
 ## Keputusan
+
 - Pemilik mengizinkan penyimpanan dokumen audit di `docs/`.
 - Folder kerja dirapikan: 81 file worker lama dipindah ke `arsip/` (dilakukan oleh pemilik).
 - Repo sudah tersambung ke GitHub (branch kerja `refactor/worker-optimization`).
@@ -15,9 +17,11 @@
 - Rekomendasi format file: MCFITUR-31 dibuat sebagai **file baru** `worker-v2-MCFITUR-31.js` (salinan MCFITUR-30 + patch). `worker-v2-MCFITUR-30.js` tidak diubah dan menjadi titik rollback; Git/GitHub menyimpan riwayat, jadi file `worker-rapi-sebelum-MCFITUR-31.js` tidak wajib (menunggu persetujuan).
 
 ## Fase berikutnya (menunggu persetujuan)
+
 - **MCFITUR-31 — stabilisasi sebelum onboarding 28 relawan (Senin, 7 Des 2026):** F1, F2, F4, F5, F6, F7, F8. Rinciannya ada di `docs/REFACTORING_AUDIT.md` §5.
 
 ## Fase 0b — Verifikasi production awal (6 Des 2026)
+
 - Terverifikasi: MCFITUR-30, deployment `c70a08b2`, trafik 100%.
   - Worker: 0 error, CPU median 1,73 ms.
   - KV MTD: 49.150 baca dan 2.500 tulis (**kumulatif, bukan harian**).
@@ -32,6 +36,7 @@
 ## Fase 1 — MCFITUR-31 / T0 Baseline & harness (selesai, 6 Des 2026)
 
 **Status git (`notion-setup/`, branch `refactor/worker-optimization`, HEAD `8eb1623`)**
+
 - `worker-v2-MCFITUR-30.js` **tidak berubah** (sama dengan `HEAD`, blob `02b665f4…`, sha256 `40b42e2b…`).
 - Perubahan pengguna yang belum di-commit **dibiarkan apa adanya**:
   - `CLAUDE.md` (modified);
@@ -41,47 +46,52 @@
 
 **Draf `alat-uji/mcfitur31/` (sesi sebelumnya, belum disetujui)**
 
-| Patch di `build.js` | Status |
-|---|---|
-| F2 strict `U()` (proj, projidx, projinv) | dipakai setelah direvisi di T1 |
-| F4 `mc31Out` (401 → hentikan timer) | dipakai setelah direvisi di T5 |
-| F1 Cache API | **ditolak**; diganti opsi A di T4 |
-| F5: timer notif dihapus, ping 2 menit + jitter, idle 10 menit | **ditunda** |
-| F6 interval 60/90 dtk | **ditolak**; interval harus tetap 20/45 dtk |
-| F7 URL aset ber-versi + lewati `mcKApply` | **ditunda** |
-| F8 cache token Google | **ditunda** |
+| Patch di `build.js`                                           | Status                                      |
+| ------------------------------------------------------------- | ------------------------------------------- |
+| F2 strict `U()` (proj, projidx, projinv)                      | dipakai setelah direvisi di T1              |
+| F4 `mc31Out` (401 → hentikan timer)                           | dipakai setelah direvisi di T5              |
+| F1 Cache API                                                  | **ditolak**; diganti opsi A di T4           |
+| F5: timer notif dihapus, ping 2 menit + jitter, idle 10 menit | **ditunda**                                 |
+| F6 interval 60/90 dtk                                         | **ditolak**; interval harus tetap 20/45 dtk |
+| F7 URL aset ber-versi + lewati `mcKApply`                     | **ditunda**                                 |
+| F8 cache token Google                                         | **ditunda**                                 |
 
 **File baru (alat uji saja, bukan kode aplikasi)**
+
 - `alat-uji/mcfitur31/baseline.mjs`
 - `alat-uji/mcfitur31/run-draft-isolated.mjs`
 
 **Perintah yang dijalankan (semua offline)**
+
 - `git status` / `git diff --stat` / hash v30.
 - `node alat-uji/mcfitur31/baseline.mjs` → **17/17 sesuai harapan**. Hasil di `work/baseline-results.json`.
 - `node alat-uji/mcfitur31/run-draft-isolated.mjs` → tes draf **37/37 lulus, 2×**. Build **deterministik** (versi `0beb43176b`, hash sama). Repo tidak tersentuh.
 
 **Hitungan operasi mock KV (MCFITUR-30)**
 
-| Skenario | Hasil |
-|---|---|
-| Presence, 40 pengguna × 60 menit (ping 60 dtk) | 2.400 ping → **800 put `mc19_online`** (20/jam/pengguna), 81 get |
-| Presence dengan pindah halaman tiap menit | **1 put per ping** (60/jam) |
-| Ping lewat handler | ±9 get KV per ping; 1 put per ±3 ping; field `badges, isK, isOp, online, survey, zoom` |
-| Gabung proyek (KV sehat) | 1 put `proj:*` + 1 put `notif:*` (ketua) |
-| `Va()` | 1 get + 1 put `errors` per respons 5xx |
+| Skenario                                       | Hasil                                                                                  |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Presence, 40 pengguna × 60 menit (ping 60 dtk) | 2.400 ping → **800 put `mc19_online`** (20/jam/pengguna), 81 get                       |
+| Presence dengan pindah halaman tiap menit      | **1 put per ping** (60/jam)                                                            |
+| Ping lewat handler                             | ±9 get KV per ping; 1 put per ±3 ping; field `badges, isK, isOp, online, survey, zoom` |
+| Gabung proyek (KV sehat)                       | 1 put `proj:*` + 1 put `notif:*` (ketua)                                               |
+| `Va()`                                         | 1 get + 1 put `errors` per respons 5xx                                                 |
 
 **Bug yang tereproduksi**
+
 - **F1:** presence menulis KV.
 - **F2:** `put proj:*` gagal (atau semua `put` gagal) → API tetap `200 ok:true`, anggota tidak tersimpan. `U()` menelan error untuk 8 prefix kritis.
 - **F3:** dua isolate, gabung berselang 10 dtk → keduanya `ok:true`, satu anggota hilang.
 
 **Keterbatasan tes**
+
 - Konsistensi eventual KV antarlokasi (±60 dtk) tidak disimulasikan; hanya cache baca 30 dtk per isolate.
 - F4 di T0 hanya inventaris string. Tes runtime timer dan 401 dibuat di T5.
 - Notion, Google, dan Zoom tidak tersedia sengaja (tanpa token, jaringan diblokir).
 - `test.mjs` draf menyimpan salinan modul worker di folder temp OS (`mcfitur31-test`). Sudah dibersihkan setelah dijalankan.
 
 **Temuan tak terduga**
+
 - Satu alamat email pribadi ditanam di kode (`W:611`, konstanta `Tt`).
   - Dipakai sebagai penerima tetap notifikasi Koordinator (`W:7779`, `W:10413`). Juga ada di worker lama.
   - Konsekuensi: alat privasi sesi menolak perintah shell yang menyalin file worker.
@@ -93,20 +103,23 @@
 Status: **Ready for Testing (lokal)**. Build T1 adalah **artefak antara, bukan kandidat rilis**. Rilis F2 baru boleh setelah T1+T2+T3 lulus bersama. Tidak ada deploy, commit, atau akses KV/Notion production.
 
 ### Baseline
+
 - `worker-v2-MCFITUR-30.js` sha256 `40b42e2b1149f002…` dicek di awal dan akhir setiap run tes. Hasilnya sama; file tidak berubah.
 - Perubahan pengguna (`CLAUDE.md`, `docs/notes1.md`) tidak disentuh.
 
 ### File diubah
-| File | Perubahan |
-|---|---|
-| `alat-uji/mcfitur31/build.js` | ditulis ulang: hanya patch T1 (server). Keluaran ke temp OS. Deterministik. |
-| `alat-uji/mcfitur31/test.mjs` | ditulis ulang: 84 cek T1 (v30 vs T1, handler sungguhan) + 9 SKIPPED beralasan |
-| `alat-uji/mcfitur31/build.draft.js`, `test.draft.mjs` | **baru**: salinan draf lama, diberi header "referensi saja". Tidak ada kerja yang dibuang. |
-| `alat-uji/mcfitur31/run-draft-isolated.mjs` | memakai pasangan `*.draft.*` dan ikut membersihkan folder temp `mcfitur31-test` |
-| `alat-uji/mcfitur31/baseline.mjs` | hanya label cek determinisme |
-| `docs/IMPLEMENTATION_PLAN.md`, `docs/PROGRESS.md`, `docs/REFACTORING_AUDIT.md` | dokumentasi |
+
+| File                                                                           | Perubahan                                                                                  |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `alat-uji/mcfitur31/build.js`                                                  | ditulis ulang: hanya patch T1 (server). Keluaran ke temp OS. Deterministik.                |
+| `alat-uji/mcfitur31/test.mjs`                                                  | ditulis ulang: 84 cek T1 (v30 vs T1, handler sungguhan) + 9 SKIPPED beralasan              |
+| `alat-uji/mcfitur31/build.draft.js`, `test.draft.mjs`                          | **baru**: salinan draf lama, diberi header "referensi saja". Tidak ada kerja yang dibuang. |
+| `alat-uji/mcfitur31/run-draft-isolated.mjs`                                    | memakai pasangan `*.draft.*` dan ikut membersihkan folder temp `mcfitur31-test`            |
+| `alat-uji/mcfitur31/baseline.mjs`                                              | hanya label cek determinisme                                                               |
+| `docs/IMPLEMENTATION_PLAN.md`, `docs/PROGRESS.md`, `docs/REFACTORING_AUDIT.md` | dokumentasi                                                                                |
 
 ### Patch T1 (di build worker, ±49 baris ditambah / 9 diganti; frontend tidak berubah)
+
 1. `U()`:
    - Kunci strict yang gagal ditulis melempar error 503 `kvFail`.
    - Setiap kegagalan menandai `mc31KvFailAt`.
@@ -117,45 +130,49 @@ Status: **Ready for Testing (lokal)**. Build T1 adalah **artefak antara, bukan k
 5. `mc23JoinProj` + keputusan `daftar` (`Ps`): kegagalan tulis proyek dilaporkan sebagai `warnings` dan `joinFailed` (field tambahan, hanya muncul bila ada kegagalan).
 
 ### Audit call-site kunci strict
-| Area / fungsi | Kunci | Penanganan T1 |
-|---|---|---|
-| Buat proyek `os` (`W:5658`) | `proj:` → `projidx` | 503; partial bila `projidx` gagal (→ T2) |
-| Gabung via undangan `os` (`W:5692/5711`) | `proj:` | 503, notifikasi "bergabung" tidak terkirim |
-| Proyek lain `os` `b()` (`W:5727`, dipakai `mc28Pj`/`mcPjX`): tim, tugas, forum, dsb. | `proj:` | 503 lewat handler global |
-| Undangan reset `os` (`W:5898–5909`) | delete `projinv:` lama → put baru → `proj:` | 503; **partial: token lama sudah terhapus** (→ T2) |
-| `mcXMark`/`mcPjX` (`W:4404–4560`) | `pjreg:`, `proj:` | 503 |
-| Acara publik `mcAcaraApi` (`W:4769`) | `pjreg:` | 503; kode pendaftaran tidak diberikan |
-| Agenda proyek `mcPjRapatSave` (`W:4188`) | `proj:` | pemanggil (`W:14998`) sudah menangkap error → peringatan eksplisit di respons (tidak diubah) |
-| Vol `ws` (`W:8793/8825/8855`) | `proj:`, `vrep:`, `vrepidx` | 503; partial bila `vrepidx` gagal (→ T2) |
-| Daftar publik `Ss` (`W:9427–9429`) | `daftar:` → `daftaridx` | 503; partial bila indeks gagal (→ T2) |
-| Keputusan daftar `Ps` (`W:9536`) + `mc23JoinProj` (`W:9341`) | `daftar:`, `proj:` | keputusan gagal → 503; gabung proyek gagal → `warnings` |
-| Proyek "web" `zs` (`W:11869–11913`) | `proj:`, `projidx`, `projtrash` | 503; hapus/pulihkan bisa parsial (→ T2) |
-| Akses halaman `Fs` (`W:12211/12258`) | `aksesreq:`, `aksesreqidx` | 503; keputusan "setujui" menulis `access_cfg` **sebelum** `aksesreq:` (→ T2) |
-| Akun `ss` (`W:3665/3827`) | `accreq:`, `accreqidx` | 503; pada keputusan, **notifikasi `Q` dikirim sebelum simpan** (→ T2) |
-| Form link berbagi `/s/<id>` `Ys` (`W:12515`) | `proj:` | 503 text/plain lewat handler global (tidak ada tes otomatis; tes manual) |
-| Cron `scheduled` (semua job, termasuk `mcPjDaily`) | — | **tidak ada penulis kunci strict** (diverifikasi kode dan tes). Setiap job tetap `.catch(Va)`; `Va` kini tidak menulis saat KV gagal. Tidak ada retry baru. |
-| `waitUntil` (`W:10129/13464/13467/13648`) | — | tidak ada kunci strict |
-| Kendali restore (`mcKCfgKeys`) | — | tidak ada kunci strict |
+
+| Area / fungsi                                                                        | Kunci                                       | Penanganan T1                                                                                                                                               |
+| ------------------------------------------------------------------------------------ | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Buat proyek `os` (`W:5658`)                                                          | `proj:` → `projidx`                         | 503; partial bila `projidx` gagal (→ T2)                                                                                                                    |
+| Gabung via undangan `os` (`W:5692/5711`)                                             | `proj:`                                     | 503, notifikasi "bergabung" tidak terkirim                                                                                                                  |
+| Proyek lain `os` `b()` (`W:5727`, dipakai `mc28Pj`/`mcPjX`): tim, tugas, forum, dsb. | `proj:`                                     | 503 lewat handler global                                                                                                                                    |
+| Undangan reset `os` (`W:5898–5909`)                                                  | delete `projinv:` lama → put baru → `proj:` | 503; **partial: token lama sudah terhapus** (→ T2)                                                                                                          |
+| `mcXMark`/`mcPjX` (`W:4404–4560`)                                                    | `pjreg:`, `proj:`                           | 503                                                                                                                                                         |
+| Acara publik `mcAcaraApi` (`W:4769`)                                                 | `pjreg:`                                    | 503; kode pendaftaran tidak diberikan                                                                                                                       |
+| Agenda proyek `mcPjRapatSave` (`W:4188`)                                             | `proj:`                                     | pemanggil (`W:14998`) sudah menangkap error → peringatan eksplisit di respons (tidak diubah)                                                                |
+| Vol `ws` (`W:8793/8825/8855`)                                                        | `proj:`, `vrep:`, `vrepidx`                 | 503; partial bila `vrepidx` gagal (→ T2)                                                                                                                    |
+| Daftar publik `Ss` (`W:9427–9429`)                                                   | `daftar:` → `daftaridx`                     | 503; partial bila indeks gagal (→ T2)                                                                                                                       |
+| Keputusan daftar `Ps` (`W:9536`) + `mc23JoinProj` (`W:9341`)                         | `daftar:`, `proj:`                          | keputusan gagal → 503; gabung proyek gagal → `warnings`                                                                                                     |
+| Proyek "web" `zs` (`W:11869–11913`)                                                  | `proj:`, `projidx`, `projtrash`             | 503; hapus/pulihkan bisa parsial (→ T2)                                                                                                                     |
+| Akses halaman `Fs` (`W:12211/12258`)                                                 | `aksesreq:`, `aksesreqidx`                  | 503; keputusan "setujui" menulis `access_cfg` **sebelum** `aksesreq:` (→ T2)                                                                                |
+| Akun `ss` (`W:3665/3827`)                                                            | `accreq:`, `accreqidx`                      | 503; pada keputusan, **notifikasi `Q` dikirim sebelum simpan** (→ T2)                                                                                       |
+| Form link berbagi `/s/<id>` `Ys` (`W:12515`)                                         | `proj:`                                     | 503 text/plain lewat handler global (tidak ada tes otomatis; tes manual)                                                                                    |
+| Cron `scheduled` (semua job, termasuk `mcPjDaily`)                                   | —                                           | **tidak ada penulis kunci strict** (diverifikasi kode dan tes). Setiap job tetap `.catch(Va)`; `Va` kini tidak menulis saat KV gagal. Tidak ada retry baru. |
+| `waitUntil` (`W:10129/13464/13467/13648`)                                            | —                                           | tidak ada kunci strict                                                                                                                                      |
+| Kendali restore (`mcKCfgKeys`)                                                       | —                                           | tidak ada kunci strict                                                                                                                                      |
 
 ### Sebelum → sesudah (mock, handler sungguhan)
-| Skenario | v30 | T1 |
-|---|---|---|
-| Gabung, KV sehat | 200 `{ok,joined,id}`, 8 get / 2 put | identik (8 get / 2 put) |
-| Gabung, `proj:` gagal | 200 `ok:true`, anggota hilang | 503 `{error}`, tidak ada notif, tidak ada tulis `errors` |
-| Semua tulis gagal (kuota habis) | 200 `ok:true` | 503 |
-| Buat proyek, `proj:` gagal | `ok:true`, indeks menunjuk proyek yang tidak ada | 503, indeks tidak disentuh |
-| Daftar publik / akses halaman / akun / laporan relawan / acara publik gagal | `ok:true`, data hilang | 503 |
-| Keputusan daftar, gabung proyek gagal | `ok:true`, gagal diam-diam | 200 + `warnings` + `joinFailed` |
-| Validasi (400), tanpa sesi (401), tanpa `X-MC` (400), token salah (400) | — | body dan status identik |
-| `Va()` setelah tulis gagal | 1 get + 1 put (gagal) per 5xx | 0 operasi selama 60 dtk |
+
+| Skenario                                                                    | v30                                              | T1                                                       |
+| --------------------------------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------- |
+| Gabung, KV sehat                                                            | 200 `{ok,joined,id}`, 8 get / 2 put              | identik (8 get / 2 put)                                  |
+| Gabung, `proj:` gagal                                                       | 200 `ok:true`, anggota hilang                    | 503 `{error}`, tidak ada notif, tidak ada tulis `errors` |
+| Semua tulis gagal (kuota habis)                                             | 200 `ok:true`                                    | 503                                                      |
+| Buat proyek, `proj:` gagal                                                  | `ok:true`, indeks menunjuk proyek yang tidak ada | 503, indeks tidak disentuh                               |
+| Daftar publik / akses halaman / akun / laporan relawan / acara publik gagal | `ok:true`, data hilang                           | 503                                                      |
+| Keputusan daftar, gabung proyek gagal                                       | `ok:true`, gagal diam-diam                       | 200 + `warnings` + `joinFailed`                          |
+| Validasi (400), tanpa sesi (401), tanpa `X-MC` (400), token salah (400)     | —                                                | body dan status identik                                  |
+| `Va()` setelah tulis gagal                                                  | 1 get + 1 put (gagal) per 5xx                    | 0 operasi selama 60 dtk                                  |
 
 ### Hasil tes (dijalankan)
+
 - `node alat-uji/mcfitur31/test.mjs` → **84 lulus, 0 gagal, 9 SKIPPED** (F1, F4, F5, F6, F7, F8, T2, T3: belum disetujui atau ditunda).
 - `baseline.mjs` → 17/17. `run-draft-isolated.mjs` → 37/37 ×2, deterministik.
 - `node --check` pada build T1 → OK.
 - Build T1 deterministik: sha256 `161d5109b5fb…`, 1.351.716 byte. Folder temp bersih setelah run; tidak ada `worker-v2-MCFITUR-31.js` di repo.
 
 ### Keadaan parsial yang TERSISA (didokumentasikan, tidak diperbaiki di T1, tanpa klaim atomik)
+
 - Rekaman tersimpan tetapi indeks gagal (`proj`/`projidx`, `daftar`/`daftaridx`, `vrep`/`vrepidx`, `accreq`/`accreqidx`, `aksesreq`/`aksesreqidx`). Pengguna melihat 503, padahal rekaman ada tetapi tidak terdaftar di indeks. Kirim ulang bisa membuat **duplikat**. Pesan error sengaja meminta muat ulang dan pemeriksaan dulu.
 - Reset undangan: token lama dihapus sebelum token baru tersimpan.
 - Hapus/pulihkan proyek: 3 kunci berurutan.
@@ -165,6 +182,7 @@ Status: **Ready for Testing (lokal)**. Build T1 adalah **artefak antara, bukan k
 - Race condition (lost update antar-isolate dalam 30 dtk): **masih terjadi** (tes karakterisasi). T1 tidak memperbaikinya; mitigasinya operasional (T6).
 
 ### Temuan baru (di luar lingkup T1, belum diubah)
+
 - `/api/me` menulis `seen:<email>` langsung tanpa `catch` (`W:13630`; paling banyak 1× per 6 jam per pengguna, jadi pasti terjadi pada login pertama tiap relawan). Saat kuota tulis habis, kemungkinan besar `/api/me` (boot aplikasi) gagal 500 bagi semua pengguna. **Risiko P0 untuk onboarding, belum diuji otomatis.** Perlu persetujuan terpisah: bungkus `catch` atau tulis sekali per hari.
 - Utang teknis konfigurasi & privasi: alamat email penerima tetap notifikasi Koordinator ditanam di kode (konstanta `Tt`). **Tidak diubah** dan tidak disalin ke dokumen ini. Pemindahan ke konfigurasi perlu keputusan pemilik.
 
@@ -173,6 +191,7 @@ Status: **Ready for Testing (lokal)**. Build T1 adalah **artefak antara, bukan k
 Status: **Ready for Testing (lokal)**. Build kumulatif T1+T2 = **artefak antara, bukan kandidat rilis**. Rilis F2 menunggu T3. Tidak ada deploy, commit, atau akses KV/Notion production.
 
 ### Verifikasi lanjutan T1 (sebelum T2)
+
 - Baseline 17/17 dan T1 84/84 lulus ulang sebelum perubahan apa pun.
 - `Va()`:
   - Penekanan 60 dtk bersifat **per isolate** (variabel modul `mc31KvFailAt`), **bukan global**. Isolate lain tetap bisa menulis `errors` sekali sebelum menandai dirinya sendiri.
@@ -180,45 +199,50 @@ Status: **Ready for Testing (lokal)**. Build kumulatif T1+T2 = **artefak antara,
 - `warnings`/`joinFailed` (T1): frontend `#/pendaftaran` memanggil `daftar/<id>/decide` dan **mengabaikan isi respons**, jadi tindak lanjutnya di T3.
 
 ### File diubah (T2)
-| File | Perubahan |
-|---|---|
-| `alat-uji/mcfitur31/build.js` | `patchServerT2` (15 patch, masing-masing harus cocok tepat 1×) setelah `patchServer`; `STAGE = "T2"`; konstanta pesan |
+
+| File                          | Perubahan                                                                                                                                                                                            |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `alat-uji/mcfitur31/build.js` | `patchServerT2` (15 patch, masing-masing harus cocok tepat 1×) setelah `patchServer`; `STAGE = "T2"`; konstanta pesan                                                                                |
 | `alat-uji/mcfitur31/test.mjs` | +82 cek T2/F15. Mock KV kini punya `failDelete` dan log urutan operasi. Ada build T1-saja sebagai pembanding. 3 asersi parsial T1 diperketat (wajib `partial:true`). Hasil di `work/t2-results.json` |
-| `docs/*.md` | dokumentasi |
+| `docs/*.md`                   | dokumentasi                                                                                                                                                                                          |
 
 Diff build terhadap v30: ±144 baris ditambah / 61 diganti; hanya server, frontend byte-identik. sha256 build `92d4d883e4e1…`, 1.354.687 byte.
 
 ### Matriks operasi multi-kunci
-| Operasi (handler) | Sumber kebenaran | Urutan v30 → T2 | Keadaan bila gagal (T2) | Aman diulang? |
-|---|---|---|---|---|
-| Buat proyek (`os`, `POST /api/projects`) | `proj:<id>` | `proj` → `projidx` → notif (sama) | gagal `proj`: tidak ada yang tersimpan, 503. Gagal `projidx`: proyek ada tetapi tidak di daftar, **503 `partial`**, tanpa notif | **Tidak** (membuat proyek kedua) |
-| Gabung via undangan (`os` gabung) | `proj:<id>` | `proj` → notif (`.catch`) | gagal `proj`: 503, tanpa notif | Ya (cek anggota dulu) |
-| Daftar publik (`Ss`) | `daftar:<id>` | `daftar` → `daftaridx` → `daftar_ip` (langsung) → email → notif | gagal indeks: **503 `partial`**. Penghitung `daftar_ip` tidak bertambah (F16) | **Tidak**: kirim ulang = duplikat (terbukti di tes) |
-| Laporan relawan (`ws`) | `vrep:<id>` | `vrep` → `vrepidx` → notif | indeks gagal: **503 `partial`**, tanpa notif | Tidak (duplikat) |
-| Request akun (`ss` POST) | `accreq:<id>` | `accreq` → `accreqidx` → notif | indeks gagal: **503 `partial`** | Tidak (duplikat) |
-| Pengajuan akses (`Fs` POST) | `aksesreq:<id>` | `aksesreq` → `aksesreqidx` → notif | indeks gagal: **503 `partial`**; cek "masih menunggu" tidak melihat rekaman yatim | Tidak (duplikat) |
-| Reset undangan (`os` invite) | `proj.invite.token` | v30: **del lama** → put baru → `proj`; T2: put baru → `proj` → del lama | put baru gagal: 503, link lama tetap hidup. `proj` gagal: 503, link lama hidup, token baru yatim ditolak. Del lama gagal: 200, kunci lama tersisa tetapi ditolak | Ya |
-| Hapus proyek (`zs` delete) | `proj.deletedAt` + 2 daftar | v30: `proj` → `projidx` → `projtrash`; T2: `projtrash` → `proj` → `projidx` | semua langkah: proyek tetap terlihat di salah satu daftar. Langkah 3 gagal = `partial` | Ya (diuji berulang) |
-| Pulihkan proyek (`zs` restore) | sama | v30: `proj` → `projidx` → `projtrash`; T2: `projidx` → `proj` → `projtrash` | langkah 1: 503 tanpa perubahan. Langkah 2: `partial`, terlihat di kedua daftar. Langkah 3: 200 + `warnings` | Ya (diuji berulang) |
-| Keputusan pendaftaran (`Ps`) | `daftar:<id>`.status | `daftar` → `proj` per program → email (sama) | gagal `daftar`: 503. Gagal `proj`: 200 + `warnings`/`joinFailed` (T1) | Keputusan tidak bisa diulang ("sudah diputuskan"); gabung ditambahkan manual lewat Tim |
-| Keputusan akun (`ss` setujui/tolak/aktif/cabut) | `accreq:<id>`.status (menentukan tampilan info akun) | v30: **notif → simpan**; T2: simpan → notif | gagal simpan: 503, **tanpa notif**. Notif gagal: tetap 200 | Ya (status ditulis ulang, notif dikirim lagi) |
-| Keputusan akses halaman (`Fs` decide) | `access_cfg` (otorisasi) + `aksesreq:<id>` | v30: **`access_cfg` → `aksesreq`** → email → notif; T2: `aksesreq` → `access_cfg` → email → notif | gagal `aksesreq`: 503, tanpa akses. Gagal `access_cfg`: **503 `partial`**, status Disetujui, **tanpa akses**, tanpa notif | Tidak bisa diulang dari UI ("sudah diputuskan"); pemulihan manual |
-| Form link berbagi `/s/<id>` (`Ys`) | `proj:<id>` | `proj` → notif (sama) | 503 text/plain (v30: redirect `?ok=1` palsu) | Ya |
-| `/api/me` (F15) | — (`seen:` hanya metadata) | sama; tulis `seen:` kini terisolasi | `/api/me` tetap 200 | n/a |
-| Cron / `waitUntil` | — | tidak ada penulis kunci strict (T1) | — | — |
+
+| Operasi (handler)                               | Sumber kebenaran                                     | Urutan v30 → T2                                                                                   | Keadaan bila gagal (T2)                                                                                                                                          | Aman diulang?                                                                          |
+| ----------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Buat proyek (`os`, `POST /api/projects`)        | `proj:<id>`                                          | `proj` → `projidx` → notif (sama)                                                                 | gagal `proj`: tidak ada yang tersimpan, 503. Gagal `projidx`: proyek ada tetapi tidak di daftar, **503 `partial`**, tanpa notif                                  | **Tidak** (membuat proyek kedua)                                                       |
+| Gabung via undangan (`os` gabung)               | `proj:<id>`                                          | `proj` → notif (`.catch`)                                                                         | gagal `proj`: 503, tanpa notif                                                                                                                                   | Ya (cek anggota dulu)                                                                  |
+| Daftar publik (`Ss`)                            | `daftar:<id>`                                        | `daftar` → `daftaridx` → `daftar_ip` (langsung) → email → notif                                   | gagal indeks: **503 `partial`**. Penghitung `daftar_ip` tidak bertambah (F16)                                                                                    | **Tidak**: kirim ulang = duplikat (terbukti di tes)                                    |
+| Laporan relawan (`ws`)                          | `vrep:<id>`                                          | `vrep` → `vrepidx` → notif                                                                        | indeks gagal: **503 `partial`**, tanpa notif                                                                                                                     | Tidak (duplikat)                                                                       |
+| Request akun (`ss` POST)                        | `accreq:<id>`                                        | `accreq` → `accreqidx` → notif                                                                    | indeks gagal: **503 `partial`**                                                                                                                                  | Tidak (duplikat)                                                                       |
+| Pengajuan akses (`Fs` POST)                     | `aksesreq:<id>`                                      | `aksesreq` → `aksesreqidx` → notif                                                                | indeks gagal: **503 `partial`**; cek "masih menunggu" tidak melihat rekaman yatim                                                                                | Tidak (duplikat)                                                                       |
+| Reset undangan (`os` invite)                    | `proj.invite.token`                                  | v30: **del lama** → put baru → `proj`; T2: put baru → `proj` → del lama                           | put baru gagal: 503, link lama tetap hidup. `proj` gagal: 503, link lama hidup, token baru yatim ditolak. Del lama gagal: 200, kunci lama tersisa tetapi ditolak | Ya                                                                                     |
+| Hapus proyek (`zs` delete)                      | `proj.deletedAt` + 2 daftar                          | v30: `proj` → `projidx` → `projtrash`; T2: `projtrash` → `proj` → `projidx`                       | semua langkah: proyek tetap terlihat di salah satu daftar. Langkah 3 gagal = `partial`                                                                           | Ya (diuji berulang)                                                                    |
+| Pulihkan proyek (`zs` restore)                  | sama                                                 | v30: `proj` → `projidx` → `projtrash`; T2: `projidx` → `proj` → `projtrash`                       | langkah 1: 503 tanpa perubahan. Langkah 2: `partial`, terlihat di kedua daftar. Langkah 3: 200 + `warnings`                                                      | Ya (diuji berulang)                                                                    |
+| Keputusan pendaftaran (`Ps`)                    | `daftar:<id>`.status                                 | `daftar` → `proj` per program → email (sama)                                                      | gagal `daftar`: 503. Gagal `proj`: 200 + `warnings`/`joinFailed` (T1)                                                                                            | Keputusan tidak bisa diulang ("sudah diputuskan"); gabung ditambahkan manual lewat Tim |
+| Keputusan akun (`ss` setujui/tolak/aktif/cabut) | `accreq:<id>`.status (menentukan tampilan info akun) | v30: **notif → simpan**; T2: simpan → notif                                                       | gagal simpan: 503, **tanpa notif**. Notif gagal: tetap 200                                                                                                       | Ya (status ditulis ulang, notif dikirim lagi)                                          |
+| Keputusan akses halaman (`Fs` decide)           | `access_cfg` (otorisasi) + `aksesreq:<id>`           | v30: **`access_cfg` → `aksesreq`** → email → notif; T2: `aksesreq` → `access_cfg` → email → notif | gagal `aksesreq`: 503, tanpa akses. Gagal `access_cfg`: **503 `partial`**, status Disetujui, **tanpa akses**, tanpa notif                                        | Tidak bisa diulang dari UI ("sudah diputuskan"); pemulihan manual                      |
+| Form link berbagi `/s/<id>` (`Ys`)              | `proj:<id>`                                          | `proj` → notif (sama)                                                                             | 503 text/plain (v30: redirect `?ok=1` palsu)                                                                                                                     | Ya                                                                                     |
+| `/api/me` (F15)                                 | — (`seen:` hanya metadata)                           | sama; tulis `seen:` kini terisolasi                                                               | `/api/me` tetap 200                                                                                                                                              | n/a                                                                                    |
+| Cron / `waitUntil`                              | —                                                    | tidak ada penulis kunci strict (T1)                                                               | —                                                                                                                                                                | —                                                                                      |
 
 **Risiko konkuren (tidak diperbaiki; KV tanpa transaksi/CAS):**
-- Semua operasi di atas melakukan baca-ubah-tulis seluruh dokumen (`proj`, indeks, `access_cfg`). Dua penulis dalam ±30–60 dtk bisa saling menimpa (*last-write-wins*).
+
+- Semua operasi di atas melakukan baca-ubah-tulis seluruh dokumen (`proj`, indeks, `access_cfg`). Dua penulis dalam ±30–60 dtk bisa saling menimpa (_last-write-wins_).
 - Reset undangan bersamaan: hanya token yang tercatat di proyek yang berlaku (terbukti di tes). Admin yang "kalah" melihat link yang tidak berlaku.
 - **Temuan baru F19:** wrapper `Ui()` melewati tulis bila nilainya sama dengan cache isolate (`W:11324–11331`). Isolate dengan cache basi bisa membalas `ok:true` tanpa menulis apa pun. Terbukti di tes: "Pulihkan" dari isolate basi ≤30 dtk setelah hapus di isolate lain → 200 `ok:true`, padahal proyek tetap di Sampah. Ini terjadi di v30 maupun T2, dan terkait F3b yang ditunda.
 
 ### Respons API yang berubah (semua aditif)
+
 - `partial: true` pada 503 untuk kegagalan parsial. Field `error` tetap ada (kontrak `{error}`).
 - `warnings: [..]` pada pulihkan proyek bila pembersihan Sampah gagal.
 - Pesan baru: parsial umum, hapus parsial, pulihkan parsial, akses halaman parsial (lihat `build.js`).
 - Jalur sukses: respons identik dengan v30.
 
 ### F15 — keputusan & bukti
+
 - `seen:` dibaca dan ditulis **hanya** di `/api/me` (`W:13627–13630`); frontend memakai `lastSeen` hanya untuk sapaan selamat datang dan "pembaruan sejak kunjungan terakhir". Tidak dipakai untuk autentikasi, otorisasi, presensi, atau keamanan. **Syarat terpenuhi → diimplementasikan.**
 - Bug tereproduksi di v30: tulis `seen:` gagal → `/api/me` **500**, begitu juga bila semua tulis gagal.
 - Hasil T2:
@@ -228,9 +252,10 @@ Diff build terhadap v30: ±144 baris ditambah / 61 diganti; hanya server, fronte
   - KV sehat: 11 get / 1 put, sama dengan v30.
 
 ### F16 & F17 — definisi (tidak diimplementasikan)
+
 - **F16:** tulis KV langsung di luar `U()` tanpa penanganan error, **setelah** data utama tersimpan, sehingga sukses berubah menjadi 500.
   - Kasus utama: penghitung `daftar_ip:<ip>:<tanggal>` (`W:9429`). Ini **pembatas laju anti-penyalahgunaan** (maks. 5 pendaftaran/IP/hari, `W:9391–9394`), jadi tidak boleh diabaikan diam-diam.
-  - Usulan: naikkan penghitung **sebelum** menyimpan pendaftaran (*fail-closed*: bila gagal, 503 sebelum ada data). Konsekuensinya, satu slot terpakai walau penyimpanan gagal. Perlu persetujuan.
+  - Usulan: naikkan penghitung **sebelum** menyimpan pendaftaran (_fail-closed_: bila gagal, 503 sebelum ada data). Konsekuensinya, satu slot terpakai walau penyimpanan gagal. Perlu persetujuan.
   - Interaksi dengan T2: pada kegagalan indeks parsial, penghitung tidak bertambah (terukur di tes).
 - **F17:** privasi log dan utang konfigurasi.
   - (a) v30 mencatat kunci KV penuh termasuk alamat email; T1 sudah memperbaikinya di `U()`, tetapi `console.error(t)` untuk error lain masih bisa memuat pesan mentah.
@@ -238,26 +263,29 @@ Diff build terhadap v30: ±144 baris ditambah / 61 diganti; hanya server, fronte
   - Bukan bagian T2. Usulan: audit log terpisah dan keputusan pemilik soal konfigurasi.
 
 ### Prosedur pemulihan (lokal, untuk Koordinator/pengembang; **jangan dijalankan ke production tanpa persetujuan**)
+
 Petunjuk umum:
+
 - Respons `partial:true` berarti data **sudah tersimpan sebagian**. Jangan kirim ulang formulir.
 - Log Worker (Cloudflare → Workers → Logs) mencatat `PARTIAL <kunci-rekaman>`, berisi ID acak tanpa data pribadi.
 - Pemeriksaan KV dilakukan lewat Cloudflare → Storage & Databases → KV → namespace → cari kunci. **Hanya baca**, kecuali langkah di bawah menyatakan lain.
 
-| Kasus | Cara mengenali | Cara memastikan | Aman diulang | Jangan |
-|---|---|---|---|---|
+| Kasus                                                                          | Cara mengenali                                                              | Cara memastikan                                                           | Aman diulang                                                                                      | Jangan                                                                 |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | Rekaman ada, indeks hilang (proyek, pendaftaran, laporan, request akun, akses) | pesan "sudah tersimpan … jangan kirim ulang"; log `PARTIAL proj:/daftar:/…` | kunci rekaman ada, ID-nya tidak ada di indeks (`projidx`, `daftaridx`, …) | menambahkan ID ke array indeks secara manual, **satu kali**, setelah membaca nilai indeks terbaru | mengirim ulang formulir (duplikat); menimpa indeks dengan salinan lama |
-| Pendaftaran diterima tetapi relawan belum masuk proyek | respons `warnings`/`joinFailed` (T3 akan menampilkannya) | buka proyek → tab Tim | tambah anggota lewat menu Tim | memutuskan ulang (ditolak sistem) |
-| Hapus proyek parsial | pesan "masih tampil di daftar … aman diulang" | proyek tampil di daftar **dan** Sampah | tekan Hapus lagi setelah beberapa menit | mengedit `projidx`/`projtrash` manual |
-| Pulihkan parsial | pesan "masih bertanda terhapus … aman diulang" | tampil di daftar dan Sampah | tekan Pulihkan lagi | menekan Hapus |
-| Pulihkan "berhasil" tetapi proyek masih di Sampah (F19) | proyek tidak kembali | buka Sampah | tunggu ±1 menit, lalu Pulihkan lagi | — |
-| Reset undangan gagal | 503 saat menekan "buat link baru" | link lama masih bisa dibuka | buat link baru lagi | membagikan link dari percobaan yang gagal |
-| Keputusan akses halaman parsial | pesan "Disetujui, tetapi hak akses belum diterapkan" | anggota belum melihat halaman itu | beri akses manual di menu Hak Akses, lalu beri tahu anggota | menyetujui ulang (ditolak sistem) |
-| Keputusan akun gagal | 503 | status request masih "menunggu" | ulangi keputusan | — |
-| Notifikasi gagal setelah simpan | respons sukses, anggota tidak menerima notif | data tersimpan | beri tahu manual (WA) | mengulang keputusan hanya demi notif |
+| Pendaftaran diterima tetapi relawan belum masuk proyek                         | respons `warnings`/`joinFailed` (T3 akan menampilkannya)                    | buka proyek → tab Tim                                                     | tambah anggota lewat menu Tim                                                                     | memutuskan ulang (ditolak sistem)                                      |
+| Hapus proyek parsial                                                           | pesan "masih tampil di daftar … aman diulang"                               | proyek tampil di daftar **dan** Sampah                                    | tekan Hapus lagi setelah beberapa menit                                                           | mengedit `projidx`/`projtrash` manual                                  |
+| Pulihkan parsial                                                               | pesan "masih bertanda terhapus … aman diulang"                              | tampil di daftar dan Sampah                                               | tekan Pulihkan lagi                                                                               | menekan Hapus                                                          |
+| Pulihkan "berhasil" tetapi proyek masih di Sampah (F19)                        | proyek tidak kembali                                                        | buka Sampah                                                               | tunggu ±1 menit, lalu Pulihkan lagi                                                               | —                                                                      |
+| Reset undangan gagal                                                           | 503 saat menekan "buat link baru"                                           | link lama masih bisa dibuka                                               | buat link baru lagi                                                                               | membagikan link dari percobaan yang gagal                              |
+| Keputusan akses halaman parsial                                                | pesan "Disetujui, tetapi hak akses belum diterapkan"                        | anggota belum melihat halaman itu                                         | beri akses manual di menu Hak Akses, lalu beri tahu anggota                                       | menyetujui ulang (ditolak sistem)                                      |
+| Keputusan akun gagal                                                           | 503                                                                         | status request masih "menunggu"                                           | ulangi keputusan                                                                                  | —                                                                      |
+| Notifikasi gagal setelah simpan                                                | respons sukses, anggota tidak menerima notif                                | data tersimpan                                                            | beri tahu manual (WA)                                                                             | mengulang keputusan hanya demi notif                                   |
 
-Keterbatasan: KV bersifat *eventually consistent* (±60 dtk antarlokasi). Menunggu sebentar membantu, tetapi **tidak menjamin** konsistensi.
+Keterbatasan: KV bersifat _eventually consistent_ (±60 dtk antarlokasi). Menunggu sebentar membantu, tetapi **tidak menjamin** konsistensi.
 
 ### Hasil tes (dijalankan, offline, mock)
+
 - `node alat-uji/mcfitur31/test.mjs` → **166 lulus, 0 gagal, 10 SKIPPED** (F1, F4, F5, F6, F7, F8, F16, F18, T3: belum disetujui atau ditunda).
 - `baseline.mjs` 17/17. `run-draft-isolated.mjs` 37/37 ×2, deterministik.
 - `node --check` OK. sha256 v30 `40b42e2b…` sama sebelum dan sesudah. Folder temp bersih.
@@ -277,12 +305,14 @@ Keterbatasan: KV bersifat *eventually consistent* (±60 dtk antarlokasi). Menung
   - `/api/me` 11/1/0
 
 ### Tes manual wajib (tambahan)
+
 - Hapus → Pulihkan proyek uji di browser: muncul di Sampah, lalu kembali ke daftar.
 - Reset link undangan: link lama ditolak, link baru bisa dipakai.
 - Keputusan request akun dan pengajuan akses: notifikasi diterima pemohon.
 - Form `/s/<id>`: catatan tersimpan (jalur sukses).
 
 ### Rollback
+
 Tempel ulang `worker-v2-MCFITUR-30.js` atau pakai Cloudflare → Deployments → `c70a08b2`. Tidak ada format kunci baru atau migrasi, jadi data kompatibel dua arah.
 
 ## Fase 1 — MCFITUR-31 / T3 F2c penanganan error frontend + investigasi F19 read-only (diimplementasikan & teruji lokal, 6 Des 2026)
@@ -290,6 +320,7 @@ Tempel ulang `worker-v2-MCFITUR-30.js` atau pakai Cloudflare → Deployments →
 Status: **Ready for Testing (lokal)**. Build kumulatif T1+T2+T3 = artefak antara, **bukan kandidat rilis**. Tanpa deploy, commit, KV/Notion production, atau konfigurasi baru. F19/T2b **tidak** diimplementasikan.
 
 ### Verifikasi sebelum T3
+
 - `worker-v2-MCFITUR-30.js` sha256 `40b42e2b…4dc7` (1.349.548 byte) sama sebelum dan sesudah semua run.
 - Hasil awal:
   - `baseline.mjs` 17/17;
@@ -298,54 +329,58 @@ Status: **Ready for Testing (lokal)**. Build kumulatif T1+T2+T3 = artefak antara
   - build T1+T2 `92d4d883…`.
 
 ### File diubah / baru (T3)
-| File | Perubahan |
-|---|---|
-| `alat-uji/mcfitur31/build.js` | `STAGE="T3"`, `patchServerT3` (form `/s/`), `patchClientT3` + `loadClientPatches` (menerapkan `t3-client.patch.txt` ke blob `Fn`), `writeBlob` (gzip level 9, lebar chunk asli), konstanta `UNKNOWN_MSG` dan `SHARE_FAIL_MSG` |
-| `alat-uji/mcfitur31/t3-client.patch.txt` (baru) | 29 patch `app.js`; setiap patch harus cocok tepat 1× |
-| `alat-uji/mcfitur31/fnsandbox.mjs` (baru) | sandbox `node:vm` untuk fungsi asli `app.js` |
-| `alat-uji/mcfitur31/test-t3.mjs` (baru) | 111 cek runtime |
-| `alat-uji/mcfitur31/test.mjs` | cek blob → `Fn` = v30 + **hanya** patch T3; cek `/s/` → halaman HTML 503 + guard; tanda stage T3; SKIP "T3" dihapus |
-| `alat-uji/mcfitur31/f19-measure.mjs` (baru) | pengukuran F19 (read-only; varian hanya ada di folder temp) |
-| `docs/*.md` | bagian ini, IMPLEMENTATION_PLAN, REFACTORING_AUDIT |
+
+| File                                            | Perubahan                                                                                                                                                                                                                     |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `alat-uji/mcfitur31/build.js`                   | `STAGE="T3"`, `patchServerT3` (form `/s/`), `patchClientT3` + `loadClientPatches` (menerapkan `t3-client.patch.txt` ke blob `Fn`), `writeBlob` (gzip level 9, lebar chunk asli), konstanta `UNKNOWN_MSG` dan `SHARE_FAIL_MSG` |
+| `alat-uji/mcfitur31/t3-client.patch.txt` (baru) | 29 patch `app.js`; setiap patch harus cocok tepat 1×                                                                                                                                                                          |
+| `alat-uji/mcfitur31/fnsandbox.mjs` (baru)       | sandbox `node:vm` untuk fungsi asli `app.js`                                                                                                                                                                                  |
+| `alat-uji/mcfitur31/test-t3.mjs` (baru)         | 111 cek runtime                                                                                                                                                                                                               |
+| `alat-uji/mcfitur31/test.mjs`                   | cek blob → `Fn` = v30 + **hanya** patch T3; cek `/s/` → halaman HTML 503 + guard; tanda stage T3; SKIP "T3" dihapus                                                                                                           |
+| `alat-uji/mcfitur31/f19-measure.mjs` (baru)     | pengukuran F19 (read-only; varian hanya ada di folder temp)                                                                                                                                                                   |
+| `docs/*.md`                                     | bagian ini, IMPLEMENTATION_PLAN, REFACTORING_AUDIT                                                                                                                                                                            |
 
 Build T3: 1.359.342 byte, sha256 `82a3b288…4c43`, deterministik (2 build identik), `node --check` OK. Diff terhadap v30: +406/−309 baris; sebagian besar baris chunk base64 blob `Fn`, sisanya patch server T1/T2/T3.
 
 ### Klasifikasi respons (satu tempat: `ft()`, hanya request non-GET)
-| Kategori | Deteksi | Tampilan | Tombol | Refresh |
-|---|---|---|---|---|
-| A sukses | 2xx + JSON | seperti v30 | seperti v30 | seperti v30 |
-| B gagal total | 503 tanpa `partial`, 4xx | toast error biasa (7 dtk) | aktif lagi; input tetap | tidak ada |
-| C parsial | 503 `partial:true` | **pemberitahuan persisten** (pesan server: "sudah tersimpan … jangan kirim ulang …") | **tetap terkunci**: "Sudah tersimpan — jangan kirim ulang" | 1× hanya untuk pulihkan/hapus/keputusan akses |
-| D sukses + peringatan | 200 + `warnings`/`joinFailed` | sukses biasa **dan** peringatan kuning persisten terpisah (nama proyek yang gagal) | seperti sukses | seperti sukses (1×) |
-| E tidak pasti | jaringan putus, timeout gateway, body tak terbaca, 500 | persisten: "Hasil belum bisa dipastikan … mungkin sudah tersimpan. Jangan kirim ulang dulu: muat ulang halaman dan periksa datanya …" | **tetap terkunci**: "Periksa dulu sebelum mengirim ulang" | seperti C |
+
+| Kategori              | Deteksi                                                | Tampilan                                                                                                                              | Tombol                                                     | Refresh                                       |
+| --------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------- |
+| A sukses              | 2xx + JSON                                             | seperti v30                                                                                                                           | seperti v30                                                | seperti v30                                   |
+| B gagal total         | 503 tanpa `partial`, 4xx                               | toast error biasa (7 dtk)                                                                                                             | aktif lagi; input tetap                                    | tidak ada                                     |
+| C parsial             | 503 `partial:true`                                     | **pemberitahuan persisten** (pesan server: "sudah tersimpan … jangan kirim ulang …")                                                  | **tetap terkunci**: "Sudah tersimpan — jangan kirim ulang" | 1× hanya untuk pulihkan/hapus/keputusan akses |
+| D sukses + peringatan | 200 + `warnings`/`joinFailed`                          | sukses biasa **dan** peringatan kuning persisten terpisah (nama proyek yang gagal)                                                    | seperti sukses                                             | seperti sukses (1×)                           |
+| E tidak pasti         | jaringan putus, timeout gateway, body tak terbaca, 500 | persisten: "Hasil belum bisa dipastikan … mungkin sudah tersimpan. Jangan kirim ulang dulu: muat ulang halaman dan periksa datanya …" | **tetap terkunci**: "Periksa dulu sebelum mengirim ulang"  | seperti C                                     |
 
 GET tidak berubah: tetap diulang 1× untuk error jaringan, 5xx, dan 429; pesannya sama. 401 tetap `Ti()` ("Sesi berakhir"). 400/403/429 tetap kategori B dengan teks yang sama.
 
 ### Matriks audit call-site (frontend)
-| # | Fungsi (`app.js`) | Endpoint | v30: status/body dicek? | v30: optimistic / loading / retry | Diubah di T3 |
-|---|---|---|---|---|---|
-| 1 | `ni` buat proyek | POST `/api/projects` | status ya; partial tidak | state setelah sukses; `K()` ya; tombol aktif lagi saat partial → **duplikat proyek** | guard + `mc31Fail` |
-| 2 | `qr` pulihkan | POST `/api/proyek36/web/<id>/restore` | `warnings` **diabaikan** | tanpa guard; toast partial hilang 7 dtk | guard, `mc31Warn`, partial/unknown → persisten + 1 refresh |
-| 3 | `vi` hapus | POST `…/delete` | partial = error biasa | confirm dialog; server idempoten | partial/unknown → persisten, kembali ke daftar, 1 refresh; tanpa toast sukses |
-| 4 | `mcPjInvite` pengaturan/reset undangan | POST `/api/projects/<id>/invite` | ya | link lama tetap tampil saat gagal | unknown → persisten; link tidak pernah diganti saat gagal |
-| 5 | `dd` setujui pendaftaran | POST `/api/daftar/<id>/decide` | `warnings`/`joinFailed` **diabaikan** | refresh setelah | `mc31Join`: "keputusan tersimpan, belum masuk proyek: <nama>" |
-| 6 | `dd` tolak pendaftaran | sama | ya | **tanpa loading/guard** | guard + `K()` + `mc31Fail` |
-| 7 | `td` keputusan akses halaman | POST `/api/aksesreq/<id>/decide` | partial = error biasa | tombol aktif lagi → coba setujui ulang (ditolak server sejak T2) | guard; partial → persisten "akses BELUM diberikan → menu Hak Akses", tutup modal + 1 refresh |
-| 8 | `Ee` keputusan request akun | POST `/api/akun/<id>/<aksi>` | ya | **tanpa loading/guard**; unknown → bisa diklik ulang (notifikasi ganda) | tombol dikunci sejak klik pertama (termasuk selama dialog catatan/konfirmasi), dibuka lagi bila dialog dibatalkan; `mc31Fail` |
-| 9 | `hr` request akun | POST `/api/akun` | partial tidak | tombol aktif lagi → **duplikat** | guard + `mc31Fail` |
-| 10 | `ad` ajukan akses halaman | POST `/api/aksesreq` | partial tidak | sama → duplikat | guard + `mc31Fail` |
-| 11 | `gt` laporan relawan (dashboard) | POST `/api/vol/report` | partial tidak | sama → duplikat | guard + `mc31Fail` (pola sama dengan #12; uji manual) |
-| 12 | `Ar` laporan relawan (modal) | POST `/api/vol/report` | partial tidak | sama → duplikat | guard + `mc31Fail` |
-| 13 | `Al` pendaftaran publik | POST `/api/public/daftar` (fetch langsung) | body tak terbaca → **layar sukses palsu** | tombol aktif lagi → duplikat | sukses hanya bila `{ok:true}`; partial/unknown dilaporkan; guard |
-| 14 | `mcPjForum` kirim forum | POST `/api/projects/<id>/chat` | ya | **`F()` dipanggil juga saat gagal → teks hilang**; tanpa guard | refresh hanya setelah sukses; teks tetap; guard |
-| 15 | `/s/<id>` (server-rendered) | POST `/s/<id>` | T1: 503 teks polos | form native; tanpa guard | halaman HTML 503 + teks dikembalikan; guard `onsubmit` + `pageshow` |
-| 16 | `/gabung/<token>` (server-rendered) | POST `/api/gabung/<token>` | ya; sukses hanya bila `joined` | tombol dikunci; server idempoten | **tidak diubah** |
-| 17 | mutasi tim/peran/tugas proyek | `projects/<id>/…` | ya | state diterapkan setelah sukses / rollback saat error | **tidak diubah** (sudah aman) |
-| 18 | reset undangan "buat link" pertama | POST `…/invite` | ya | — | tidak diubah (bukan jalur parsial) |
+
+| #   | Fungsi (`app.js`)                      | Endpoint                                   | v30: status/body dicek?                   | v30: optimistic / loading / retry                                                    | Diubah di T3                                                                                                                  |
+| --- | -------------------------------------- | ------------------------------------------ | ----------------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `ni` buat proyek                       | POST `/api/projects`                       | status ya; partial tidak                  | state setelah sukses; `K()` ya; tombol aktif lagi saat partial → **duplikat proyek** | guard + `mc31Fail`                                                                                                            |
+| 2   | `qr` pulihkan                          | POST `/api/proyek36/web/<id>/restore`      | `warnings` **diabaikan**                  | tanpa guard; toast partial hilang 7 dtk                                              | guard, `mc31Warn`, partial/unknown → persisten + 1 refresh                                                                    |
+| 3   | `vi` hapus                             | POST `…/delete`                            | partial = error biasa                     | confirm dialog; server idempoten                                                     | partial/unknown → persisten, kembali ke daftar, 1 refresh; tanpa toast sukses                                                 |
+| 4   | `mcPjInvite` pengaturan/reset undangan | POST `/api/projects/<id>/invite`           | ya                                        | link lama tetap tampil saat gagal                                                    | unknown → persisten; link tidak pernah diganti saat gagal                                                                     |
+| 5   | `dd` setujui pendaftaran               | POST `/api/daftar/<id>/decide`             | `warnings`/`joinFailed` **diabaikan**     | refresh setelah                                                                      | `mc31Join`: "keputusan tersimpan, belum masuk proyek: <nama>"                                                                 |
+| 6   | `dd` tolak pendaftaran                 | sama                                       | ya                                        | **tanpa loading/guard**                                                              | guard + `K()` + `mc31Fail`                                                                                                    |
+| 7   | `td` keputusan akses halaman           | POST `/api/aksesreq/<id>/decide`           | partial = error biasa                     | tombol aktif lagi → coba setujui ulang (ditolak server sejak T2)                     | guard; partial → persisten "akses BELUM diberikan → menu Hak Akses", tutup modal + 1 refresh                                  |
+| 8   | `Ee` keputusan request akun            | POST `/api/akun/<id>/<aksi>`               | ya                                        | **tanpa loading/guard**; unknown → bisa diklik ulang (notifikasi ganda)              | tombol dikunci sejak klik pertama (termasuk selama dialog catatan/konfirmasi), dibuka lagi bila dialog dibatalkan; `mc31Fail` |
+| 9   | `hr` request akun                      | POST `/api/akun`                           | partial tidak                             | tombol aktif lagi → **duplikat**                                                     | guard + `mc31Fail`                                                                                                            |
+| 10  | `ad` ajukan akses halaman              | POST `/api/aksesreq`                       | partial tidak                             | sama → duplikat                                                                      | guard + `mc31Fail`                                                                                                            |
+| 11  | `gt` laporan relawan (dashboard)       | POST `/api/vol/report`                     | partial tidak                             | sama → duplikat                                                                      | guard + `mc31Fail` (pola sama dengan #12; uji manual)                                                                         |
+| 12  | `Ar` laporan relawan (modal)           | POST `/api/vol/report`                     | partial tidak                             | sama → duplikat                                                                      | guard + `mc31Fail`                                                                                                            |
+| 13  | `Al` pendaftaran publik                | POST `/api/public/daftar` (fetch langsung) | body tak terbaca → **layar sukses palsu** | tombol aktif lagi → duplikat                                                         | sukses hanya bila `{ok:true}`; partial/unknown dilaporkan; guard                                                              |
+| 14  | `mcPjForum` kirim forum                | POST `/api/projects/<id>/chat`             | ya                                        | **`F()` dipanggil juga saat gagal → teks hilang**; tanpa guard                       | refresh hanya setelah sukses; teks tetap; guard                                                                               |
+| 15  | `/s/<id>` (server-rendered)            | POST `/s/<id>`                             | T1: 503 teks polos                        | form native; tanpa guard                                                             | halaman HTML 503 + teks dikembalikan; guard `onsubmit` + `pageshow`                                                           |
+| 16  | `/gabung/<token>` (server-rendered)    | POST `/api/gabung/<token>`                 | ya; sukses hanya bila `joined`            | tombol dikunci; server idempoten                                                     | **tidak diubah**                                                                                                              |
+| 17  | mutasi tim/peran/tugas proyek          | `projects/<id>/…`                          | ya                                        | state diterapkan setelah sukses / rollback saat error                                | **tidak diubah** (sudah aman)                                                                                                 |
+| 18  | reset undangan "buat link" pertama     | POST `…/invite`                            | ya                                        | —                                                                                    | tidak diubah (bukan jalur parsial)                                                                                            |
 
 Global (`ft`): pesan jaringan putus untuk mutasi tidak lagi "klik Coba lagi". JSON tak terbaca pada mutasi tidak lagi dianggap sukses.
 
 ### Contoh perilaku (sebelum → sesudah, dari tes runtime)
+
 - **Parsial (buat proyek, `projidx` gagal):**
   - v30: toast hilang, tombol aktif, klik lagi = 2 POST (proyek ganda).
   - T3: pemberitahuan persisten, tombol "Sudah tersimpan — jangan kirim ulang", klik lagi = tetap 1 POST.
@@ -359,11 +394,13 @@ Global (`ft`): pesan jaringan putus untuk mutasi tidak lagi "klik Coba lagi". JS
   - T3: "Hasil belum bisa dipastikan …" persisten, tombol terkunci, isi form tetap, tanpa retry.
 
 ### Dampak sumber daya (diukur dari teks `app.js`, v30 → T3)
+
 - `setInterval` 15 → 15; `setTimeout` 64 → 64; `fetch(` 9 → 9; `T(` 387 → 387. Tidak ada polling, timer, retry otomatis, atau loop refresh baru.
 - **Request Worker tambahan:** hanya 1 GET refresh (`F()`) setelah pulihkan/hapus/keputusan akses yang **partial atau tidak pasti** (jarang; hanya saat KV gagal). Forum: −1 refresh saat gagal.
 - Jalur sukses: jumlah request dan operasi KV identik dengan v30. Halaman `/s/`: operasi KV identik (diukur).
 
 ### Hasil tes (dijalankan, offline, mock)
+
 - `node alat-uji/mcfitur31/test-t3.mjs` → **111 lulus, 0 gagal, 3 SKIP** (laporan relawan versi dashboard `gt` → manual; `/gabung` tidak diubah; rendering browser → manual). Cakupan 27 item §13:
   - sukses; 503 total; 503 partial; 200 + `warnings`; 200 + `joinFailed`;
   - timeout; respons rusak; klik ganda; siklus loading; tanpa toast palsu; tanpa state optimistik salah; input tetap;
@@ -373,9 +410,10 @@ Global (`ft`): pesan jaringan putus untuk mutasi tidak lagi "klik Coba lagi". JS
   - sintaks worker; sintaks `Fn`; build deterministik.
 - `node alat-uji/mcfitur31/test.mjs` → **169 lulus, 0 gagal, 9 SKIPPED** (F1, F4, F5, F6, F7, F8, F16, F18 = ditunda/belum disetujui).
 - `baseline.mjs` 17/17. Draf 37/37 ×2. `node --check` exit 0. Folder temp bersih. v30 tidak berubah.
-- **Temuan saat pengujian, sudah diperbaiki:** di keputusan request akun, guard dicek sebelum dialog catatan di-*await*, sehingga dua klik cepat bisa lolos. Kini tombol dikunci sejak klik pertama; ada tes khusus untuk pembatalan dialog.
+- **Temuan saat pengujian, sudah diperbaiki:** di keputusan request akun, guard dicek sebelum dialog catatan di-_await_, sehingga dua klik cepat bisa lolos. Kini tombol dikunci sejak klik pertama; ada tes khusus untuk pembatalan dialog.
 
 ### Tes manual wajib (browser, belum dijalankan)
+
 1. Desktop + HP: klik ganda cepat pada **Buat proyek**, **Kirim laporan** (dashboard relawan **dan** modal), **Ajukan akses**, **Request akun**, **Daftar** (landing) → hanya 1 data.
 2. Pemberitahuan persisten (kuning/merah) terbaca, tombol ✕ berfungsi, tidak menutupi navigasi.
 3. Hapus → Pulihkan proyek uji: muncul di Sampah, lalu kembali ke daftar; tanpa peringatan pada kondisi normal.
@@ -386,6 +424,7 @@ Global (`ft`): pesan jaringan putus untuk mutasi tidak lagi "klik Coba lagi". JS
 8. **F18 (ditunda):** ganti link acara proyek → link lama mati, link baru berfungsi (perilaku v30, dicatat).
 
 ### Keterbatasan T3
+
 - Request yang menggantung tanpa jawaban membiarkan tombol tetap "Memproses…" (tidak ada timeout klien; disengaja, tanpa retry).
 - Status parsial/tidak pasti hanya diingat selama halaman terbuka. Setelah muat ulang, tombol aktif lagi; pengguna diminta memeriksa data dulu.
 - Data hasil refresh bisa basi (KV ±60 dtk, cache isolate 30 dtk, F19). Karena itu pemberitahuan tidak dihapus oleh refresh.
@@ -393,7 +432,9 @@ Global (`ft`): pesan jaringan putus untuk mutasi tidak lagi "klik Coba lagi". JS
 - Server tidak idempoten untuk buat proyek, laporan, pendaftaran, dan request. Kunci tombol hanya mencegah kirim ulang dari halaman yang sama.
 
 ### F19 — investigasi read-only `Ui()` (`W:11297–11342`)
+
 **Perilaku (terverifikasi di kode)**
+
 - `Ui()` membungkus `env.MC_KV` di `fetch` dan `scheduled` (`W:13117`, `W:13146`). Jadi **semua** baca/tulis KV teks lewat wrapper ini, termasuk `U()`, `M()`, dan put langsung `MC_KV.put`.
 - Cache `Ea`: `Map` level modul, **per isolate**, maksimal 3000 entri (lalu dikosongkan seluruhnya).
 - **Baca:** entri < 30 dtk (`Ri`) dikembalikan dari memori tanpa membaca KV.
@@ -404,6 +445,7 @@ Global (`ft`): pesan jaringan putus untuk mutasi tidak lagi "klik Coba lagi". JS
 - Penghitung `Ht` (hit, miss, skipWrite, write) **tidak diekspos** ke mana pun, sehingga penghematan di production tidak bisa diukur tanpa instrumentasi.
 
 **Mekanisme false success (diukur, `f19-measure.mjs`: dua isolate, satu KV)**
+
 - S1 (laporan F19): isolate 2 terakhir melihat proyek aktif. Isolate 1 menghapus. 10 dtk kemudian isolate 2 memulihkan.
   - Baca `projidx` dari cache basi → "sudah ada" → tidak ditulis.
   - `proj:<id>` tanpa `deletedAt` = nilai cache → **skip**.
@@ -420,7 +462,7 @@ Global (`ft`): pesan jaringan putus untuk mutasi tidak lagi "klik Coba lagi". JS
 - Dalam satu isolate tidak ada masalah, karena cache diperbarui setelah setiap put.
 
 **Alternatif (diukur di mock; KV mock konsisten kuat, sehingga ketidakkonsistenan KV asli ±60 dtk TIDAK dimodelkan)**
-| Varian | S1 pulihkan basi | S2 hapus basi | S4 *last-write-wins* (proyek baru Q tetap di indeks?) | Beban 1 jam (1 isolate: 6 daftar, 5 hapus/pulihkan, 28 relawan × 30 ping) |
+| Varian | S1 pulihkan basi | S2 hapus basi | S4 _last-write-wins_ (proyek baru Q tetap di indeks?) | Beban 1 jam (1 isolate: 6 daftar, 5 hapus/pulihkan, 28 relawan × 30 ping) |
 |---|---|---|---|---|
 | D sekarang | ❌ ok:true, tetap terhapus (terjangkau di Sampah) | ❌ ok:true, tetap di daftar | ❌ Q hilang dari indeks | 1898 get / 292 put; skip 2 (`proj:*` 1, `projtrash` 1) |
 | A tanpa skip untuk `projidx`/`projtrash` | ❌ **lebih buruk**: proyek tidak ada di daftar mana pun | ❌ **lebih buruk**: tidak terjangkau | ❌ | +1 put |
@@ -430,12 +472,14 @@ Global (`ft`): pesan jaringan putus untuk mutasi tidak lagi "klik Coba lagi". JS
 | **C+R** (semua kunci strict: tanpa cache baca, tanpa skip) | ✅ | ✅ | ✅ di mock | +54 get (+2,8%), +2 put (+0,7%) |
 
 Kesimpulan:
+
 - **Memaksa tulis tanpa baca segar (A/B/C) memperburuk F19**: data basi ditulis ke KV dan proyek hilang dari semua daftar.
 - Skip-write hanya menghemat **2 tulis per jam** pada beban ini. Presence sudah hanya menulis bila berubah, sehingga 0 skip di ping.
 - Penghematan global di production **tidak diketahui** (`Ht` tidak diekspos). Kunci non-strict (konfigurasi, `use:`, dll.) tidak dimodelkan.
-- **S4 menunjukkan *last-write-wins* yang sudah ada:** hapus proyek dari isolate dengan `projidx` basi menghapus proyek baru Q dari indeks (rekamannya tetap ada). Ini terjadi di v30. Varian R hanya mempersempit jendela cache isolate; KV asli bisa tetap basi ±60 dtk. **Bukan perbaikan konkurensi** (terkait F3/F3b).
+- **S4 menunjukkan _last-write-wins_ yang sudah ada:** hapus proyek dari isolate dengan `projidx` basi menghapus proyek baru Q dari indeks (rekamannya tetap ada). Ini terjadi di v30. Varian R hanya mempersempit jendela cache isolate; KV asli bisa tetap basi ±60 dtk. **Bukan perbaikan konkurensi** (terkait F3/F3b).
 
 **Rencana T2b — Critical Write Cache Safety (USULAN, belum disetujui, belum diimplementasikan)**
+
 - **Perubahan (±3 baris di `Ui()` lewat `build.js`):** untuk kunci yang cocok dengan regex strict T1:
   - `get` selalu membaca KV (tanpa cache 30 dtk; hasilnya tetap mengisi `Ea`);
   - `put` tidak pernah di-skip;
@@ -454,6 +498,7 @@ Kesimpulan:
 - Alternatif D (tanpa perubahan + mitigasi operasional) tetap mungkin untuk onboarding: satu Koordinator, tanpa hapus/pulihkan atau ubah anggota proyek yang sama dari dua perangkat dalam 1 menit, dan cek ulang setelah muat ulang. Ini tidak menghilangkan risiko.
 
 ### Rollback T3
+
 Tempel ulang `worker-v2-MCFITUR-30.js` atau Cloudflare → Deployments → `c70a08b2`. T3 tidak menambah kunci KV, format data, atau konfigurasi. Untuk kembali ke T1+T2 saja secara lokal: lewati `patchServerT3`/`patchClientT3` di `build()`.
 
 ## Fase 1 — MCFITUR-31 / T4 F1 opsi A: presence dinonaktifkan (diimplementasikan & teruji lokal, 6 Des 2026)
@@ -461,6 +506,7 @@ Tempel ulang `worker-v2-MCFITUR-30.js` atau Cloudflare → Deployments → `c70a
 Lingkup: **hanya T4.** T2b/F19 (`Ui()`), T5 dan seterusnya **tidak** dikerjakan. Tanpa deploy, tanpa commit, tanpa akses KV/Notion production.
 
 ### Verifikasi workspace (sebelum T4)
+
 - cwd = Git root = `notion-setup/`. Branch `refactor/worker-optimization`, HEAD `8eb1623`.
 - Status: ` M CLAUDE.md` (perubahan pengguna, tidak disentuh), `?? alat-uji/`, `?? docs/IMPLEMENTATION_PLAN.md`, `docs/PROGRESS.md`, `docs/REFACTORING_AUDIT.md`. `work/` di-ignore.
 - **Koreksi laporan T3:** laporan T3 menyebut "bukan repo git". Itu **salah**: `git -C ..` waktu itu menunjuk folder induk. Repo ada di `notion-setup/`.
@@ -469,6 +515,7 @@ Lingkup: **hanya T4.** T2b/F19 (`Ui()`), T5 dan seterusnya **tidak** dikerjakan.
 - Semua file T1/T2/T3/F15 ada. Tes ulang sebelum T4 lulus: baseline 17/17, draft 37/37 ×2, `test.mjs` 169/0, `test-t3.mjs` 111/0, build T3 `82a3b288…`.
 
 ### File diubah / baru (T4)
+
 - `alat-uji/mcfitur31/build.js`:
   - `STAGE = "T4"`;
   - `patchServerT4` (2 patch server), `patchClientT4`, `PRESENCE_OFF_MSG`;
@@ -482,31 +529,36 @@ Lingkup: **hanya T4.** T2b/F19 (`Ui()`), T5 dan seterusnya **tidak** dikerjakan.
 - Build T4: 1.359.787 byte, sha256 `f7e229cb535aac3f…` (deterministik). Selisih dari T3: +445 byte.
 
 ### Audit call-site
+
 Lihat `docs/REFACTORING_AUDIT.md` §5a. Ringkasnya:
+
 - satu fungsi KV (`mc19Online`), satu pemanggil (ping);
 - tidak ada cron, `list`, `delete`, atau Cache API untuk presence;
 - dua konsumen frontend (`mc19Ping` → `mc19OnDraw`);
 - label Kendali hanya teks.
 
 ### Kontrak ping (aditif)
-| Field | v30 | T4 flag OFF | T4 flag ON |
-|---|---|---|---|
-| `online` | daftar aktif ≤5 mnt | `[]` (selalu) | sama v30 |
-| `badges`, `survey`, `zoom`, `isK`, `isOp` | — | **identik v30** (diuji per ping, 1/28/40 pengguna) | identik v30 |
-| `presenceOff` | tidak ada | `true` (field terakhir) | tidak ada |
+
+| Field                                     | v30                 | T4 flag OFF                                        | T4 flag ON  |
+| ----------------------------------------- | ------------------- | -------------------------------------------------- | ----------- |
+| `online`                                  | daftar aktif ≤5 mnt | `[]` (selalu)                                      | sama v30    |
+| `badges`, `survey`, `zoom`, `isK`, `isOp` | —                   | **identik v30** (diuji per ping, 1/28/40 pengguna) | identik v30 |
+| `presenceOff`                             | tidak ada           | `true` (field terakhir)                            | tidak ada   |
 
 ### Sebelum → sesudah (mock, handler sungguhan, ping 60 dtk, waktu palsu)
-| Skenario | Request Worker | KV baca total | KV tulis total | KV hapus | `mc19_online` baca/tulis/hapus | Non-presence baca/tulis | Notion | Eksternal lain |
-|---|---|---|---|---|---|---|---|---|
-| 1 ping, 1 pengguna | 1 → 1 | 9 → 8 | 1 → 0 | 0 → 0 | 1/1/0 → **0/0/0** | 8/0 → 8/0 | sama | 0 |
-| 28 pengguna × 60 mnt, rute tetap | 1.680 → 1.680 | 3.777 → 3.717 | 560 → **0** | 0 → 0 | 60/560/0 → **0/0/0** | 3.717/0 → 3.717/0 | 19 → 19 | 0 |
-| 40 × 60 mnt, rute tetap (beban T0) | 2.400 → 2.400 | 5.040 → 4.980 | 800 → **0** | 0 → 0 | 60/800/0 → **0/0/0** | 4.980/0 → 4.980/0 | 0 → 0 | 0 |
-| 40 × 60 mnt, pindah halaman tiap menit | 2.400 → 2.400 | 5.040 → 4.980 | 2.400 → **0** | 0 → 0 | 60/2.400/0 → **0/0/0** | 4.980/0 → 4.980/0 | 0 → 0 | 0 |
+
+| Skenario                               | Request Worker | KV baca total | KV tulis total | KV hapus | `mc19_online` baca/tulis/hapus | Non-presence baca/tulis | Notion  | Eksternal lain |
+| -------------------------------------- | -------------- | ------------- | -------------- | -------- | ------------------------------ | ----------------------- | ------- | -------------- |
+| 1 ping, 1 pengguna                     | 1 → 1          | 9 → 8         | 1 → 0          | 0 → 0    | 1/1/0 → **0/0/0**              | 8/0 → 8/0               | sama    | 0              |
+| 28 pengguna × 60 mnt, rute tetap       | 1.680 → 1.680  | 3.777 → 3.717 | 560 → **0**    | 0 → 0    | 60/560/0 → **0/0/0**           | 3.717/0 → 3.717/0       | 19 → 19 | 0              |
+| 40 × 60 mnt, rute tetap (beban T0)     | 2.400 → 2.400  | 5.040 → 4.980 | 800 → **0**    | 0 → 0    | 60/800/0 → **0/0/0**           | 4.980/0 → 4.980/0       | 0 → 0   | 0              |
+| 40 × 60 mnt, pindah halaman tiap menit | 2.400 → 2.400  | 5.040 → 4.980 | 2.400 → **0**  | 0 → 0    | 60/2.400/0 → **0/0/0**         | 4.980/0 → 4.980/0       | 0 → 0   | 0              |
 
 - Request Worker **tidak** berkurang (ping tetap untuk badge/survei/Zoom). Tidak ada klaim penurunan invocation.
 - Hitungan `setInterval`/`setTimeout`/`fetch`/`T(` di app.js sama persis (15/64/9/387).
 
 ### Hasil tes (dijalankan, offline, mock)
+
 - `test-t4.mjs`: **77 lulus, 0 gagal**, 2 dilewati (render browser asli; konsistensi KV antar-lokasi). Mencakup 26 butir wajib:
   - 1–8: 1/28/40 pengguna, 60 menit, navigasi, 0 baca/tulis/hapus;
   - 9: kunci lama byte-identik;
@@ -524,6 +576,7 @@ Lihat `docs/REFACTORING_AUDIT.md` §5a. Ringkasnya:
 - `f19-measure.mjs` jalan ulang (read-only). Catatan: varian kini dibangun di atas build T4, jadi "ping puts" = 0. Angka kunci proyek dipakai apa adanya, tanpa klaim baru.
 
 ### Tes manual wajib (browser, belum dijalankan)
+
 1. Beranda (desktop + HP): kartu "Sedang online" tampil di posisi lama dengan teks "Fitur status online dinonaktifkan sementara."; tidak ada angka, titik hijau, atau "Belum ada yang online".
 2. Badge lonceng/menu masih bertambah saat ada notifikasi baru (≤1 menit).
 3. Survei pekanan muncul untuk pengguna yang belum mengisi.
@@ -533,6 +586,7 @@ Lihat `docs/REFACTORING_AUDIT.md` §5a. Ringkasnya:
 7. **Transisi deploy:** tab yang masih memakai app.js lama (cache ±5 menit) bisa menampilkan "Belum ada yang online" sampai di-refresh. Hard refresh (Ctrl/Cmd+Shift+R) menyelesaikannya; ini sudah langkah standar pemilik.
 
 ### Menyalakan lagi / rollback
+
 - **Menyalakan presence lagi:** di file worker hasil build, ubah `var MC31_PRESENCE = !1;` menjadi `var MC31_PRESENCE = !0;` (satu baris), tempel, Deploy, hard refresh.
   - Tanpa migrasi. Kunci `mc19_online` lama dipakai apa adanya (bila belum kedaluwarsa); entri basi otomatis disembunyikan (jendela 5 mnt) dan dibuang (1 jam).
   - **Jangan** dinyalakan di production tanpa persetujuan.
@@ -541,9 +595,10 @@ Lihat `docs/REFACTORING_AUDIT.md` §5a. Ringkasnya:
 - T4 tidak menambah kunci KV, format data, atau konfigurasi.
 
 ### Risiko & keterbatasan
+
 - Fitur "siapa online" tidak tersedia selama flag OFF (perubahan perilaku yang disetujui).
 - Field `online` tetap ada (selalu `[]`) demi kompatibilitas; konsumen baru harus memeriksa `presenceOff`.
-- **F19 tetap ada:** cache baca isolate 30 dtk + skip-write di `Ui()` dan *last-write-wins* pada `proj:*` tidak diubah. T2b ditunda sampai setelah T4 dan T5.
+- **F19 tetap ada:** cache baca isolate 30 dtk + skip-write di `Ui()` dan _last-write-wins_ pada `proj:*` tidak diubah. T2b ditunda sampai setelah T4 dan T5.
 - Konkurensi proyek (F3) tetap dimitigasi secara operasional (T6).
 - **Utang teknis:** request frontend `T()`/`ft()` tidak punya batas waktu (timeout). Hanya didokumentasikan, tidak diubah.
 - F16 (`daftar_ip`), F17 (PII), F18 (token acara): tidak disentuh.
@@ -553,6 +608,7 @@ Lihat `docs/REFACTORING_AUDIT.md` §5a. Ringkasnya:
 Lingkup: **hanya T5** (frontend `app.js`). T2b/F19 (`Ui()`, C+R), T6 dan seterusnya, F5–F8 **tidak** dikerjakan. Tanpa deploy, tanpa commit, tanpa akses KV/Notion production.
 
 ### Verifikasi workspace (sebelum T5)
+
 - Root `notion-setup/`, branch `refactor/worker-optimization`, HEAD `8eb1623`.
 - `git status`: ` M CLAUDE.md` (perubahan pengguna, tidak disentuh); untracked `alat-uji/`, `docs/IMPLEMENTATION_PLAN.md`, `docs/PROGRESS.md`, `docs/REFACTORING_AUDIT.md`. Tidak berubah setelah T5.
 - `docs/notes1.md`: **dihapus dengan sengaja oleh pengguna** ("we dont need it"). Bukan temuan, bukan masalah; tidak dibuat ulang.
@@ -560,35 +616,38 @@ Lingkup: **hanya T5** (frontend `app.js`). T2b/F19 (`Ui()`, C+R), T6 dan seterus
 - Semua tes lulus sebelum T5: baseline 17/17, draf 37/37 ×2, `test` 170, `test-t3` 111, `test-t4` 77.
 
 ### File diubah / baru (T5)
+
 - `alat-uji/mcfitur31/t5-client.patch.txt` (baru): 9 patch `app.js`.
 - `alat-uji/mcfitur31/build.js`: `STAGE="T5"`, `patchClientT5`, `patchClient` (T3→T4→T5).
 - `alat-uji/mcfitur31/test-t5.mjs` (baru): 83 cek runtime.
 - `test.mjs`, `test-t3.mjs`, `test-t4.mjs`: harapan stage/app.js diperbarui ke T5. Penanda `mc31Out` tidak lagi dianggap "draf belum disetujui", tetapi wajib ada **dalam bentuk T5** (cek diperketat, tidak dilemahkan). Sandbox memuat blok helper T5 karena `ft()` memakainya.
 
 ### Inventaris timer `app.js` (diverifikasi: 15 `setInterval`, 64 `setTimeout`, jumlah sama dengan v30)
+
 Kelas: **A** polling terautentikasi · **B** operasi tertunda terautentikasi · **C** publik/landing · **D** UI saja · **E** integrasi eksternal (tidak ada timer kelas E di `app.js`).
 
-| # | Timer (handle) | Fungsi / durasi | Jaringan | Kelas | Saat logout / sesi berakhir |
-|---|---|---|---|---|---|
-| 1 | `$.notifTimer` | `rl()` → `mc31NotifStart`, 120 dtk, hanya tab terlihat | `/api/notif` | A | **dihentikan** (`mc31Stop`), tidak bisa dimulai lagi |
-| 2 | `$.lpRot` | rotasi kata landing | tidak | C | tetap |
-| 3 | `$.lpTimer` | countdown landing 1 dtk (di-clear `$l`) | tidak | C | tetap |
-| 4 | `window.__evTick31` | tick countdown agenda | tidak | D | tetap |
-| 5 | lokal `mc23LpScroll` | 300 dtk ×20 | tidak | C | tetap |
-| 6 | lokal `mc24Deep` | 12 tick | tidak | D | tetap |
-| 7 | `iv` countdown tab live | 1 dtk, berhenti sendiri saat elemen hilang | tidak | D | tetap |
-| 8 | IIFE `mc_join` | 1 dtk ×90, redirect undangan (publik) | tidak | C | tetap |
-| 9 | `i2` (`daftar=1`) | klik otomatis daftar (publik) | tidak | C | tetap |
-| 10 | watcher modal "rapat dibuat" | 400 ms, memanggil `F()` | tidak langsung (`F` keluar bila `!$.me`) | B, aman | tetap (tidak berbahaya) |
-| 11 | `window.__mcXpoll` | Hari H 20 dtk | `/api/projects/…` | A | **dihentikan** |
-| 12 | `mc19S.rdT` | tanda baca forum 45 dtk | `/api/projects/…/reads` | A | **dihentikan** |
-| 13 | `mc19S.zt` | countdown banner Zoom 1 dtk | tidak (konten terautentikasi) | D | **dihentikan** + banner dihapus |
-| 14 | `mc19S.timer` | ping 60 dtk + fokus tab (>20 dtk) | `/api/mc19/ping` | A | **dihentikan** |
-| 15 | `fi` (ak39) | countdown info akun 90 dtk | tidak | D | tetap (berhenti sendiri) |
+| #   | Timer (handle)               | Fungsi / durasi                                        | Jaringan                                 | Kelas   | Saat logout / sesi berakhir                          |
+| --- | ---------------------------- | ------------------------------------------------------ | ---------------------------------------- | ------- | ---------------------------------------------------- |
+| 1   | `$.notifTimer`               | `rl()` → `mc31NotifStart`, 120 dtk, hanya tab terlihat | `/api/notif`                             | A       | **dihentikan** (`mc31Stop`), tidak bisa dimulai lagi |
+| 2   | `$.lpRot`                    | rotasi kata landing                                    | tidak                                    | C       | tetap                                                |
+| 3   | `$.lpTimer`                  | countdown landing 1 dtk (di-clear `$l`)                | tidak                                    | C       | tetap                                                |
+| 4   | `window.__evTick31`          | tick countdown agenda                                  | tidak                                    | D       | tetap                                                |
+| 5   | lokal `mc23LpScroll`         | 300 dtk ×20                                            | tidak                                    | C       | tetap                                                |
+| 6   | lokal `mc24Deep`             | 12 tick                                                | tidak                                    | D       | tetap                                                |
+| 7   | `iv` countdown tab live      | 1 dtk, berhenti sendiri saat elemen hilang             | tidak                                    | D       | tetap                                                |
+| 8   | IIFE `mc_join`               | 1 dtk ×90, redirect undangan (publik)                  | tidak                                    | C       | tetap                                                |
+| 9   | `i2` (`daftar=1`)            | klik otomatis daftar (publik)                          | tidak                                    | C       | tetap                                                |
+| 10  | watcher modal "rapat dibuat" | 400 ms, memanggil `F()`                                | tidak langsung (`F` keluar bila `!$.me`) | B, aman | tetap (tidak berbahaya)                              |
+| 11  | `window.__mcXpoll`           | Hari H 20 dtk                                          | `/api/projects/…`                        | A       | **dihentikan**                                       |
+| 12  | `mc19S.rdT`                  | tanda baca forum 45 dtk                                | `/api/projects/…/reads`                  | A       | **dihentikan**                                       |
+| 13  | `mc19S.zt`                   | countdown banner Zoom 1 dtk                            | tidak (konten terautentikasi)            | D       | **dihentikan** + banner dihapus                      |
+| 14  | `mc19S.timer`                | ping 60 dtk + fokus tab (>20 dtk)                      | `/api/mc19/ping`                         | A       | **dihentikan**                                       |
+| 15  | `fi` (ak39)                  | countdown info akun 90 dtk                             | tidak                                    | D       | tetap (berhenti sendiri)                             |
 
 `setTimeout` (64): yang memakai jaringan adalah jeda retry `ft` (700/900 ms), debounce pencarian, `mc23After`, timeout `mc19After` (termasuk `mc19S.ot`), prompt push `Gr`/`Zr`, popup `md`, `setTimeout(F,0)` dan loop `mcXScan`. Semuanya memeriksa `$.me`, atau request-nya berakhir 401 → sesi sudah berakhir, jadi tidak ada landing kedua (diuji). Sisanya UI saja (toast, debounce, fokus, `revokeObjectURL`, `location.reload`). **Tidak ada pembersihan massal semua timer.**
 
 ### Keputusan siklus hidup
+
 - **401 terautentikasi pertama** (bukan `public/*`) → `mc31Out()` sekali: semua timer kelas A berhenti, `$.me=null`, landing 1×, pesan "tidak aktif" 1×. 401 berikutnya hanya melempar "Sesi berakhir".
 - **403, 429, 503, `partial:true`, gagal jaringan**: tidak mengakhiri sesi; perilaku T3 tetap.
 - **401 dari `public/*`**: error biasa ("PIN salah" dll.), sesi tetap.
@@ -599,25 +658,27 @@ Kelas: **A** polling terautentikasi · **B** operasi tertunda terautentikasi · 
 
 ### Sebelum → sesudah (mock, handler worker sungguhan, fake clock; **bukan angka production**)
 
-| Skenario | Sebelum (T4 = perilaku v30) | Sesudah (T5) |
-|---|---|---|
-| Normal 60 menit (1 tab terlihat) | 94 request (61 ping, 31 notif), 495 baca / 1 tulis KV, maks 1 ping | **identik** |
-| Tab kedaluwarsa 60 menit | 60 request, 30× 401, 30× landing request, 30 render landing, 90 baca KV | **2 request, 1× 401, 1 landing, 3 baca KV, 0 timer aktif** |
-| 4× 401 bersamaan | 4 render landing, 4 landing request, 4 toast | **1 / 1 / 1** |
-| Klik "Keluar", navigasi gagal, 35 menit | 2 timer tetap jalan, 54 request | **0 timer, 0 request** |
-| 5 siklus login/berakhir + login | 14× 401 | **5× 401** (1 per sesi), 1 listener `visibilitychange`, 1 listener klik |
-| Ping lambat 5 menit + fokus tab | 6 ping tambahan, maks 6 bersamaan | **0 tambahan, maks 1** |
-| 401 basi sesi A tiba saat sesi B | sesi B **dikeluarkan** | sesi B tetap, timer jalan |
-| Presence KV (`mc19_online`) | 0 | 0 |
-| Request eksternal (selain mock Notion) | 0 | 0 |
+| Skenario                                | Sebelum (T4 = perilaku v30)                                             | Sesudah (T5)                                                            |
+| --------------------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Normal 60 menit (1 tab terlihat)        | 94 request (61 ping, 31 notif), 495 baca / 1 tulis KV, maks 1 ping      | **identik**                                                             |
+| Tab kedaluwarsa 60 menit                | 60 request, 30× 401, 30× landing request, 30 render landing, 90 baca KV | **2 request, 1× 401, 1 landing, 3 baca KV, 0 timer aktif**              |
+| 4× 401 bersamaan                        | 4 render landing, 4 landing request, 4 toast                            | **1 / 1 / 1**                                                           |
+| Klik "Keluar", navigasi gagal, 35 menit | 2 timer tetap jalan, 54 request                                         | **0 timer, 0 request**                                                  |
+| 5 siklus login/berakhir + login         | 14× 401                                                                 | **5× 401** (1 per sesi), 1 listener `visibilitychange`, 1 listener klik |
+| Ping lambat 5 menit + fokus tab         | 6 ping tambahan, maks 6 bersamaan                                       | **0 tambahan, maks 1**                                                  |
+| 401 basi sesi A tiba saat sesi B        | sesi B **dikeluarkan**                                                  | sesi B tetap, timer jalan                                               |
+| Presence KV (`mc19_online`)             | 0                                                                       | 0                                                                       |
+| Request eksternal (selain mock Notion)  | 0                                                                       | 0                                                                       |
 
 ### Hasil tes (dijalankan, offline, mock)
+
 - `test-t5.mjs`: **83 lulus, 0 gagal**, 3 dilewati (manual). Mencakup ke-42 skenario wajib (nomor tercantum di label cek).
 - `test.mjs` 170/0 (9 SKIPPED ditunda), `test-t3.mjs` 111/0, `test-t4.mjs` 77/0, `baseline.mjs` 17/17, draf terisolasi 37/37 ×2, `f19-measure` OK.
 - Build: deterministik, sha256 `52c357dc010a282961343ea0d7a9c609ef1f689880218661a581517c1555feb9`, 1.360.438 byte, `node --check` exit 0, sisa temp kosong.
 - Blob `Jn`/`zn`/`Hn` identik dengan v30; `Ui()` tidak berubah (F19/T2b tidak ikut); patch tak disetujui (Cache API presence, `mc31AssetV`, `mc31GTok`, `mc31Watch`, `mc31OnlineRead`) tidak ada.
 
 ### Tes manual wajib (browser, belum dijalankan)
+
 1. Login (OAuth) → Beranda → DevTools Network: ping tiap 60 dtk, notif tiap 120 dtk, tanpa duplikat.
 2. Klik "Keluar" → kembali ke landing; tidak ada request `/api/*` terautentikasi setelahnya.
 3. Login lagi → polling mulai normal (1 ping/menit).
@@ -629,6 +690,7 @@ Kelas: **A** polling terautentikasi · **B** operasi tertunda terautentikasi · 
 9. `app.js` lama di cache (≤5 menit setelah deploy): perilaku lama sampai muat ulang, tidak ada kerusakan data.
 
 ### Keterbatasan T5
+
 - **Ping yang menggantung selamanya** (tanpa jawaban dan tanpa error) menahan guard `busy` sampai browser menggagalkan request. Ping berikutnya dilewati selama itu. Tidak ada timeout global (ditunda). Usulan terpisah: lepas guard yang lebih tua dari N detik.
 - Error integrasi yang diteruskan server sebagai status 401 (`W:13163`) tetap mengakhiri sesi, sama seperti v30.
 - Logout yang gagal tidak menghidupkan polling lagi; pengguna perlu memuat ulang halaman.
@@ -636,6 +698,7 @@ Kelas: **A** polling terautentikasi · **B** operasi tertunda terautentikasi · 
 - Request frontend tetap tanpa timeout (utang teknis lama, ditunda).
 
 ### Rollback
+
 - Lokal: lewati `patchClientT5` di `patchClient()` → kembali ke build T4 `f7e229cb…`.
 - Production (bila nanti dirilis): Cloudflare → Deployments → `c70a08b2`, atau tempel ulang `worker-v2-MCFITUR-30.js`. T5 tidak menambah kunci KV, format data, atau konfigurasi.
 
@@ -644,19 +707,22 @@ Kelas: **A** polling terautentikasi · **B** operasi tertunda terautentikasi · 
 Lingkup: **hanya T2b** (wrapper `Ui()` di server). Frontend tidak diubah. Tanpa deploy, commit, akses KV/Notion production, atau konfigurasi baru. T6 dan seterusnya, F3, F5–F8, F16–F18, timeout global, dan idempotensi server **tidak** dikerjakan.
 
 ### Verifikasi workspace (sebelum T2b)
+
 - HEAD `738e214` "[REFACTOR] refactor worker optimization phase 5" (commit oleh pengguna; berisi `CLAUDE.md`, `alat-uji/mcfitur31/`, dan 3 docs). Working tree bersih; `work/` di-ignore. `docs/notes1.md` sengaja dihapus pemilik dan tidak dibuat ulang.
 - `worker-v2-MCFITUR-30.js` sha256 `40b42e2b…4dc7` (sama sebelum dan sesudah semua tes).
 - Build T5 `52c357dc…` deterministik, `node --check` OK. Semua suite lulus sebelum perubahan: baseline 17/17, `test` 170/0, `test-t3` 111/0, `test-t4` 77/0, `test-t5` 83/0, draf 37/37 ×2. `f19-measure` mereproduksi F19.
 
 ### File diubah / baru (T2b)
-| File | Perubahan |
-|---|---|
-| `alat-uji/mcfitur31/build.js` | `patchServerT2b` (3 `replaceOnce`), stage `T2b`, opsi `{ noT2b: true }` (= build T5 persis), export `patchServerT2b` |
-| `alat-uji/mcfitur31/test-t2b.mjs` (baru) | 76 cek: 31 skenario, pengukuran sumber daya, review §8 |
-| `alat-uji/mcfitur31/f19-measure.mjs` | membangun baseline dengan `{ noT2b: true }` supaya investigasi tetap membandingkan varian di atas T5 |
+
+| File                                     | Perubahan                                                                                                            |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `alat-uji/mcfitur31/build.js`            | `patchServerT2b` (3 `replaceOnce`), stage `T2b`, opsi `{ noT2b: true }` (= build T5 persis), export `patchServerT2b` |
+| `alat-uji/mcfitur31/test-t2b.mjs` (baru) | 76 cek: 31 skenario, pengukuran sumber daya, review §8                                                               |
+| `alat-uji/mcfitur31/f19-measure.mjs`     | membangun baseline dengan `{ noT2b: true }` supaya investigasi tetap membandingkan varian di atas T5                 |
 | `test.mjs`, `test-t4.mjs`, `test-t5.mjs` | hanya label/cek stage `T5` → `T2b` (dan `test.mjs` mewajibkan baris bypass delete). Tidak ada asersi yang dilemahkan |
 
 ### `Ui()` sebelum → sesudah (diff build T5 → T2b: tepat 3 baris ditambah, 0 dihapus, plus komentar header)
+
 ```js
 // get, setelah `if (t && t !== "text") return a.get(e, i);`
 if (mc31IsStrictKey(e)) return (Ht.miss++, a.get(e));
@@ -665,23 +731,26 @@ if (mc31IsStrictKey(e)) return void (await a.put(e, i, t), Ht.write++);
 // delete, baris pertama
 if (mc31IsStrictKey(e)) return void (await a.delete(e));
 ```
+
 - Pencocokan: `mc31IsStrictKey` milik T1. Prefiks `proj: projinv: pjreg: daftar: accreq: aksesreq: vrep:` dengan sufiks tidak kosong; kunci persis `projidx projtrash daftaridx accreqidx aksesreqidx vrepidx`. Diuji dengan 13 kunci strict dan 29 kunci mirip non-strict (`proj_tpl`, `proj:`, `projidx2`, `pjread:…`, `PROJ:abc`, `daftar_ip:…`, dll.).
 - Kunci strict tidak membaca, mengisi, atau menghapus `Ea`. Error KV diteruskan; cache tidak pernah diperbarui seolah operasi gagal itu berhasil.
 - Delete strict satu-satunya (`projinv:<lama>` di `mc31InvDrop`) tetap mengikuti kontrak T2 (gagal → dicatat, reset tetap sukses karena `proj.invite.token` yang berwenang). Tidak ada delete strict yang diam-diam sukses: delete benar-benar dikirim ke KV.
 
 ### F19 sebelum → sesudah (mock, handler sungguhan, dua isolate = dua instance modul)
-| Skenario | T5 | T2b |
-|---|---|---|
-| 1. B lihat proyek aktif, A hapus, B pulihkan 5 dtk kemudian | 200 `ok:true`, proyek **tetap di Sampah** (sukses palsu) | dipulihkan, konsisten |
-| 2. sama, hanya `projidx`/`projtrash` basi | sukses palsu, proyek **tidak terlihat di mana pun** | benar |
-| 3. B lihat di Sampah, A pulihkan, B hapus | sukses palsu, proyek terhapus tapi masih di daftar | benar |
-| Pulihkan 40 dtk kemudian | benar | benar |
-| `projidx` basi: A buat proyek, B hapus proyek lain ≤30 dtk | proyek baru hilang dari `projidx` | proyek baru tetap terdaftar |
-| Ui langsung: tulis strict sama dengan cache basi | dilewati (KV tetap nilai isolate lain) | ditulis |
-| Ui langsung: delete strict saat cache bilang "tidak ada" | dilewati | dihapus |
-| Ui langsung: baca strict gagal | ditutupi cache 30 dtk | error diteruskan |
+
+| Skenario                                                    | T5                                                       | T2b                         |
+| ----------------------------------------------------------- | -------------------------------------------------------- | --------------------------- |
+| 1. B lihat proyek aktif, A hapus, B pulihkan 5 dtk kemudian | 200 `ok:true`, proyek **tetap di Sampah** (sukses palsu) | dipulihkan, konsisten       |
+| 2. sama, hanya `projidx`/`projtrash` basi                   | sukses palsu, proyek **tidak terlihat di mana pun**      | benar                       |
+| 3. B lihat di Sampah, A pulihkan, B hapus                   | sukses palsu, proyek terhapus tapi masih di daftar       | benar                       |
+| Pulihkan 40 dtk kemudian                                    | benar                                                    | benar                       |
+| `projidx` basi: A buat proyek, B hapus proyek lain ≤30 dtk  | proyek baru hilang dari `projidx`                        | proyek baru tetap terdaftar |
+| Ui langsung: tulis strict sama dengan cache basi            | dilewati (KV tetap nilai isolate lain)                   | ditulis                     |
+| Ui langsung: delete strict saat cache bilang "tidak ada"    | dilewati                                                 | dihapus                     |
+| Ui langsung: baca strict gagal                              | ditutupi cache 30 dtk                                    | error diteruskan            |
 
 ### Hasil tes (dijalankan, offline, mock)
+
 - `test-t2b` **76/0** (3 SKIP terdokumentasi), `test` 170/0, `test-t3` 111/0, `test-t4` 77/0, `test-t5` 83/0, baseline 17/17, draf 37/37 ×2, `f19-measure` (D gagal / C+R benar, sama seperti sebelumnya).
 - Build T2b sha256 `b68a05af74ca5d1605824160f1f614a11e59db0d4315d228d266e94f560eae8c` (1.360.838 byte), deterministik (2 build identik), `node --check` OK, tanpa artefak di repo.
 - `Fn`/`Jn`/`zn`/`Hn` byte-identik dengan T5.
@@ -690,14 +759,16 @@ if (mc31IsStrictKey(e)) return void (await a.delete(e));
 - Hapus/pulihkan berulang di satu isolate hangat (8 langkah): semua konsisten, entri indeks/Sampah tunggal.
 
 ### Pengukuran sumber daya (mock, beban identik, satu isolate hangat per versi; **bukan angka production**)
-| Beban | Request Worker | Baca KV | Tulis KV | Hapus | Strict b/t/h | Non-strict b/t/h |
-|---|---|---|---|---|---|---|
-| Normal 28 orang × 60 mnt (ping 60 dtk, buka proyek tiap 10 mnt, Koordinator daftar proyek tiap 5 mnt) | 1.860 → 1.860 | 3.792 → 3.960 (**+4,4%**) | 0 → 0 | 0 → 0 | 60/0/0 → 228/0/0 | 3.732/0/0 → sama |
-| Onboarding 28 gabung lewat link (jeda 20 dtk) | 89 → 89 | 80 → 208 (+160%, **+128 absolut**) | 56 → 56 (0%) | 0 | 35/28/0 → 165/28/0 | 45/28/0 → 43/28/0 |
-| Operasi proyek (3 buat, 5 hapus/pulihkan, 2 reset undangan, 5× pendaftaran/akun/akses/laporan) | 40 → 40 | 108 → 185 (+71%) | 102 → 104 (**+2,0%**) | 2 → 2 | 56/67/2 → 133/69/2 | 52/35/0 → sama |
-| Tulis identik berulang (3× pulihkan, 3× hapus, 5× gabung ulang) | 11 → 11 | 7 → 30 | 6 → 15 (+9 absolut) | 0 | 5/5/0 → 28/14/0 | 2/1/0 → sama |
-| Ping 40 orang × 60 mnt | 2.400 → 2.400 | 4.980 → 4.980 (0%) | 0 → 0 | 0 | 0 | sama |
-| Operasi proyek dengan semua tulis strict gagal (kuota habis) | 40 → 40 | 69 → 108 | 0 → 0 | 0 | percobaan tulis gagal 27 → 30 | sama; 0 tulis `errors` |
+
+| Beban                                                                                                 | Request Worker | Baca KV                            | Tulis KV              | Hapus | Strict b/t/h                  | Non-strict b/t/h       |
+| ----------------------------------------------------------------------------------------------------- | -------------- | ---------------------------------- | --------------------- | ----- | ----------------------------- | ---------------------- |
+| Normal 28 orang × 60 mnt (ping 60 dtk, buka proyek tiap 10 mnt, Koordinator daftar proyek tiap 5 mnt) | 1.860 → 1.860  | 3.792 → 3.960 (**+4,4%**)          | 0 → 0                 | 0 → 0 | 60/0/0 → 228/0/0              | 3.732/0/0 → sama       |
+| Onboarding 28 gabung lewat link (jeda 20 dtk)                                                         | 89 → 89        | 80 → 208 (+160%, **+128 absolut**) | 56 → 56 (0%)          | 0     | 35/28/0 → 165/28/0            | 45/28/0 → 43/28/0      |
+| Operasi proyek (3 buat, 5 hapus/pulihkan, 2 reset undangan, 5× pendaftaran/akun/akses/laporan)        | 40 → 40        | 108 → 185 (+71%)                   | 102 → 104 (**+2,0%**) | 2 → 2 | 56/67/2 → 133/69/2            | 52/35/0 → sama         |
+| Tulis identik berulang (3× pulihkan, 3× hapus, 5× gabung ulang)                                       | 11 → 11        | 7 → 30                             | 6 → 15 (+9 absolut)   | 0     | 5/5/0 → 28/14/0               | 2/1/0 → sama           |
+| Ping 40 orang × 60 mnt                                                                                | 2.400 → 2.400  | 4.980 → 4.980 (0%)                 | 0 → 0                 | 0     | 0                             | sama                   |
+| Operasi proyek dengan semua tulis strict gagal (kuota habis)                                          | 40 → 40        | 69 → 108                           | 0 → 0                 | 0     | percobaan tulis gagal 27 → 30 | sama; 0 tulis `errors` |
+
 - Request Notion/eksternal identik; 0 request ke host lain. Status HTTP identik di semua beban sehat.
 - **Evaluasi ulang angka lama (+2,8% baca / +0,7% tulis):** angka itu dari beban `f19-measure` (dominan ping, tanpa bypass delete). Hasil baru konsisten: kenaikan baca bergantung pada porsi baca kunci strict (+0% s.d. +4,4% pada beban sehari-hari, lebih tinggi pada beban yang hanya operasi proyek). Tulis naik hanya saat nilai yang ditulis identik dengan cache (klik ulang pulihkan/hapus, gabung ulang anggota yang sudah ada).
 - **Proyeksi kuota (ESTIMASI):** onboarding 28 orang menambah ±130 baca (kuota 100.000/hari) dan 0 tulis. Tulis tambahan hanya dari aksi identik berulang (±1 tulis per klik ulang). Tidak material terhadap batas 1.000 tulis/hari.
@@ -705,6 +776,7 @@ if (mc31IsStrictKey(e)) return void (await a.delete(e));
 - Tidak ada regresi material pada request Worker, tulis KV, atau eksternal.
 
 ### Risiko baru 8b (terverifikasi di tes, **belum diperbaiki — perlu persetujuan**)
+
 - `M()` (`W:6270`) menangkap error baca KV dan mengembalikan nilai default (`[]`/`null`).
 - 9 situs baca-ubah-tulis indeks strict memakai pola ini: `accreqidx` (`W:3666`), `projidx` buat proyek (`W:5659`), `vrepidx` (`W:8826`), `daftaridx` (`W:9428`), hapus/pulihkan `projidx`/`projtrash` (`W:11897–11913`), `aksesreqidx` (`W:12212`).
 - Bila baca indeks gagal, handler menulis indeks yang hanya berisi entri baru dan membalas `ok:true`. Data `proj:*` dll. tidak hilang, tetapi entri lama hilang dari daftar.
@@ -713,37 +785,44 @@ if (mc31IsStrictKey(e)) return void (await a.delete(e));
 - Karena itu status T2b = **PARTIAL**: F19 selesai, tetapi 8b harus diputuskan (perbaiki, atau terima dan dokumentasikan) sebelum rilis.
 
 ### Keterbatasan konsistensi (tetap ada, sengaja tidak ditangani)
-- KV *eventually consistent* (bisa ±60 dtk antar lokasi). Mock KV konsisten kuat, jadi hasil dua isolate adalah batas atas.
-- Baca-ubah-tulis tidak atomik; *last-write-wins* tetap. Dua gabung bersamaan: keduanya `ok`, satu anggota hilang **di T5 dan T2b** (terbukti di tes).
+
+- KV _eventually consistent_ (bisa ±60 dtk antar lokasi). Mock KV konsisten kuat, jadi hasil dua isolate adalah batas atas.
+- Baca-ubah-tulis tidak atomik; _last-write-wins_ tetap. Dua gabung bersamaan: keduanya `ok`, satu anggota hilang **di T5 dan T2b** (terbukti di tes).
 - Tidak ada transaksi, lock, idempotensi, delay, retry, atau verifikasi baca-setelah-tulis. Mitigasi F3 = operasional (T6).
 
 ### Review read-only T5 (§8), tanpa perubahan T5
+
 - **A. Respons sesi A di sesi B:** tidak bisa terjadi dalam praktik. `fd()` dipanggil sekali saat boot (IIFE), semua login lewat `<a href="/auth/login">` (navigasi penuh), dan logout = navigasi `/auth/logout`. Sesi baru selalu halaman baru, sehingga state JS sesi A tidak ada. Catatan tes: secara statis ditemukan 2 pola `fd()` (deklarasi + boot) dan 5 link login. Respons mutasi non-GET yang basi diteruskan ke pemanggilnya sendiri (desain T5, hasil jujur) dan hanya memengaruhi halaman sesi yang sama.
 - **B. Callback tertunda setelah sesi berakhir:**
-  - *Request tetap terkirim, respons diabaikan:* retry GET `ft` (700 ms setelah error jaringan / 900 ms pada 5xx/429), maksimal 1 request, dibuang sebagai "Sesi berakhir" (terbukti runtime); debounce pencarian (maks 1 request → 401 → diabaikan); loop scanner QR Hari H (`mcXScan`, `setTimeout 350`) yang hanya mengirim `mark()` (POST) bila QR terdeteksi saat kotak scanner masih terbuka.
-  - *Dicegah:* `mc23Push`, `mc23WhatsNew`, `mc23Crumbs`, `mc19After`, `F()` (cek `$.me`), serta ping/notif/Hari H/forum (`mc31Halt`).
+  - _Request tetap terkirim, respons diabaikan:_ retry GET `ft` (700 ms setelah error jaringan / 900 ms pada 5xx/429), maksimal 1 request, dibuang sebagai "Sesi berakhir" (terbukti runtime); debounce pencarian (maks 1 request → 401 → diabaikan); loop scanner QR Hari H (`mcXScan`, `setTimeout 350`) yang hanya mengirim `mark()` (POST) bila QR terdeteksi saat kotak scanner masih terbuka.
+  - _Dicegah:_ `mc23Push`, `mc23WhatsNew`, `mc23Crumbs`, `mc19After`, `F()` (cek `$.me`), serta ping/notif/Hari H/forum (`mc31Halt`).
   - Setelah klik "Keluar", `mc31Stop` tidak meng-null-kan `$.me`; callback ber-guard `$.me` masih bisa berjalan sampai halaman berpindah (hanya relevan bila navigasi logout gagal).
   - Penilaian: **bukan blocker keamanan** (request membawa cookie kedaluwarsa → 401, tidak ada data terbuka). Usulan perbaikan minimal (persetujuan terpisah): guard `mc31Halt`/`$.me` di debounce pencarian dan `mark()` scanner. Guard ping tetap dilepas hanya oleh pemiliknya di `finally`; tidak ada timeout global.
 
 ### Tes manual wajib (tambahan, browser, belum dijalankan)
+
 - Dua browser/perangkat sebagai Koordinator: A hapus proyek, B (sudah membuka daftar) pulihkan dalam 10 dtk → proyek kembali aktif. Ulangi kebalikannya.
 - Reset link undangan, lalu buka link lama (ditolak) dan link baru (berlaku).
 - Klik "Pulihkan" dua kali cepat → tetap satu entri di daftar.
 
 ### Rollback
+
 - Lokal: `B.build(src, out, { noT2b: true })` menghasilkan build T5 `52c357dc…` persis.
 - Production (bila nanti dirilis): Cloudflare → Deployments → `c70a08b2`, atau tempel ulang `worker-v2-MCFITUR-30.js`. T2b tidak menambah kunci KV, format data, atau konfigurasi.
 
 ## Fase 1 — MCFITUR-31 / T2c Critical KV Read Safety, blocker 8b (diimplementasikan & teruji lokal, 6 Des 2026)
+
 Lingkup disetujui: **hanya T2c**. T2b tetap ada. Frontend, T5, F16/F17/F18, dan penyimpanan proyek tidak diubah. Tidak ada deploy, commit, atau akses production.
 
 ### Verifikasi workspace (sebelum T2c)
+
 - Sebelum implementasi, semua suite lulus pada build T2b: baseline 17/17, `test` 170/0, `test-t3` 111/0, `test-t4` 77/0, `test-t5` 83/0, `test-t2b` 76/0.
 - sha256 `worker-v2-MCFITUR-30.js` = `40b42e2b…` (tidak berubah).
 - Build T5 `52c357dc…` dan T2b `b68a05af…` deterministik.
 - `docs/last_progress.md` tidak disentuh; `docs/notes1.md` tidak dibuat ulang.
 
 ### File diubah / baru (T2c)
+
 - `alat-uji/mcfitur31/build.js`:
   - `patchServerT2c` (server saja), konstanta `READ_FAIL_MSG` dan `READ_BAD_MSG`, `STAGE = "T2c"`;
   - opsi build `{ noT2c: true }` menghasilkan T2b persis.
@@ -752,55 +831,59 @@ Lingkup disetujui: **hanya T2c**. T2b tetap ada. Frontend, T5, F16/F17/F18, dan 
 - Diff build T2b → T2c: 71 baris ditambah, 29 dihapus. Yang dihapus tepat 29 baris call-site yang diaudit (diverifikasi oleh tes). `M()` sendiri tidak berubah. Ada tepat 1 `MC_KV.get` baru (di dalam `mc31MS`), tanpa `setTimeout` atau retry baru.
 
 ### Audit call-site (build T2b; 56 ekspresi baca kunci strict berkunci literal lewat `M()`, plus 2 helper berkunci dinamis `mc19Item`/`mcXRegs`; di T2c 21 dipindah ke `mc31MS`, 35 tetap `M()`)
+
 Estimasi awal 46 terlalu rendah: hitungan lama tidak memasukkan baca di dalam `Promise.all`/`map`, ekspresi bersyarat, dan helper `mc19Item`/`mcXRegs`.
 
-| Kelas | Call-site (fungsi / rute) | Kunci | Bila gagal baca di T5/T2b | Sesudah T2c |
-|---|---|---|---|---|
-| **B** RMW indeks | buat `accreq` (`POST /api/akun`) | `accreqidx` | `[]` → indeks ditimpa `[id]`, `ok:true` | `mc31MS`, dibaca **sebelum** tulis rekaman → 503, tidak ada tulis |
-| B | buat proyek (`POST /api/projects`) | `projidx` | idem | idem |
-| B | laporan relawan (`POST /api/vol/report`) | `vrepidx` | idem | idem |
-| B | pendaftaran publik (`POST /api/public/daftar`) | `daftaridx` (cek duplikat + tulis) | idem | idem |
-| B | permintaan akses (`POST /api/aksesreq`) | `aksesreqidx` | idem | idem |
-| B | hapus proyek (`/api/proyek36/web/:id/delete`) | `projtrash`, `projidx` | trash/indeks ditimpa | keduanya dibaca sebelum tulis pertama → 503 |
-| B | pulihkan proyek (`…/restore`) | `projidx`, `projtrash` | indeks ditimpa; trash dibersihkan dari `[]` | keduanya dibaca di awal → 503 (dulu: lanjut dengan peringatan) |
-| B | daftar peserta acara: panel, presensi, API acara publik (`mcXRegs`) | `pjreg:<pid>` | `[]` → semua pendaftar ditimpa 1 orang | `mcXRegs(…, strict)` → 503 |
-| B | keputusan `accreq`/`daftar`/`aksesreq` (`/decide`, batal) | `accreq:`, `daftar:`, `aksesreq:` | "tidak ditemukan" (keliru) | 503 |
-| B | gabung lewat undangan GET/POST | `projinv:`, `proj:` | 400 "link tidak aktif" (keliru) | 503 |
-| B | flag relawan proyek, tanggapan `vrep`, rute web proyek (`zs`) | `proj:`, `vrep:` | "tidak ditemukan" | 503 |
-| B | konfirmasi `mc19` (`mc19Item`) | `daftar:`/`aksesreq:` | "tidak ditemukan" | 503 |
-| **C** multi-kunci setelah tulis | persetujuan pendaftaran → gabung proyek (`mc23JoinProj`) | `proj:` | relawan diam-diam tidak ditambahkan, tanpa peringatan | keputusan tetap tersimpan; `warnings` + `joinFailed` (kontrak T1) |
-| **E** publik + tulis | catatan publik `/s/<token>` (`Ys`) | `proj:` | catatan hilang, tetapi redirect `?ok=1` + pemilik dinotifikasi | halaman T3 "Catatan belum tersimpan" (HTML 503), tanpa notifikasi |
-| **A** baca-saja | daftar/pencarian proyek, daftar `accreq`/`daftar`/`aksesreq`/`vrep`, daftar trash, `mcPjFind` fallback, `Eo`, `Hs` | indeks + rekaman | daftar kosong/sebagian | **tidak diubah** (`M()`): tidak merusak data; 503 akan memblokir seluruh daftar |
-| **E** publik baca-saja | `/gabung` (HTML), `/acara` (HTML), `/berkas`, `/status-daftar`, baca `proj`/`acara` di `mcAcaraApi` | `proj:`, `projinv:`, `pjreg:` | halaman "tidak ditemukan" | **tidak diubah** |
-| **D** terjadwal | `mcPjDaily` (cron harian) | `projidx`, `proj:` | dilewati | **tidak diubah** (baca-saja, per item) |
-| lain | `mcPjRapatSave` (`\|\| p` ke rekaman yang sudah dibaca), penanda `dilihat` `accreq` (soft T1) | `proj:`, `accreq:` | aman | **tidak diubah** |
+| Kelas                           | Call-site (fungsi / rute)                                                                                          | Kunci                              | Bila gagal baca di T5/T2b                                      | Sesudah T2c                                                                     |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| **B** RMW indeks                | buat `accreq` (`POST /api/akun`)                                                                                   | `accreqidx`                        | `[]` → indeks ditimpa `[id]`, `ok:true`                        | `mc31MS`, dibaca **sebelum** tulis rekaman → 503, tidak ada tulis               |
+| B                               | buat proyek (`POST /api/projects`)                                                                                 | `projidx`                          | idem                                                           | idem                                                                            |
+| B                               | laporan relawan (`POST /api/vol/report`)                                                                           | `vrepidx`                          | idem                                                           | idem                                                                            |
+| B                               | pendaftaran publik (`POST /api/public/daftar`)                                                                     | `daftaridx` (cek duplikat + tulis) | idem                                                           | idem                                                                            |
+| B                               | permintaan akses (`POST /api/aksesreq`)                                                                            | `aksesreqidx`                      | idem                                                           | idem                                                                            |
+| B                               | hapus proyek (`/api/proyek36/web/:id/delete`)                                                                      | `projtrash`, `projidx`             | trash/indeks ditimpa                                           | keduanya dibaca sebelum tulis pertama → 503                                     |
+| B                               | pulihkan proyek (`…/restore`)                                                                                      | `projidx`, `projtrash`             | indeks ditimpa; trash dibersihkan dari `[]`                    | keduanya dibaca di awal → 503 (dulu: lanjut dengan peringatan)                  |
+| B                               | daftar peserta acara: panel, presensi, API acara publik (`mcXRegs`)                                                | `pjreg:<pid>`                      | `[]` → semua pendaftar ditimpa 1 orang                         | `mcXRegs(…, strict)` → 503                                                      |
+| B                               | keputusan `accreq`/`daftar`/`aksesreq` (`/decide`, batal)                                                          | `accreq:`, `daftar:`, `aksesreq:`  | "tidak ditemukan" (keliru)                                     | 503                                                                             |
+| B                               | gabung lewat undangan GET/POST                                                                                     | `projinv:`, `proj:`                | 400 "link tidak aktif" (keliru)                                | 503                                                                             |
+| B                               | flag relawan proyek, tanggapan `vrep`, rute web proyek (`zs`)                                                      | `proj:`, `vrep:`                   | "tidak ditemukan"                                              | 503                                                                             |
+| B                               | konfirmasi `mc19` (`mc19Item`)                                                                                     | `daftar:`/`aksesreq:`              | "tidak ditemukan"                                              | 503                                                                             |
+| **C** multi-kunci setelah tulis | persetujuan pendaftaran → gabung proyek (`mc23JoinProj`)                                                           | `proj:`                            | relawan diam-diam tidak ditambahkan, tanpa peringatan          | keputusan tetap tersimpan; `warnings` + `joinFailed` (kontrak T1)               |
+| **E** publik + tulis            | catatan publik `/s/<token>` (`Ys`)                                                                                 | `proj:`                            | catatan hilang, tetapi redirect `?ok=1` + pemilik dinotifikasi | halaman T3 "Catatan belum tersimpan" (HTML 503), tanpa notifikasi               |
+| **A** baca-saja                 | daftar/pencarian proyek, daftar `accreq`/`daftar`/`aksesreq`/`vrep`, daftar trash, `mcPjFind` fallback, `Eo`, `Hs` | indeks + rekaman                   | daftar kosong/sebagian                                         | **tidak diubah** (`M()`): tidak merusak data; 503 akan memblokir seluruh daftar |
+| **E** publik baca-saja          | `/gabung` (HTML), `/acara` (HTML), `/berkas`, `/status-daftar`, baca `proj`/`acara` di `mcAcaraApi`                | `proj:`, `projinv:`, `pjreg:`      | halaman "tidak ditemukan"                                      | **tidak diubah**                                                                |
+| **D** terjadwal                 | `mcPjDaily` (cron harian)                                                                                          | `projidx`, `proj:`                 | dilewati                                                       | **tidak diubah** (baca-saja, per item)                                          |
+| lain                            | `mcPjRapatSave` (`\|\| p` ke rekaman yang sudah dibaca), penanda `dilihat` `accreq` (soft T1)                      | `proj:`, `accreq:`                 | aman                                                           | **tidak diubah**                                                                |
 
 `mcPjGet` (`proj:` di API proyek utama) sudah memakai `MC_KV.get` langsung dengan retry dan 503 sejak MCFITUR-30. Fungsi ini tidak diubah.
 
 ### Perilaku sesudah T2c (hanya call-site di atas yang memakai `mc31MS`)
-| Keadaan kunci strict | Hasil |
-|---|---|
-| data valid | nilai tersimpan (sama seperti sebelumnya) |
-| benar-benar tidak ada (`null`) | default pemanggil: inisialisasi indeks pertama tetap jalan; "tidak ditemukan" tetap sama di T5/T2b/T2c |
-| `get` KV gagal | 503 `{error: READ_FAIL_MSG}`, tidak ada yang ditulis |
-| JSON rusak / string kosong / struktur salah | 503 `{error: READ_BAD_MSG}`, nilai lama tidak disentuh, **tanpa perbaikan otomatis** |
+
+| Keadaan kunci strict                        | Hasil                                                                                                  |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| data valid                                  | nilai tersimpan (sama seperti sebelumnya)                                                              |
+| benar-benar tidak ada (`null`)              | default pemanggil: inisialisasi indeks pertama tetap jalan; "tidak ditemukan" tetap sama di T5/T2b/T2c |
+| `get` KV gagal                              | 503 `{error: READ_FAIL_MSG}`, tidak ada yang ditulis                                                   |
+| JSON rusak / string kosong / struktur salah | 503 `{error: READ_BAD_MSG}`, nilai lama tidak disentuh, **tanpa perbaikan otomatis**                   |
 
 - Bentuk respons tetap 503 `{error}` non-partial. T3 sudah menampilkannya sebagai "gagal total" dan mengaktifkan ulang tombol, jadi frontend tidak perlu diubah.
 - `partial:true` T2 tetap hanya untuk kegagalan **tulis** indeks setelah rekaman tersimpan.
 - Log hanya mencatat prefix kunci + `read:get|json|shape`, tanpa email, ID rekaman, atau isi. Tidak ada tulis `errors` (handler global melewati `Va()` untuk `kvFail`). Teks log masih "strict write failed" (kosmetik).
 
 ### Bukti indeks (mock, isolate dingin, `get` indeks digagalkan; handler sungguhan)
-| Situs | T5 | T2b | T2c |
-|---|---|---|---|
-| accreq / proyek / vrep / pendaftaran publik / aksesreq | 200 `ok:true`, 3 entri lama hilang | idem | 503, indeks utuh, 0 tulis |
-| hapus proyek (`projtrash` / `projidx`) | 200, 2 / 3 entri hilang | idem | 503, utuh, 0 tulis |
-| pulihkan proyek (`projidx` / `projtrash`) | 200, 2 / 3 entri hilang | idem | 503, utuh, 0 tulis |
-| daftar peserta acara (pendaftaran publik) | 200, 3 pendaftar → 1 | idem | 503, 3 pendaftar utuh |
-| isolate hangat (`projidx`) | tertutup cache | indeks → 1 entri | 503, utuh |
+
+| Situs                                                  | T5                                 | T2b              | T2c                       |
+| ------------------------------------------------------ | ---------------------------------- | ---------------- | ------------------------- |
+| accreq / proyek / vrep / pendaftaran publik / aksesreq | 200 `ok:true`, 3 entri lama hilang | idem             | 503, indeks utuh, 0 tulis |
+| hapus proyek (`projtrash` / `projidx`)                 | 200, 2 / 3 entri hilang            | idem             | 503, utuh, 0 tulis        |
+| pulihkan proyek (`projidx` / `projtrash`)              | 200, 2 / 3 entri hilang            | idem             | 503, utuh, 0 tulis        |
+| daftar peserta acara (pendaftaran publik)              | 200, 3 pendaftar → 1               | idem             | 503, 3 pendaftar utuh     |
+| isolate hangat (`projidx`)                             | tertutup cache                     | indeks → 1 entri | 503, utuh                 |
 
 Di T2c, setiap situs menunjukkan: 0 notifikasi, 0 delete kompensasi, 0 tulis `errors`, dan jumlah baca gagal ≤ T2b (tanpa retry).
 
 ### Hasil tes (dijalankan, offline, mock)
+
 - `test-t2c.mjs` **111 lulus / 0 gagal / 3 dilewati** (dilewati: gagal KV sungguhan, konsistensi antar-lokasi, runtime T3/T5 yang dicakup suite lain). Semua 45 skenario tercakup, termasuk regresi QR scanner §10:
   - `mark()` tertunda dengan cookie kedaluwarsa atau tanpa cookie → 401, presensi tidak berubah;
   - non-anggota → 403;
@@ -810,25 +893,28 @@ Di T2c, setiap situs menunjukkan: 0 notifikasi, 0 delete kompensasi, 0 tulis `er
 - Build T2c `e3ca1bba…` deterministik dan lolos `node --check`. `Fn`/`Jn`/`zn`/`Hn` identik byte dengan T5. sha256 v30 tetap `40b42e2b…`.
 
 ### Pengukuran sumber daya (mock, beban identik, satu isolate hangat per versi; **bukan angka production**)
-| Beban | Worker req | Baca KV T5 / T2b / T2c | Tulis KV T5 / T2b / T2c | Catatan |
-|---|---|---|---|---|
-| normal 28 pengguna, 60 mnt | 1.860 | 3.828 / 3.996 / 3.996 | 0 / 0 / 0 | T2c = T2b |
-| onboarding 28 | 89 | 95 / 223 / 223 | 56 / 56 / 56 | T2c = T2b |
-| operasi proyek | 20 | 27 / 109 / 109 | 22 / 24 / 24 | T2c = T2b |
-| form (pendaftaran, akun, akses, laporan) | 20 | 100 / 110 / 110 | 80 / 80 / 80 | T2c = T2b |
-| baca indeks gagal | 40 | 94 / 120 / 75 | 101 / 105 / **4** | entri indeks hilang: 9 / 9 / **0**; notif 25 / 25 / **0** |
-| tulis indeks gagal (partial) | 40 | 71 / 141 / 143 | 52 / 58 / 58 | jawaban `partial:true` dan tulis identik dengan T2b; +2 baca (indeks dibaca di awal pada hapus/pulihkan yang lalu gagal di tulis pertama) |
+
+| Beban                                    | Worker req | Baca KV T5 / T2b / T2c | Tulis KV T5 / T2b / T2c | Catatan                                                                                                                                   |
+| ---------------------------------------- | ---------- | ---------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| normal 28 pengguna, 60 mnt               | 1.860      | 3.828 / 3.996 / 3.996  | 0 / 0 / 0               | T2c = T2b                                                                                                                                 |
+| onboarding 28                            | 89         | 95 / 223 / 223         | 56 / 56 / 56            | T2c = T2b                                                                                                                                 |
+| operasi proyek                           | 20         | 27 / 109 / 109         | 22 / 24 / 24            | T2c = T2b                                                                                                                                 |
+| form (pendaftaran, akun, akses, laporan) | 20         | 100 / 110 / 110        | 80 / 80 / 80            | T2c = T2b                                                                                                                                 |
+| baca indeks gagal                        | 40         | 94 / 120 / 75          | 101 / 105 / **4**       | entri indeks hilang: 9 / 9 / **0**; notif 25 / 25 / **0**                                                                                 |
+| tulis indeks gagal (partial)             | 40         | 71 / 141 / 143         | 52 / 58 / 58            | jawaban `partial:true` dan tulis identik dengan T2b; +2 baca (indeks dibaca di awal pada hapus/pulihkan yang lalu gagal di tulis pertama) |
 
 - Pada jalur sukses, T2c sama persis dengan T2b: request, baca, tulis, delete, Notion, eksternal, log, dan status HTTP.
 - Kenaikan baca T5 → T2b berasal dari T2b (C+R), bukan dari T2c. Ini sudah tercatat di bagian T2b.
 
 ### Keterbatasan (tetap ada)
+
 - Daftar baca-saja, halaman publik HTML, dan cron masih menampilkan kosong atau "tidak ditemukan" saat baca KV gagal. Tidak ada data yang rusak.
-- KV tetap eventually consistent dengan *last-write-wins*. Dua mutasi indeks bersamaan dari lokasi berbeda masih bisa saling menimpa (F3, ditangani operasional di T6).
+- KV tetap eventually consistent dengan _last-write-wins_. Dua mutasi indeks bersamaan dari lokasi berbeda masih bisa saling menimpa (F3, ditangani operasional di T6).
 - Pulihkan proyek kini menolak (503) bila trash tidak bisa dibaca. Ini perubahan perilaku yang disengaja (sebelumnya lanjut dengan peringatan).
 - Data yang benar-benar rusak di KV memblokir operasi tulis terkait sampai diperbaiki manual oleh developer. Tidak ada perbaikan otomatis.
 
 ### Tes manual wajib (tambahan, belum dijalankan)
+
 - QR scanner Hari H:
   1. buka scanner;
   2. biarkan sesi kedaluwarsa atau logout di tab lain;
@@ -838,15 +924,18 @@ Di T2c, setiap situs menunjukkan: 0 notifikasi, 0 delete kompensasi, 0 tulis `er
 - Pendaftaran acara publik dan presensi mandiri → pendaftar tetap ada, jumlahnya benar.
 
 ### Rollback
+
 - Lokal: `{ noT2c: true }` menghasilkan T2b `b68a05af…` (diagnostik, diblokir untuk rilis); `{ noT2b: true }` menghasilkan T5 `52c357dc…`.
 - Production (bila nanti dirilis): Cloudflare → Deployments → `c70a08b2`, atau tempel ulang `worker-v2-MCFITUR-30.js`. T2c tidak menambah kunci KV, format data, atau konfigurasi.
 
 ### Keputusan review T2c (6 Des 2026)
+
 - T2c diterima **PASS** untuk implementasi dan pengujian lokal. 8b dianggap selesai untuk jalur mutasi kritis yang diaudit, berdasarkan bukti offline.
 - T2b diterima lokal **hanya bersama T2c**. Build T2b-saja (`{ noT2c: true }`) tetap diblokir untuk rilis.
 - Build gabungan T1–T5 + F15 + T2b + T2c (`e3ca1bba…`) masih artefak antara dan belum disetujui untuk production.
 
 ## Fase 1 — MCFITUR-31 / T6 Runbook operasional onboarding (dokumentasi saja, 6 Des 2026)
+
 - **Verifikasi workspace:**
   - repo `notion-setup`, branch `refactor/worker-optimization`, HEAD `738e214`;
   - sha256 v30 `40b42e2b…` tidak berubah; build T2c `e3ca1bba…` deterministik; T2b `b68a05af…` dan T5 `52c357dc…` bisa dibuat ulang;
@@ -874,6 +963,7 @@ Di T2c, setiap situs menunjukkan: 0 notifikasi, 0 delete kompensasi, 0 tulis `er
 - **F3 tetap belum diperbaiki secara arsitektur.** T6 hanya mitigasi operasional dan tidak mengubah perilaku aplikasi.
 
 ## Fase 1 — MCFITUR-31 / T7A Regresi final, review sumber, persiapan RC lokal (6 Des 2026) — status **PASS** (RC siap uji manual, belum siap produksi)
+
 - **Workspace:**
   - repo `notion-setup`, branch `refactor/worker-optimization`, HEAD `738e2148`;
   - file termodifikasi: `build.js`, `f19-measure.mjs`, `test.mjs`, `test-t4.mjs`, `test-t5.mjs`, `IMPLEMENTATION_PLAN.md`, `PROGRESS.md`, `REFACTORING_AUDIT.md`;
@@ -883,26 +973,26 @@ Di T2c, setiap situs menunjukkan: 0 notifikasi, 0 delete kompensasi, 0 tulis `er
   - 3× build identik; sama persis dengan checksum T2c yang diterima.
   - `node --check` OK; `app.js` ter-parse (`vm.Script`).
   - Ekspor sama dengan v30. Ditulis dengan `COPYFILE_EXCL` (tidak menimpa).
-- **Temuan header (bukan blocker, perlu keputusan):** baris 1 berbunyi *"MCFITUR-31 T2c intermediate build — NOT a release candidate"*.
+- **Temuan header (bukan blocker, perlu keputusan):** baris 1 berbunyi _"MCFITUR-31 T2c intermediate build — NOT a release candidate"_.
   - Mengubahnya akan mengubah checksum, jadi tidak diubah.
   - Usulan T7B: ganti teks label di `build.js` menjadi "MCFITUR-31 release candidate", build ulang, catat checksum baru, lalu jalankan ulang semua suite.
 - **Regresi sebelum RC (gerbang rilis):** semua suite dijalankan pada build yang sama, `cwd` = repo.
 
-  | Suite | Hasil |
-  |---|---|
-  | baseline | 17/17 |
-  | test | 170/0/9 |
-  | t3 | 111/0/3 |
-  | t4 | 77/0/2 |
-  | t5 | 83/0/3 |
-  | t2b | 76/0/3 |
-  | t2c | 111/0/3 (+3 item MANUAL) |
-  | f19-measure | OK |
-  | draf terisolasi | 37/0 ×2, deterministik |
-
+  | Suite           | Hasil                    |
+  | --------------- | ------------------------ |
+  | baseline        | 17/17                    |
+  | test            | 170/0/9                  |
+  | t3              | 111/0/3                  |
+  | t4              | 77/0/2                   |
+  | t5              | 83/0/3                   |
+  | t2b             | 76/0/3                   |
+  | t2c             | 111/0/3 (+3 item MANUAL) |
+  | f19-measure     | OK                       |
+  | draf terisolasi | 37/0 ×2, deterministik   |
   - Total **645 lulus / 0 gagal / 23 dilewati**. Tidak ada assertion yang dilemahkan.
   - Stderr hanya berisi `audit NOTION_TOKEN belum diisi` dari mock baseline (diharapkan).
   - Alasan cek yang dilewati: lingkup ditunda (F1 Cache API, F5, F6, F7, F8, F16, F18), atau butuh browser, produksi, maupun konsistensi KV antarlokasi.
+
 - **Regresi sesudah RC (bukti isolasi):** checksum RC `e3ca1bba` dan v30 `40b42e2b` sama sebelum dan sesudah setiap suite.
   - Setiap suite kini punya **tepat 1 kegagalan yang disengaja**: guard "tidak ada `worker-v2-MCFITUR-31.js` di repo", yang dibuat saat file RC belum boleh ada.
   - Hitungan: baseline 16/17; test 169/1; t3 110/1; t4 76/1; t5 82/1; t2b 75/1; t2c 110/1; `run-draft` 37/0 tetapi guard repo false.
@@ -914,17 +1004,17 @@ Di T2c, setiap situs menunjukkan: 0 notifikasi, 0 delete kompensasi, 0 tulis `er
   - Semua perubahan terpetakan ke T1, T2, F15, T3, T4, T5, T2b, T2c.
 - **Pemindaian pola (v30 → final):**
 
-  | Pola | Server | `app.js` |
-  |---|---|---|
-  | `setInterval` | 0 → 0 | 15 → 15 |
-  | `setTimeout` | 9 → 9 | 64 → 64 |
-  | `fetch(` | 38 → 38 | 9 → 9 |
-  | `T(` | — | 387 → 387 |
-
+  | Pola          | Server  | `app.js`  |
+  | ------------- | ------- | --------- |
+  | `setInterval` | 0 → 0   | 15 → 15   |
+  | `setTimeout`  | 9 → 9   | 64 → 64   |
+  | `fetch(`      | 38 → 38 | 9 → 9     |
+  | `T(`          | —       | 387 → 387 |
   - Himpunan email literal dan UUID Notion identik. Prefiks kunci KV tidak bertambah atau berkurang.
   - Host Google, Zoom, dan Notion sama. Notion-Version sama. Sesi 12 jam sama. 34 referensi secret sama.
   - Tidak ada URL atau endpoint baru, tidak ada `debug`, `mock`, `example.test`, `localhost`, atau `eval`.
   - `mc19_online` hanya bertambah di teks komentar/guard T4 (presence mati, 0 operasi KV terukur di `test-t4`).
+
 - **Fitur yang dikecualikan, terverifikasi tidak ada:**
   - `mc31GTok` (F8), aset versi/immutable (F7), `AbortController`/timeout global, route baru.
   - Interval 12e4, 6e4, 2e4, dan 45e3 tetap.
@@ -942,6 +1032,7 @@ Di T2c, setiap situs menunjukkan: 0 notifikasi, 0 delete kompensasi, 0 tulis `er
 - **Skrip bantu T7A** (scratchpad, bukan repo): `t7a-run.mjs`, `t7a-review.cjs`, `t7a-scan.cjs`, `t7a-rc.cjs`.
 
 ## Fase 1 — MCFITUR-31 / T7B Verifikasi rilis (koreksi header + guard tes dikerjakan; lingkungan lokal menunggu persetujuan, 6 Des 2026)
+
 - **Workspace:** branch `refactor/worker-optimization`, HEAD `738e2148`. Tidak ada stage atau commit.
   - File untracked baru dari pengguna: `docs/files1.md` (tidak disentuh).
   - v30 `40b42e2b…` tidak berubah.
@@ -956,26 +1047,27 @@ Di T2c, setiap situs menunjukkan: 0 notifikasi, 0 delete kompensasi, 0 tulis `er
   - Cek negatif pada repo palsu di temp: **11/11** perilaku sesuai harapan. Guard gagal saat RC diubah, ditimpa dengan isi yang sama (mtime), dihapus, diganti nama, dibuat saat belum ada; saat ada file liar di root atau `alat-uji/mcfitur31`; dan saat v30 diubah. Guard lulus saat tidak ada perubahan atau hanya `work/` yang berubah.
 - **Regresi** (`cwd` = repo, RC `6ef74713…` ada):
 
-  | Suite | Hasil |
-  |---|---|
-  | baseline | 20/20 |
-  | test | 173/0/9 |
-  | t3 | 114/0/3 |
-  | t4 | 80/0/2 |
-  | t5 | 86/0/3 |
-  | t2b | 79/0/3 |
-  | t2c | 114/0/3 |
-  | f19-measure | OK |
+  | Suite              | Hasil                               |
+  | ------------------ | ----------------------------------- |
+  | baseline           | 20/20                               |
+  | test               | 173/0/9                             |
+  | t3                 | 114/0/3                             |
+  | t4                 | 80/0/2                              |
+  | t5                 | 86/0/3                              |
+  | t2b                | 79/0/3                              |
+  | t2c                | 114/0/3                             |
+  | f19-measure        | OK                                  |
   | run-draft-isolated | 37/0 ×2, deterministik, isolasi 4/4 |
-
   - **Total 666 lulus / 0 gagal / 23 dilewati** (alasan cek yang dilewati sama dengan T7A).
   - Pemeriksaan runner per suite: sha256 RC sebelum = sesudah, mtime RC sama, v30 sama, 0 sisa folder temp `mcfitur31*`.
+
 - **Lingkungan lokal:** usulan lengkap ada di `docs/RELEASE_CHECKLIST.md` B2. Klasifikasi 44 skenario ada di B3: 35 lokal, 5 injeksi gagal, 1 (+subset) ponsel, 3 (+ulangan) smoke produksi.
   - Rekomendasi: **Wrangler dev lokal + pembungkus uji** (±40–50 menit setelah disetujui), dengan cadangan adapter Node yang memakai modul yang sama.
   - **Belum ada dependensi yang dipasang dan belum ada file lingkungan yang dibuat.**
 - **Uji manual:** belum ada yang dijalankan.
 
 ## Fase 1 — MCFITUR-31 / T7B.2–T7B.4 Rilis dipercepat (6 Des 2026)
+
 - **Keputusan developer:**
   - T7B.1 diterima.
   - T7B.2 (Wrangler lokal) dan T7B.3 (uji browser dan ponsel lokal penuh) **DEFERRED — ACCEPTED RISK** sampai setelah onboarding. Keduanya **tidak** ditandai PASS.
@@ -1004,6 +1096,7 @@ Di T2c, setiap situs menunjukkan: 0 notifikasi, 0 delete kompensasi, 0 tulis `er
 - **Disiapkan:** rencana Git (F3), deploy manual + go/no-go (F4), smoke test 15–25 menit (F5), tabel rollback (F6), titik pemantauan (F7).
 
 ## Checklist kesiapan rilis MCFITUR-31 (gabungan, BELUM dijalankan)
+
 - [x] **T6**: runbook onboarding ditulis (`docs/ONBOARDING_RUNBOOK.md`); review dan sosialisasi ke Koordinator masih diperlukan.
 - [ ] **Akun 28 relawan dibuat dan diperiksa sebelum hari H** (production, butuh persetujuan; bukan bagian T6).
 - [ ] **Metrik KV hari onboarding** dicek operator teknis sebelum dan selama sesi.
@@ -1029,6 +1122,7 @@ Di T2c, setiap situs menunjukkan: 0 notifikasi, 0 delete kompensasi, 0 tulis `er
 - [ ] **Pemantauan pasca-deploy**: error Worker, tulis KV harian, keluhan login/logout 24 jam pertama.
 
 ## Blocker / data yang belum ada
+
 - ~~Metrik Cloudflare belum dilihat~~ → sebagian ada (6 Des). Yang masih kurang: tulis KV harian, sumber email "50%", periode metrik Worker, CPU P99. **Bukan penghambat** implementasi lokal.
 - Folder `alat-uji/` (harness lama) tidak ada di repo. Diganti oleh `alat-uji/mcfitur31/`.
 - ~~Berikutnya: T1~~ → selesai lokal (6 Des).
@@ -1046,6 +1140,7 @@ Di T2c, setiap situs menunjukkan: 0 notifikasi, 0 delete kompensasi, 0 tulis `er
 - Keputusan terpisah dibutuhkan untuk F16 (urutan penghitung `daftar_ip`) dan F18 (token acara).
 
 ## MCFITUR-31 — status produksi (adendum 6 Des 2026)
+
 - **Ter-deploy menurut laporan pemilik**, dengan smoke test produksi 15 lulus / 0 gagal.
 - Tanggal deploy dan ID deployment/versi Cloudflare **tidak tercatat**.
 - Kesamaan artefak ter-deploy dengan artefak repo belum diverifikasi independen.
@@ -1088,7 +1183,7 @@ Disetujui pemilik setelah checkpoint R0 `4e6cf4044a9fdc9fe7c0caf21b17c11b2a71498
   - `src/legacy/` (36 fragmen + `manifest.json`);
   - `scripts/extract-artifact.mjs`, `scripts/build.mjs`, `scripts/verify-artifact.mjs`;
   - `alat-uji/mcfitur31/test-dist.mjs`.
-  - Diubah: `.gitignore` (`dist/`), `README.md` (§7 *Identity build*, §10), dokumen ini.
+  - Diubah: `.gitignore` (`dist/`), `README.md` (§7 _Identity build_, §10), dokumen ini.
 - **Fragmen:**
   - 36 fragmen, dipotong di awal baris top-level yang unik: deklarasi kolom 0 atau komentar bagian `MCFITUR-nn`.
   - Lima aset (`Jn`, `zn`, `Fn`, `gi`, `Hn`) masing-masing satu fragmen, dipotong di baris pembuka elemennya.
@@ -1106,19 +1201,19 @@ Disetujui pemilik setelah checkpoint R0 `4e6cf4044a9fdc9fe7c0caf21b17c11b2a71498
   - Tidak diuji: alur Google/Zoom, penulisan Notion, rendering browser.
 - **8 suite lama** (dijalankan sesudah `dist/` dibuat, tanpa perubahan tes):
 
-  | Suite | Hasil |
-  |---|---|
-  | baseline | 20/20 |
-  | test | 173/0/9 |
-  | t3 | 114/0/3 |
-  | t4 | 80/0/2 |
-  | t5 | 86/0/3 |
-  | t2b | 79/0/3 |
-  | t2c | 114/0/3 |
+  | Suite              | Hasil                  |
+  | ------------------ | ---------------------- |
+  | baseline           | 20/20                  |
+  | test               | 173/0/9                |
+  | t3                 | 114/0/3                |
+  | t4                 | 80/0/2                 |
+  | t5                 | 86/0/3                 |
+  | t2b                | 79/0/3                 |
+  | t2c                | 114/0/3                |
   | run-draft-isolated | 37/0 ×2, deterministik |
-
   - **Total 666 lulus / 0 gagal / 23 dilewati**: jumlah 7 suite bernomor; draf dilaporkan terpisah. Sama dengan baseline historis.
   - Isolasi 4/4 di 8 suite; `f19-measure` OK; 0 sisa folder temp.
+
 - **Batas harness lama:** suite membangun ulang dari MCFITUR-30 lewat `build.js`, bukan dari fragmen, dan menambah baris `export` khusus tes saat memuat.
   - `test-t2b` (varian T2b/T5), `f19-measure` (T5), dan `run-draft-isolated` (draf) tidak memakai byte rilis.
   - Kesetaraan dengan `dist` hanya terbukti lewat hash bridge selama identitas terjaga.
@@ -1145,22 +1240,22 @@ Disetujui pemilik setelah checkpoint R0 `4e6cf4044a9fdc9fe7c0caf21b17c11b2a71498
 - **G4:** `scripts/release.mjs` ditambahkan. Utilitas ini menolak rilis sebelum G5, dan prosedur rilis ada di `docs/RELEASE_CHECKLIST.md` §H.
 - **Hasil lokal** (Windows, Node 24.14.0):
 
-  | Track | Langkah | Hasil |
-  |---|---|---|
-  | H | H1 | 17/17 |
-  | H | H2 | 27/27 |
-  | H | H3 | 666/0/23 |
-  | H | H4 | 13/13 |
-  | A | A1 | sha `6ef74713…` (kanonik) |
-  | A | A2 | 22/22 |
-  | A | A3 | 31/0/0 |
-  | A | A4 | 567 + 0 declared / 0 / 20, ekuivalen 8/8 |
-  | A | A5 | 33/33 skenario, 119 cek, jaringan tak terduga 0 |
-  | A | A6 | 101 asersi |
-  | A | A7 | 10/10 |
-  | A | A8 | 30/30 |
-  | A | A9 | 44/44 |
-  | — | P1 (bridge) | 34/34 |
+  | Track | Langkah     | Hasil                                           |
+  | ----- | ----------- | ----------------------------------------------- |
+  | H     | H1          | 17/17                                           |
+  | H     | H2          | 27/27                                           |
+  | H     | H3          | 666/0/23                                        |
+  | H     | H4          | 13/13                                           |
+  | A     | A1          | sha `6ef74713…` (kanonik)                       |
+  | A     | A2          | 22/22                                           |
+  | A     | A3          | 31/0/0                                          |
+  | A     | A4          | 567 + 0 declared / 0 / 20, ekuivalen 8/8        |
+  | A     | A5          | 33/33 skenario, 119 cek, jaringan tak terduga 0 |
+  | A     | A6          | 101 asersi                                      |
+  | A     | A7          | 10/10                                           |
+  | A     | A8          | 30/30                                           |
+  | A     | A9          | 44/44                                           |
+  | —     | P1 (bridge) | 34/34                                           |
 
 - **Tidak diubah:**
   - fragmen `src/legacy/` dan logika aplikasi;
@@ -1189,15 +1284,15 @@ Disetujui pemilik setelah checkpoint R0 `4e6cf4044a9fdc9fe7c0caf21b17c11b2a71498
   - Dokumentasi: `CLAUDE.md` (§17, §20, §21, §24, §25, §26, §33 baru, aturan Git), `README.md` §7, `docs/ENGINEERING-GATE-SOURCE-OF-TRUTH.md`, `docs/RELEASE_CHECKLIST.md` (§A catatan nama G5, §B koreksi status Wrangler, §H), dan entri ini.
 - **Hasil lokal** (Windows, Node v24.14.0, working tree dengan perubahan G5):
 
-  | Run | Kebijakan | Hasil |
-  |---|---|---|
-  | `verify-all --track all` (Step 3) | pra-aktivasi (`active = false`) | **14 PASS, 0 FAIL, 0 NOT RUN, 0 NOT APPLICABLE**, exit 0; A9 47/47; P1 34/34 |
-  | `verify-all --track all` (Step 5) | aktif (`active = true`) | **13 PASS, 0 FAIL, 0 NOT RUN, 1 NOT APPLICABLE**, exit 0; A9 47/47; P1 NOT APPLICABLE dengan alasan |
-  | Track H (keduanya) | — | H1 17/17, H2 27/27, H3 666/0/23, H4 13/13 |
-  | Track A (keduanya) | — | A1 `6ef74713…` 1.362.976 byte (kanonik); A2 22/22; A3 31/0/0; A4 567 + 0 declared / 0 / 20, ekuivalen 8/8; A5 33/33, 119 cek, jaringan tak terduga 0; A6 101; A7 10/10; A8 30/30 |
-  | `release.mjs --id 32 --check` (repo asli) | aktif | REFUSED hanya karena working tree belum bersih; tidak ada snapshot yang ditulis |
-  | Simulasi header gzip Unix (preload tes yang sama dengan A13: byte OS 3 seperti zlib di Linux; **bukan** runtime Linux) | aktif | `transition.test.mjs` 47/47, T2.1 `OS 3 -> 10`; `verify-all --track historical` 4 PASS, H1 `OS 3 -> 10 (normalized)`, H3 666/0/23 |
-  | Clone lokal bersih di folder temp (checkout `847ff5b` + berkas G5 final; tanpa `dist/`, `work/`, `local-dev/`; tidak ada commit) | aktif | **13 PASS, 0 FAIL, 0 NOT RUN, 1 NOT APPLICABLE**, exit 0; A9 47/47; artefak `6ef74713…` 1.362.976 byte |
+  | Run                                                                                                                              | Kebijakan                       | Hasil                                                                                                                                                                            |
+  | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `verify-all --track all` (Step 3)                                                                                                | pra-aktivasi (`active = false`) | **14 PASS, 0 FAIL, 0 NOT RUN, 0 NOT APPLICABLE**, exit 0; A9 47/47; P1 34/34                                                                                                     |
+  | `verify-all --track all` (Step 5)                                                                                                | aktif (`active = true`)         | **13 PASS, 0 FAIL, 0 NOT RUN, 1 NOT APPLICABLE**, exit 0; A9 47/47; P1 NOT APPLICABLE dengan alasan                                                                              |
+  | Track H (keduanya)                                                                                                               | —                               | H1 17/17, H2 27/27, H3 666/0/23, H4 13/13                                                                                                                                        |
+  | Track A (keduanya)                                                                                                               | —                               | A1 `6ef74713…` 1.362.976 byte (kanonik); A2 22/22; A3 31/0/0; A4 567 + 0 declared / 0 / 20, ekuivalen 8/8; A5 33/33, 119 cek, jaringan tak terduga 0; A6 101; A7 10/10; A8 30/30 |
+  | `release.mjs --id 32 --check` (repo asli)                                                                                        | aktif                           | REFUSED hanya karena working tree belum bersih; tidak ada snapshot yang ditulis                                                                                                  |
+  | Simulasi header gzip Unix (preload tes yang sama dengan A13: byte OS 3 seperti zlib di Linux; **bukan** runtime Linux)           | aktif                           | `transition.test.mjs` 47/47, T2.1 `OS 3 -> 10`; `verify-all --track historical` 4 PASS, H1 `OS 3 -> 10 (normalized)`, H3 666/0/23                                                |
+  | Clone lokal bersih di folder temp (checkout `847ff5b` + berkas G5 final; tanpa `dist/`, `work/`, `local-dev/`; tidak ada commit) | aktif                           | **13 PASS, 0 FAIL, 0 NOT RUN, 1 NOT APPLICABLE**, exit 0; A9 47/47; artefak `6ef74713…` 1.362.976 byte                                                                           |
 
 - **Tidak diubah:** `src/legacy/`, logika aplikasi, artefak historis `worker-*.js`, suite MCFITUR-31, registri divergensi dan known issue, baseline sumber daya, dan hash historis.
 - **Uji browser lokal: NOT READY.** Wrangler 4.171.0, `workerd`, dan `esbuild` terpasang di `alat-uji/local-dev/`, tetapi konfigurasi, `prepare.mjs`, network guard, entry, dan fixture belum ada. Belum ada uji browser. Lanjutannya task terpisah T7B.2 (opsi A, Wrangler).
@@ -1549,7 +1644,7 @@ Status **Ready for Testing** di branch `feature/mcfitur-45-struktur-per-proyek` 
 
 Status **Implementation in Progress** di branch `feature/mcfitur-46-sppa-kalender` (dari `development` `80dc14e`). Belum di-commit dan belum di-deploy. Detail ada di `docs/MCFITUR-46-SPPA-KALENDER.md`.
 
-- **Database Notion baru:** *Program Kerja (SPPA)*, ds `43366c05-68f8-81fa-b89b-000bfe352cd3`. Dibuat atas permintaan pemilik dan berisi 4 program dari spreadsheet SPPA.
+- **Database Notion baru:** _Program Kerja (SPPA)_, ds `43366c05-68f8-81fa-b89b-000bfe352cd3`. Dibuat atas permintaan pemilik dan berisi 4 program dari spreadsheet SPPA.
 - **File baru:** `src/legacy/24-mc46-sppa-calendar.js` (API `mc46`: sppa, kalender, bentrok) dan `alat-uji/mcfitur46/test-sppa-kalender.mjs`.
 - **File diubah:** `src/legacy/manifest.json` (satu entri build) dan `src/legacy/29-default-handler-Hc.js` (satu baris rute).
 - **Tes:**
@@ -1660,7 +1755,7 @@ Status **Ready for Testing** di branch `feature/mcfitur-47-lembar-kerja-relawan`
 ### 11 Des 2026 — MCFITUR-47 revisi 5 (Rapot & Apresiasi: rincian hanya Koordinator)
 
 - **Keputusan pemilik (11 Des 2026):**
-  - Menu *Rapot & Apresiasi* dan rincian tugas setiap orang hanya untuk Koordinator.
+  - Menu _Rapot & Apresiasi_ dan rincian tugas setiap orang hanya untuk Koordinator.
   - Jabatan lain (PIC, Staff, Volunteer, Pembina) hanya melihat peringkat (posisi, nama, poin) dari kartu Leaderboard di Beranda dan tombol **Lihat peringkat**.
   - Nama pemenang dan sertifikat milik sendiri tetap ada.
   - Ini perubahan aturan akses yang disetujui pemilik.
@@ -1810,6 +1905,7 @@ Status **Ready for Testing** di branch `feature/mcfitur-47-lembar-kerja-relawan`
   - Tes 10/10, regresi dan verify-all sama dengan baseline.
   - Uji browser lokal sebagai tamu sesuai harapan.
   - Artifact `6591d888…`, Fn `5caa5eed…` (perlu review).
+
 ## 12 Des 2026 — Perbaikan tombol "Kirim feedback" [MC-B03]
 
 Status **Ready for Testing** di branch `fix/feedback-submit`, dibuat dari `development` `5a688ed`. Dikerjakan di worktree terpisah supaya pekerjaan MCFITUR-48 yang belum di-commit tidak tersentuh. Belum di-commit, belum di-push, belum di-deploy.
@@ -1849,3 +1945,49 @@ Status **Ready for Testing** di branch `fix/feedback-submit`, dibuat dari `devel
 - Build berhasil. Tes MCFITUR-52 10/10, 51 5/5, 50 7/7, 49 2/2, 48 10/10, dan 44 8/8 lulus dengan artifact baru.
 - `node scripts/verify-all.mjs`: 13 PASS, A4 dan A9 FAIL, P1 NOT APPLICABLE. A4 melaporkan AE-ASSET-Fn, AE-CLIENT-PATCHES, AE-POLLING-LIFECYCLE, dan AE-CRITICAL-READS (29 pembacaan non-strict dibanding referensi 28), serta deklarasi divergensi stale. A9 gagal pada pemeriksaan AE-CLIENT-PATCHES. Gate rilis belum terpenuhi.
 - Belum deploy. Rollback setelah deploy menggunakan snapshot rilis sebelumnya atau Cloudflare Deployments → Rollback; tidak ada migrasi data.
+
+## 2026-12-15 — REC-01 Development Baseline Recovery
+
+**Status:** LOCAL ENGINEERING GATE PASSED — RECOVERY COMMITTED
+
+Completed:
+
+- SPPA ambiguous-write retry protection and frontend submission safeguards.
+- Notion upstream error classification and single-delay 429 retry correction.
+- MCFITUR-52 strict prerequisite project read.
+- Reviewed frontend digest and 44-call-site manifest activation.
+- Historical compatibility equivalents and approved divergence integration.
+- K1 subprocess evidence capture correction.
+- K2 exact pinned-reference compatibility.
+- Production and experimental esbuild pin verification.
+- Manual owner verification through PowerShell.
+- Recovery implementation commit `397c3b8`.
+
+Verification:
+
+- Run ID: `2026-12-15T130317443Z-15924`
+- Full engineering gate: 15 PASS, 0 FAIL, 0 NOT RUN
+- Historical regression: 666/0/23
+- Active regression: 548 passed + 19 approved declared divergences + 20 skipped, 0 failed
+- Transition: 56/56
+- Active equivalents: 11/11
+- Proposal D and K2: 44/44
+- Production, frontend, and experimental artifact identities verified.
+
+Remaining:
+
+- Clean-checkout verification.
+- Recovery branch push and PR targeting development.
+- Hosted CI and independent contributor approval.
+- Protected merge into development.
+
+Next sequence after REC-01:
+
+1. REC-02A — PR #64.
+2. REC-02B — PR #65.
+3. REC-02C — PR #67.
+4. REC-02D — PR #68.
+5. REC-02E — PR #66.
+6. Resume ARCH-03A after the development baseline and pending PR integrations are stable.
+
+No production deployment. Existing architecture constraints and deferred technical debt remain unchanged.
