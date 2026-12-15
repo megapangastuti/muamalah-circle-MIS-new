@@ -1,36 +1,37 @@
 # REC-01 — Pemulihan `development` (catatan kerja permanen)
 
-Status: **REC-01 FINAL INTEGRATION READY — OWNER VERIFICATION PENDING** (15 Desember 2026; lihat §19, §18, §17, §16; riwayat: §14 diagnosis, §15 C1/C2).
+**Status:** REC-01 LOCAL ENGINEERING GATE PASSED — RECOVERY COMMITTED, CLEAN-CHECKOUT VERIFICATION PENDING (15 Desember 2026; lihat §19, §18, §17, §16; riwayat: §14 diagnosis, §15 C1/C2).
 Belum ada commit, push, PR, deploy, perubahan validator aktif, pin SHA, registry persetujuan, budget sumber daya, CI, atau
 pengaturan GitHub.
 
 ## 1. Identitas kerja
 
-| Hal | Nilai |
-|---|---|
-| Baseline | `b669ede70f0cc703a7103fa37199ccde1f8b20ff` (merge PR #62) = `origin/development` (dicek read-only via `git ls-remote`, 15-12-2026) |
-| Branch pemulihan | `fix/rec-01-development-baseline` (HEAD = baseline; perubahan belum di-commit, tidak ada yang di-stage) |
-| Worktree | `tmp/rec-01-development-baseline` |
-| Checkout asli | `development` @ `667c6af`, tidak disentuh |
-| ARCH-03A | `refactor/arch-03a-kv-json-reader` @ `e7311310…` = origin, dipertahankan |
-| Stash DX-01 | `87fc9dc92cf91540f19d8c08a51c663ad722f3da`, dipertahankan |
-| Branch protection | **belum diverifikasi** |
+| Hal               | Nilai                                                                                                                              |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Baseline          | `b669ede70f0cc703a7103fa37199ccde1f8b20ff` (merge PR #62) = `origin/development` (dicek read-only via `git ls-remote`, 15-12-2026) |
+| Branch pemulihan  | `fix/rec-01-development-baseline` (HEAD = baseline; perubahan belum di-commit, tidak ada yang di-stage)                            |
+| Worktree          | `tmp/rec-01-development-baseline`                                                                                                  |
+| Checkout asli     | `development` @ `667c6af`, tidak disentuh                                                                                          |
+| ARCH-03A          | `refactor/arch-03a-kv-json-reader` @ `e7311310…` = origin, dipertahankan                                                           |
+| Stash DX-01       | `87fc9dc92cf91540f19d8c08a51c663ad722f3da`, dipertahankan                                                                          |
+| Branch protection | **belum diverifikasi**                                                                                                             |
 
 ## 2. Bukti owner (final)
 
-| Suite | Hasil | Input |
-|---|---|---|
-| SPPA backend rev 2 | 78/0 | worker `eb1f9fe9…` |
-| Proposal validator A+B | 36/0 | proposal revisi 2 |
-| MCFITUR-46 | 11/11 | worker `eb1f9fe9…` |
-| Build | exit 0 → `eb1f9fe9d8bb14dfee95ca078807d0a71e6d6dfa08e4794af3f46437ebff12fb`, 1.471.641 byte, 40 fragmen | — |
-| Listener lifecycle | 22/0 | Fn `836be894…` (tidak berubah sejak itu) |
-| Laporan relawan | 21/0 | Fn `836be894…` |
-| SPPA frontend | 22/0 | Fn `836be894…` |
+| Suite                  | Hasil                                                                                                   | Input                                    |
+| ---------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| SPPA backend rev 2     | 78/0                                                                                                    | worker `eb1f9fe9…`                       |
+| Proposal validator A+B | 36/0                                                                                                    | proposal revisi 2                        |
+| MCFITUR-46             | 11/11                                                                                                   | worker `eb1f9fe9…`                       |
+| Build                  | exit 0 → `eb1f9fe9d8bb14dfee95ca078807d0a71e6d6dfa08e4794af3f46437ebff12fb`, 1.471.641 byte, 40 fragmen | —                                        |
+| Listener lifecycle     | 22/0                                                                                                    | Fn `836be894…` (tidak berubah sejak itu) |
+| Laporan relawan        | 21/0                                                                                                    | Fn `836be894…`                           |
+| SPPA frontend          | 22/0                                                                                                    | Fn `836be894…`                           |
 
 Node.js v24.14.0.
 
 ## 3. Temuan (ringkas; detail di riwayat dokumen ini)
+
 - **T3-15a/b:** modal laporan lama dihapus sengaja oleh MCFITUR-47. Ditangani proposal A.
 - **Listener MCFITUR-46:** 4 lokasi baru. Ditangani proposal B.
 - **SPPA:** cacat integritas sejak MCFITUR-46 dan retry tulis di klien Notion bersama (H1/H2). Notion 401 sempat diteruskan
@@ -39,25 +40,29 @@ Node.js v24.14.0.
   sejak versi yang disetujui teratribusi ke commit fitur (§9).
 
 ## 4. Koreksi harness
+
 `appenv.mjs` mengekspor `_`/`q`. Setter `textContent` di `minidom.mjs` diperbaiki. `staleRun` rev 2 memakai minidom.
 
 ## 5. Implementasi produksi (tidak berubah di batch ini)
 
-| Fragmen | Perubahan |
-|---|---|
-| `11-asset-Fn-app-js.js` | Hanya handler submit `mc46Form`: guard `mc31Busy`, validasi `{ok:true, program}`, pemetaan `unknown`, `mc31Fail` |
-| `04-notion-api-client.js` | Kebijakan opt-in `{ retryAmbiguousWrites: false }` |
+| Fragmen                    | Perubahan                                                                                                                                    |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `11-asset-Fn-app-js.js`    | Hanya handler submit `mc46Form`: guard `mc31Busy`, validasi `{ok:true, program}`, pemetaan `unknown`, `mc31Fail`                             |
+| `04-notion-api-client.js`  | Kebijakan opt-in `{ retryAmbiguousWrites: false }`                                                                                           |
 | `24-mc46-sppa-calendar.js` | Ketiga tulis SPPA memakai kebijakan itu; 429 hanya "ditolak" bila `rate_limited`; 401 Notion → 503; L3 → `partial` dengan `stage:"response"` |
 
 **Kebijakan `{ retryAmbiguousWrites: false }`:**
+
 - Transport, 5xx, atau 429 yang ambigu → tidak diulang.
 - 429 `rate_limited` yang terbaca → diulang maksimal 3×, dan kebijakannya ikut di setiap rekursi.
 - Default untuk semua pemanggil lain tidak berubah.
 
 ### 5.1 Kontrak 429 Notion: yang terdokumentasi vs asumsi
+
 Sumber: developers.notion.com `reference/request-limits` dan `reference/status-codes`, dibaca 15-12-2026.
 
 **Terdokumentasi:**
+
 - 429 `rate_limited` berarti "this request exceeds the number of requests allowed. Slow down and try again."
 - Notion menyarankan integrasi menghormati `Retry-After` lalu mengulang 429/529, kecuali `rate_limit_reason`
   `public_api_request_blocked`.
@@ -81,6 +86,7 @@ Notion sendiri merekomendasikan retry.
 memburuk.
 
 **Catatan lain:**
+
 - Batas tunggu 3 detik kita lebih pendek dari `Retry-After` yang mungkin diberikan. Akibatnya hanya 429 berulang lalu
   gagal pasti; hasilnya tetap aman dan terbatas.
 - `public_api_request_blocked` ikut diulang tanpa guna. Ini kosmetik.
@@ -89,31 +95,32 @@ memburuk.
 
 ## 6. Inventaris lengkap (worktree, `git status --porcelain --untracked-files=all`)
 
-| File | Status | sha256 (16) |
-|---|---|---|
-| `src/legacy/04-notion-api-client.js` | M | `58967829796ffb9b` |
-| `src/legacy/11-asset-Fn-app-js.js` | M | `210f632cdafda9d2` |
-| `src/legacy/24-mc46-sppa-calendar.js` | M | `04ffdcbfc5fb1572` |
-| `alat-uji/rec01/lib.mjs` | ?? | `2c3d815e1bc10344` |
-| `alat-uji/rec01/appenv.mjs` | ?? | `4a9ed7347ed89c07` |
-| `alat-uji/rec01/minidom.mjs` | ?? | `4fc5eba22f878dd6` |
-| `alat-uji/rec01/test-volunteer-report.mjs` | ?? | `1644e53c92862d36` |
-| `alat-uji/rec01/test-listener-lifecycle.mjs` | ?? | `1356d671dd707a6f` |
-| `alat-uji/rec01/test-sppa-submit.mjs` | ?? | `a3e0194943971e39` |
-| `alat-uji/rec01/test-sppa-backend.mjs` | ?? | `65901ae669cbcf85` |
-| `alat-uji/rec01/test-validator-proposals.mjs` | ?? | `bd940e8e93421f8d` |
-| `alat-uji/rec01/fn-review.mjs` | ?? (baru) | `6c20985a50727e4b` |
-| `alat-uji/rec01/verify-proposals-on-artifacts.mjs` | ?? (dijalankan owner: 11/0) | `e8ab3788f40a843e` |
-| `alat-uji/rec01/proposal-d-callsites.mjs` | ?? (baru, proposal D) | `819984e09169745f` |
-| `docs/REC-01-DEVELOPMENT-RECOVERY.md` | ?? | — |
-| `docs/rec01-proposals/{README.md, A-ae-client-patches-t3-15.diff, B-ae-polling-lifecycle.diff, A-transition-test-hunks.md}` | ?? | `84670f33…`, `e0c6141a…`, `255a7eb3…`, `30628ccf…` |
-| `docs/rec01-approvals/{README.md, 1-reviewedAssets-Fn.diff, 2-esbuild-production-pin.diff, 3-transition-count.diff}` | ?? (baru) | `7aaaf67a…`, `1590f55a…`, `bd764f7f…`, `40956674…` |
-| `docs/rec01-artifact-review/README.md` | ?? (baru) | `171ed684…` |
-| `docs/rec01-proposals/{C1-notion-429-single-delay.diff, C2-mc52-prerequisite-strict-read.diff, D2-test-t3-site-isolation.diff, D-callsites-manifest.DRAFT.json}` | ?? (baru) | `67997872…`, `a9b1a924…`, `c7c07c92…`, `f93289f1…` |
+| File                                                                                                                                                             | Status                      | sha256 (16)                                        |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- | -------------------------------------------------- |
+| `src/legacy/04-notion-api-client.js`                                                                                                                             | M                           | `58967829796ffb9b`                                 |
+| `src/legacy/11-asset-Fn-app-js.js`                                                                                                                               | M                           | `210f632cdafda9d2`                                 |
+| `src/legacy/24-mc46-sppa-calendar.js`                                                                                                                            | M                           | `04ffdcbfc5fb1572`                                 |
+| `alat-uji/rec01/lib.mjs`                                                                                                                                         | ??                          | `2c3d815e1bc10344`                                 |
+| `alat-uji/rec01/appenv.mjs`                                                                                                                                      | ??                          | `4a9ed7347ed89c07`                                 |
+| `alat-uji/rec01/minidom.mjs`                                                                                                                                     | ??                          | `4fc5eba22f878dd6`                                 |
+| `alat-uji/rec01/test-volunteer-report.mjs`                                                                                                                       | ??                          | `1644e53c92862d36`                                 |
+| `alat-uji/rec01/test-listener-lifecycle.mjs`                                                                                                                     | ??                          | `1356d671dd707a6f`                                 |
+| `alat-uji/rec01/test-sppa-submit.mjs`                                                                                                                            | ??                          | `a3e0194943971e39`                                 |
+| `alat-uji/rec01/test-sppa-backend.mjs`                                                                                                                           | ??                          | `65901ae669cbcf85`                                 |
+| `alat-uji/rec01/test-validator-proposals.mjs`                                                                                                                    | ??                          | `bd940e8e93421f8d`                                 |
+| `alat-uji/rec01/fn-review.mjs`                                                                                                                                   | ?? (baru)                   | `6c20985a50727e4b`                                 |
+| `alat-uji/rec01/verify-proposals-on-artifacts.mjs`                                                                                                               | ?? (dijalankan owner: 11/0) | `e8ab3788f40a843e`                                 |
+| `alat-uji/rec01/proposal-d-callsites.mjs`                                                                                                                        | ?? (baru, proposal D)       | `819984e09169745f`                                 |
+| `docs/REC-01-DEVELOPMENT-RECOVERY.md`                                                                                                                            | ??                          | —                                                  |
+| `docs/rec01-proposals/{README.md, A-ae-client-patches-t3-15.diff, B-ae-polling-lifecycle.diff, A-transition-test-hunks.md}`                                      | ??                          | `84670f33…`, `e0c6141a…`, `255a7eb3…`, `30628ccf…` |
+| `docs/rec01-approvals/{README.md, 1-reviewedAssets-Fn.diff, 2-esbuild-production-pin.diff, 3-transition-count.diff}`                                             | ?? (baru)                   | `7aaaf67a…`, `1590f55a…`, `bd764f7f…`, `40956674…` |
+| `docs/rec01-artifact-review/README.md`                                                                                                                           | ?? (baru)                   | `171ed684…`                                        |
+| `docs/rec01-proposals/{C1-notion-429-single-delay.diff, C2-mc52-prerequisite-strict-read.diff, D2-test-t3-site-isolation.diff, D-callsites-manifest.DRAFT.json}` | ?? (baru)                   | `67997872…`, `a9b1a924…`, `c7c07c92…`, `f93289f1…` |
 
 Manifest `src/legacy/manifest.json` tidak berubah. Validator aktif `alat-uji/mcfitur34/active-equivalents.mjs` = HEAD.
 
 **Wajib di-commit agar bisa dijalankan dari checkout bersih:**
+
 - semua 10 file `alat-uji/rec01/*.mjs`;
 - `docs/rec01-proposals/*.diff`, karena tes proposal membacanya;
 - saat aktivasi disetujui: `alat-uji/mcfitur34/rec01-vrep-behavior.mjs` (dari diff A), `active-equivalents.mjs`,
@@ -123,6 +130,7 @@ Tidak ada tes yang bergantung pada fixture gitignored atau JSON buatan tangan. S
 `dist/worker.js` hasil `node scripts/build.mjs`.
 
 ## 7. Cakupan tes
+
 - SPPA backend rev 2: 78/0. Isinya urutan percobaan R1–R14, E2E E1–E10, klien default C1–C6, dan mutan BM1–BM4 serta
   MT1–MT7.
 - Proposal: 36/0.
@@ -135,6 +143,7 @@ Tidak ada tes yang bergantung pada fixture gitignored atau JSON buatan tangan. S
 
 **Pembaruan 15-12-2026:** owner menjalankan `verify-proposals-on-artifacts.mjs` pada artefak asli dengan hasil 11 PASS / 0 FAIL
 (exit 0). Rinciannya:
+
 - sha reference = `activeReference`;
 - listener reference 87, kandidat 92;
 - E2a `AE-CLIENT-PATCHES` dan E2b `AE-POLLING-LIFECYCLE` versi proposal PASS;
@@ -147,6 +156,7 @@ masih menunggu persetujuan dan integrasi transition test (koreksi a–c di bawah
 Catatan lama:
 
 Syarat aktivasi proposal A dan B:
+
 1. Bukti perilaku T3-15 pada worker yang dievaluasi.
 2. Validasi terhadap snapshot reference asli `worker-v2-MCFITUR-31.js` (jumlah listener 87, hasil T3-15, tidak ada lokasi
    MCFITUR-46).
@@ -156,6 +166,7 @@ Ketiganya diblokir plugin privasi untuk Claude dan tidak diakali. Sesuai instruk
 tidak diubah.
 
 Yang sudah siap:
+
 - Diff mesin A dan B (berlaku bersih, sendiri maupun berurutan).
 - Tes proposal yang dapat dieksekusi (36/0).
 - `alat-uji/rec01/verify-proposals-on-artifacts.mjs`: menjalankan validator versi proposal terhadap worker dan reference
@@ -170,13 +181,14 @@ Yang sudah siap:
 **Hunk transition test (`docs/rec01-proposals/A-transition-test-hunks.md`) masih revisi 2 dan basi.** Pembaruannya
 ditolak plugin privasi. Maintainer perlu menerapkan tiga koreksi berikut saat integrasi:
 
-| # | Koreksi |
-|---|---|
-| a | Di T3.6c, objek bukti `valid` harus memuat `harnessSha256` berupa 64 karakter hex. Tanpa itu kasus kontrol gagal |
-| b | Daftar bukti tidak valid T3.6c ditambah: `harnessSha256` dihapus, dan `harnessSha256` bukan hex |
-| c | Tambah T3.6d setelah T3.6c. Pola blok sama seperti T3.6c (artefak `dist/worker.js`, mutasi blob Fn lewat `B.writeBlob` dan `mk`), dengan aturan di bawah tabel |
+| #   | Koreksi                                                                                                                                                        |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a   | Di T3.6c, objek bukti `valid` harus memuat `harnessSha256` berupa 64 karakter hex. Tanpa itu kasus kontrol gagal                                               |
+| b   | Daftar bukti tidak valid T3.6c ditambah: `harnessSha256` dihapus, dan `harnessSha256` bukan hex                                                                |
+| c   | Tambah T3.6d setelah T3.6c. Pola blok sama seperti T3.6c (artefak `dist/worker.js`, mutasi blob Fn lewat `B.writeBlob` dan `mk`), dengan aturan di bawah tabel |
 
 Aturan T3.6d:
+
 - `AE.evaluateEquivalents(file, REG, [])` → `AE-POLLING-LIFECYCLE` harus **lulus** pada kandidat.
 - Validator harus **gagal** pada tiga mutan:
   1. lokasi `AE.MC46_SITES[1]` digandakan;
@@ -189,17 +201,18 @@ berubah" di file hunk keliru.
 
 ## 9. Review artefak dan persetujuan (TIDAK diterapkan)
 
-| Bahan | Lokasi |
-|---|---|
-| Review Fn | `docs/rec01-artifact-review/README.md`; dibuat ulang dengan `node alat-uji/rec01/fn-review.mjs` |
-| Rentang review | `b3bfd8d0…` (`cc34fcd`, disetujui) → `3163cad5…` (`b669ede`) → `836be894…` (kandidat) |
-| `reviewedAssets.Fn` | `docs/rec01-approvals/1-reviewedAssets-Fn.diff`. Mengganti digest pada deklarasi Fn MCFITUR-36 yang ada (duplikat suite+pattern ditolak validator). Kolom `approval` sengaja kosong: tanpa diisi approver, deklarasi ditolak ("missing approval"), sudah diuji di memori |
-| `declaredDivergences` lain | ditentukan dari run dist maintainer (§12); satu per satu, tanpa pengecualian massal |
-| Ekspektasi aktif | `TRANSITION_PASS` 53 → 55 (diff 3). Ekspektasi lain (`dist` 587/567, `equivalents` 10, `regression`, `resources`) dibiarkan; perbedaan apa pun di gate harus direview, bukan disesuaikan otomatis |
-| Pin esbuild | `production` → `eb1f9fe9…`/1.471.641 (diff 2); `experimental` harus diukur maintainer di lingkungan dengan esbuild 0.28.2 |
-| Snapshot rilis / `activeReference` | tidak diubah |
+| Bahan                              | Lokasi                                                                                                                                                                                                                                                                   |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Review Fn                          | `docs/rec01-artifact-review/README.md`; dibuat ulang dengan `node alat-uji/rec01/fn-review.mjs`                                                                                                                                                                          |
+| Rentang review                     | `b3bfd8d0…` (`cc34fcd`, disetujui) → `3163cad5…` (`b669ede`) → `836be894…` (kandidat)                                                                                                                                                                                    |
+| `reviewedAssets.Fn`                | `docs/rec01-approvals/1-reviewedAssets-Fn.diff`. Mengganti digest pada deklarasi Fn MCFITUR-36 yang ada (duplikat suite+pattern ditolak validator). Kolom `approval` sengaja kosong: tanpa diisi approver, deklarasi ditolak ("missing approval"), sudah diuji di memori |
+| `declaredDivergences` lain         | ditentukan dari run dist maintainer (§12); satu per satu, tanpa pengecualian massal                                                                                                                                                                                      |
+| Ekspektasi aktif                   | `TRANSITION_PASS` 53 → 55 (diff 3). Ekspektasi lain (`dist` 587/567, `equivalents` 10, `regression`, `resources`) dibiarkan; perbedaan apa pun di gate harus direview, bukan disesuaikan otomatis                                                                        |
+| Pin esbuild                        | `production` → `eb1f9fe9…`/1.471.641 (diff 2); `experimental` harus diukur maintainer di lingkungan dengan esbuild 0.28.2                                                                                                                                                |
+| Snapshot rilis / `activeReference` | tidak diubah                                                                                                                                                                                                                                                             |
 
 Hasil review Fn:
+
 - Semua +2.043/−271 pernyataan teratribusi ke 14 commit fitur.
 - Sesi/autentikasi tidak berubah.
 - Listener +4 (MCFITUR-46).
@@ -211,18 +224,19 @@ seharusnya sudah gagal sebelum REC-01. Ini disimpulkan dari digest dan belum dic
 
 ## 10. Checklist UAT browser (owner, lingkungan lokal/staging, Notion uji)
 
-| No | Langkah | Harapan |
-|---|---|---|
-| 1 | Program Kerja → buat draft baru | sukses, toast "Draft proposal tersimpan ✓", modal tertutup, daftar diperbarui |
-| 2 | Klik Simpan dua kali dengan cepat | hanya satu draft |
-| 3 | Edit draft dengan isi proposal | "Perubahan tersimpan ✓" |
-| 4 | DevTools offline, lalu Simpan | tombol terkunci "Periksa dulu sebelum mengirim ulang", catatan persisten, tidak ada kiriman ulang otomatis |
-| 5 | Validasi gagal (misalnya jenis tidak valid) | toast error, tombol bisa dipakai lagi |
-| 6 | Sesi aplikasi berakhir | tetap diarahkan logout seperti biasa |
-| 7 | Kalender Kegiatan, form rapat Zoom | peringatan bentrok berfungsi; buka/tutup berulang tidak menumpuk request |
-| 8 | Lembar kerja relawan, check-in/out, Feedback, Struktur, Drive, Rapat & Agenda, Event proyek, tiket | fungsi seperti sebelum REC-01 |
+| No  | Langkah                                                                                            | Harapan                                                                                                    |
+| --- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| 1   | Program Kerja → buat draft baru                                                                    | sukses, toast "Draft proposal tersimpan ✓", modal tertutup, daftar diperbarui                              |
+| 2   | Klik Simpan dua kali dengan cepat                                                                  | hanya satu draft                                                                                           |
+| 3   | Edit draft dengan isi proposal                                                                     | "Perubahan tersimpan ✓"                                                                                    |
+| 4   | DevTools offline, lalu Simpan                                                                      | tombol terkunci "Periksa dulu sebelum mengirim ulang", catatan persisten, tidak ada kiriman ulang otomatis |
+| 5   | Validasi gagal (misalnya jenis tidak valid)                                                        | toast error, tombol bisa dipakai lagi                                                                      |
+| 6   | Sesi aplikasi berakhir                                                                             | tetap diarahkan logout seperti biasa                                                                       |
+| 7   | Kalender Kegiatan, form rapat Zoom                                                                 | peringatan bentrok berfungsi; buka/tutup berulang tidak menumpuk request                                   |
+| 8   | Lembar kerja relawan, check-in/out, Feedback, Struktur, Drive, Rapat & Agenda, Event proyek, tiket | fungsi seperti sebelum REC-01                                                                              |
 
 ## 11. Utang teknis yang ditunda
+
 - `mc46Clash` tanpa debounce/dedup.
 - Toast error setelah refresh pasca-simpan gagal.
 - `clearCache` hanya per isolate.
@@ -261,6 +275,7 @@ node alat-uji/mcfitur34/run-legacy.mjs --mode dist; "exit=$LASTEXITCODE"
 ```
 
 ## 13. Prasyarat merge (jalur ke PR pemulihan)
+
 1. Maintainer menjalankan §12 langkah 1. Bila gagal, laporkan; validasi tidak dilemahkan.
 2. Owner mereview `docs/rec01-artifact-review/README.md` dan memutuskan digest Fn. Divergence dideklarasikan satu per
    satu dari hasil langkah 3.
@@ -276,16 +291,17 @@ persetujuan terpisah. ARCH-03A dan stash DX-01 tidak disentuh.
 
 ## 14. Blocker kompatibilitas legacy (run `run-legacy --mode dist` owner: 531/16/20, equivalents 5/10)
 
-| Temuan | Akar masalah | Sebelum REC-01? | Koreksi yang diusulkan (tidak aktif) |
-|---|---|---|---|
-| `AE-CRITICAL-READS` 29 vs 28 | `mc52Cfg`, `src/legacy/16-mc18-project-workpackage.js:719`, `M(e, "proj:" + id, null)`: validasi event prasyarat pada `POST projects/:id/acara` (MCFITUR-52, `98b6241`, PR #62). Hanya dijalankan pengelola peserta saat menyimpan pengaturan. Saat KV gagal/JSON rusak → `null` → 400 "Event prasyarat tidak ditemukan" (menyesatkan, tetapi gagal tertutup: tidak ada data ditimpa). Satu KV read per prasyarat baru (maks. 3) | ya (#62) | `C2`: `mc31MS`. KV read sama; error menjadi 503 |
-| `AE-NOTIF-READS` delay 10 vs 9 | `src/legacy/04-notion-api-client.js` fungsi `i()` di `Dt`: cabang retry 429 `rate_limited` (kebijakan SPPA) menduplikasi `setTimeout`. Raw KV get 34 = 32 + `mc35ReadList` (MCFITUR-35A) + Qn (MCFITUR-37A), **sudah teratribusi dan disetujui** | **tidak, ini dari REC-01** | `C1`: satu delay bersama; perilaku identik |
-| Timer t3/t4/t5 | `setTimeout` 64 → 67: #51 `mc43Release` (loop DOM 1,5 dtk), #53 debounce pencarian `qT` + fokus 30 ms. `setInterval` tetap 15 | ya | `D`: `AE-CLIENT-CALLSITES` + manifest yang direview |
-| Request t3/t4/t5 | `T(` 387 → 413 (+26 net, 39 statement bruto): #51 +2, #52 +2, #54 +2, #55 +5, #58 +8, #60 +3, #61 +2, #62 +2; REC-01 0. `fetch(` tetap 9 | ya | `D` |
-| test-t3 crash | `test-t3.mjs:421` lokasi "Ar" memanggil `sb.reg.get("#vrep33").onclick()`. Modal itu dihapus MCFITUR-47 (`d472e6a`) → TypeError → **21 pemeriksaan tidak jalan** (4 lokasi Ar + 17 bagian sesudahnya: pendaftaran publik, forum, E2E). 93 + 21 = 114 | ya (#57/#58) | `D2` (harness) + registrasi 4 asersi Ar ke `AE-CLIENT-PATCHES` (proposal A) |
-| 10 deklarasi "stale" | runner menandai deklarasi stale bila asersinya tidak diterima karena equivalent-nya gagal (`run-legacy.mjs:207`): 6 → `AE-ASSET-Fn`, 2 → CRITICAL/NOTIF, 2 → POLLING (HC25/HC26). **Semuanya tetap diperlukan**; dinilai ulang setelah equivalent diperbaiki | — | tidak ada penghapusan |
+| Temuan                         | Akar masalah                                                                                                                                                                                                                                                                                                                                                                                                                     | Sebelum REC-01?            | Koreksi yang diusulkan (tidak aktif)                                        |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | --------------------------------------------------------------------------- |
+| `AE-CRITICAL-READS` 29 vs 28   | `mc52Cfg`, `src/legacy/16-mc18-project-workpackage.js:719`, `M(e, "proj:" + id, null)`: validasi event prasyarat pada `POST projects/:id/acara` (MCFITUR-52, `98b6241`, PR #62). Hanya dijalankan pengelola peserta saat menyimpan pengaturan. Saat KV gagal/JSON rusak → `null` → 400 "Event prasyarat tidak ditemukan" (menyesatkan, tetapi gagal tertutup: tidak ada data ditimpa). Satu KV read per prasyarat baru (maks. 3) | ya (#62)                   | `C2`: `mc31MS`. KV read sama; error menjadi 503                             |
+| `AE-NOTIF-READS` delay 10 vs 9 | `src/legacy/04-notion-api-client.js` fungsi `i()` di `Dt`: cabang retry 429 `rate_limited` (kebijakan SPPA) menduplikasi `setTimeout`. Raw KV get 34 = 32 + `mc35ReadList` (MCFITUR-35A) + Qn (MCFITUR-37A), **sudah teratribusi dan disetujui**                                                                                                                                                                                 | **tidak, ini dari REC-01** | `C1`: satu delay bersama; perilaku identik                                  |
+| Timer t3/t4/t5                 | `setTimeout` 64 → 67: #51 `mc43Release` (loop DOM 1,5 dtk), #53 debounce pencarian `qT` + fokus 30 ms. `setInterval` tetap 15                                                                                                                                                                                                                                                                                                    | ya                         | `D`: `AE-CLIENT-CALLSITES` + manifest yang direview                         |
+| Request t3/t4/t5               | `T(` 387 → 413 (+26 net, 39 statement bruto): #51 +2, #52 +2, #54 +2, #55 +5, #58 +8, #60 +3, #61 +2, #62 +2; REC-01 0. `fetch(` tetap 9                                                                                                                                                                                                                                                                                         | ya                         | `D`                                                                         |
+| test-t3 crash                  | `test-t3.mjs:421` lokasi "Ar" memanggil `sb.reg.get("#vrep33").onclick()`. Modal itu dihapus MCFITUR-47 (`d472e6a`) → TypeError → **21 pemeriksaan tidak jalan** (4 lokasi Ar + 17 bagian sesudahnya: pendaftaran publik, forum, E2E). 93 + 21 = 114                                                                                                                                                                             | ya (#57/#58)               | `D2` (harness) + registrasi 4 asersi Ar ke `AE-CLIENT-PATCHES` (proposal A) |
+| 10 deklarasi "stale"           | runner menandai deklarasi stale bila asersinya tidak diterima karena equivalent-nya gagal (`run-legacy.mjs:207`): 6 → `AE-ASSET-Fn`, 2 → CRITICAL/NOTIF, 2 → POLLING (HC25/HC26). **Semuanya tetap diperlukan**; dinilai ulang setelah equivalent diperbaiki                                                                                                                                                                     | —                          | tidak ada penghapusan                                                       |
 
 **Timer (dicek statis dari kode, bukan runtime):**
+
 - Debounce #53: memanggil `clearTimeout` sebelum `setTimeout`, jadi tidak menumpuk.
 - Fokus #53: sekali jalan.
 - Loop #51: berhenti setelah survei `#mc19sv` ditutup. Satu loop per penahanan (`mc43Q.samb` direset), dan tidak ada
@@ -296,6 +312,7 @@ persetujuan terpisah. ARCH-03A dan stash DX-01 tidak disentuh.
   butuh persetujuan: `pn` atau `go` diberi guard `$.me`.
 
 **Request otomatis baru:**
+
 - `checkin/today?lite=1&pending=1`: 1× per hari per perangkat, di-cache di `mc43_ci`.
 - `kendali/checkin`, `projects`, `mc46/*`, `tasks/mine`, `checkin/mine`, `mc25/mine`, `leaderboard`: saat halaman
   dibuka.
@@ -304,6 +321,7 @@ persetujuan terpisah. ARCH-03A dan stash DX-01 tidak disentuh.
 - Tidak ada polling atau retry baru. Jumlah request saat runtime tidak diukur.
 
 **Review frontend sensitif (§6 permintaan):**
+
 - Semua interpolasi data di template #55, #61, dan #62 melewati `r()`/`k()` (escape `& < > " '`) dan `Z()` (URL
   hanya `http(s):`, `mailto:`, `tel:`, `#`, `/`). Angka dinormalisasi backend. **Tidak ada XSS terverifikasi.**
   Keterbatasan: pemindaian heuristik `${}` dan `innerHTML`.
@@ -314,6 +332,7 @@ persetujuan terpisah. ARCH-03A dan stash DX-01 tidak disentuh.
 - Pengecekan peran di frontend hanya untuk tampilan. Backend tetap memeriksa (`can("peserta")`, `r.isK`, `r.deny`).
 
 **Langkah maintainer (PowerShell, worktree; sesudah persetujuan C1/C2 sebagai perubahan produksi):**
+
 ```powershell
 git apply docs/rec01-proposals/C1-notion-429-single-delay.diff docs/rec01-proposals/C2-mc52-prerequisite-strict-read.diff
 node scripts/build.mjs
@@ -326,7 +345,9 @@ node alat-uji/rec01/proposal-d-callsites.mjs        # 11/0
 # D2: git apply docs/rec01-proposals/D2-test-t3-site-isolation.diff
 node alat-uji/mcfitur34/run-legacy.mjs --mode dist  # harapan: CRITICAL/NOTIF PASS; t3 tanpa crash
 ```
+
 Untuk aktivasi penuh masih diperlukan:
+
 - registrasi asersi baru di `historical-only.json`:
   - t3 timer/request, t4 "22./23.", t5 "39." → `AE-CLIENT-CALLSITES`;
   - 4 label Ar → `AE-CLIENT-PATCHES`;
@@ -337,13 +358,14 @@ Semuanya perubahan registry atau kebijakan gate yang **belum disiapkan sebagai d
 
 ## 15. C1/C2 diterapkan (15-12-2026), status: PRODUCTION CORRECTIONS COMPLETE — VALIDATOR INTEGRATION AND OWNER APPROVAL PENDING
 
-| Hal | Nilai |
-|---|---|
+| Hal                  | Nilai                                                                                                                           |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | Worker kandidat baru | `347a4bb8ba8bd1bf7630a2700158136c4abd7063bef94b07774745380e8b6294`, 1.471.781 byte, 40 fragmen (`eb1f9fe9…` tidak berlaku lagi) |
-| Fn | tidak berubah, `836be894…` |
-| Hitungan backend | pembacaan kritis 28, delay 9, raw get 34 (sama dengan reference/atribusi yang disetujui) |
+| Fn                   | tidak berubah, `836be894…`                                                                                                      |
+| Hitungan backend     | pembacaan kritis 28, delay 9, raw get 34 (sama dengan reference/atribusi yang disetujui)                                        |
 
 Tes yang dijalankan Claude:
+
 - SPPA backend 78/0 (anchor MT4/MT5a disesuaikan dengan C1);
 - MCFITUR-46 11/11;
 - MCFITUR-52 10/10;
@@ -351,12 +373,14 @@ Tes yang dijalankan Claude:
 - proposal D 13/0 dengan salinan uji.
 
 **PR terbuka:**
+
 - #64 dan #65 menyentuh fragmen 11 dan 16 (pada hunk yang berbeda dari C2), sehingga digest Fn harus direview ulang
   setelah keduanya di-merge.
 - **#65 menambah `M(e, "proj:" + src, null)` non-strict baru** (copyFrom MCFITUR-56), sehingga `AE-CRITICAL-READS` akan
   gagal lagi. Perlu dikoreksi di PR itu oleh pemiliknya.
 
 **File baru:**
+
 - `docs/rec01-proposals/D-callsites-manifest.PROPOSED.json` (42 entri, semuanya `PENDING HUMAN APPROVAL`);
 - `docs/rec01-proposals/D-ae-client-callsites.diff`;
 - `docs/rec01-approvals/4-registry-d-d2.diff` (HC27–HC31 + 5 deklarasi dengan approval kosong);
@@ -365,6 +389,7 @@ Tes yang dijalankan Claude:
 Urutan penerapan: A → B → 3 → D → 4 → 5 → 1.
 
 **Belum selesai (batas penggunaan tercapai):**
+
 - hunk transition test untuk D (T3.6e);
 - cek `git apply` berurutan untuk 4/5/D di worktree;
 - pembaruan README `docs/rec01-approvals/`.
@@ -374,6 +399,7 @@ Ketiganya diselesaikan di §16.
 ## 16. Paket integrasi final (15-12-2026), status: CONSOLIDATED INTEGRATION PACKAGE READY — OWNER APPROVAL PENDING
 
 **Proposal D revisi 2 (identitas call site):**
+
 - `alat-uji/rec01/proposal-d-callsites.mjs` mengidentifikasi setiap `setTimeout(`/`T(` lewat:
   - ekspresi panggilan lengkap (pemindai kurung yang memahami string dan template literal);
   - pemilik dua tingkat (`fungsi>handler`);
@@ -386,19 +412,22 @@ Ketiganya diselesaikan di §16.
   - "pemilik" = definisi bernama terdekat sebelumnya, bukan analisis scope leksikal penuh;
   - regex literal tidak di-parse.
 
-  Keduanya hanya bisa membuat validator *lebih ketat* (identitas berubah → entri ditolak), tidak lebih longgar.
+  Keduanya hanya bisa membuat validator _lebih ketat_ (identitas berubah → entri ditolak), tidak lebih longgar.
 
 **Transition:** `docs/rec01-proposals/TRANSITION-HUNKS-REV3.md` berisi:
+
 - T3.6c dengan koreksi a–b;
 - T3.6d (mutan sintaks-valid, sudah dicek);
 - T3.6e (D);
 - `TRANSITION_PASS` 53 → 56.
 
 **Kompatibilitas berurutan:**
+
 - Urutan A → B → 3 → D → 4 → 5 → D2 → 1 → 2 berlaku bersih (diff 5 dibuat ulang karena konteksnya basi).
 - Pada registry akhir ada 6 approval kosong; HC23–HC26 identik.
 
 **D2 (statis; test-t3 tidak dijalankan Claude karena membaca `worker-v2-MCFITUR-30.js` yang diblokir privasi):**
+
 - Mode historis: jalurnya tidak berubah.
 - Mode dist:
   - 4 label Ar dikeluarkan sebagai FAIL (pola HC31 cocok 4) dan dipetakan ke proposal A;
@@ -414,6 +443,7 @@ Ketiganya diselesaikan di §16.
 dan identitas kandidat tidak berubah.
 
 Batch ini menanggapi review REQUEST CHANGES dengan revisi 3 `alat-uji/rec01/proposal-d-callsites.mjs`.
+
 - **Pengikatan manifest.** `reference`, `referenceFn`, dan `candidateFn` diikat ke pin dan ke Fn yang dievaluasi.
 - **Cakupan call site.** Identitas call site kini juga mencakup `setInterval(` dan `fetch(`, selain cek jumlah.
 - **Integritas entri.** Digest dan method/endpoint tiap entri diturunkan ulang. Identitas memakai teks persis tanpa
@@ -425,11 +455,13 @@ Batch ini menanggapi review REQUEST CHANGES dengan revisi 3 `alat-uji/rec01/prop
 - **Struktur tes.** Tes binding dipisah dari tes semantik; setiap tes mewajibkan alasan penolakan yang spesifik.
 
 **Hasil:**
+
 - Manifest PROPOSED berisi 44 entri: 42 sebelumnya + 2 interval MCFITUR-36.
 - Uji: 40 PASS / 0 FAIL, plus 3 demonstrasi batasan (INFO).
 - Logika T3.6e dijalankan terpisah: PASS.
 
 **Perubahan lain:**
+
 - Pola HC31 ditambatkan persis ke 4 label.
 - `git apply` berurutan: 9/9 OK.
 - APPROVAL-PACKAGE revisi 4 menambahkan langkah E3 (ukur esbuild eksperimental + persetujuan pin) sebelum gate penuh,
@@ -442,6 +474,7 @@ Batch ini menanggapi review REQUEST CHANGES dengan revisi 3 `alat-uji/rec01/prop
 Persetujuan owner AP-01 s.d. AP-07 dicatat di `docs/rec01-approvals/APPROVAL-PACKAGE.md` §G.
 
 **Diterapkan di working tree (tidak di-stage atau di-commit):**
+
 - Diff berurutan A → B → 3 → D → 4 → 5 → D2 → 1. Diff 2 (pin esbuild) ditunda.
 - Hunk transition: T3.6b (runner), serta T3.6c (dengan koreksi a–b), T3.6d, dan T3.6e.
 - Enam approval registry: [3] dan [11]–[15].
@@ -450,6 +483,7 @@ Persetujuan owner AP-01 s.d. AP-07 dicatat di `docs/rec01-approvals/APPROVAL-PAC
 - Koreksi tes CLI D: cek digest kini membandingkan dengan `man.candidateFn`, dan bagian C diberi label "khusus REC-01".
 
 **Verifikasi terfokus:**
+
 - Sintaks OK untuk 6 file; JSON OK.
 - Registry: 16 deklarasi valid, 0 error. Pengosongan approval mana pun ditolak (gagal-tertutup).
 - HC23–HC26 identik dengan HEAD. Ke-26 asersi lama dipertahankan; suites dan totals tidak berubah.
@@ -457,15 +491,25 @@ Persetujuan owner AP-01 s.d. AP-07 dicatat di `docs/rec01-approvals/APPROVAL-PAC
 - Proposal D dengan manifest aktif: 40/0.
 - Transition: **52 PASS / 4 FAIL** (ekspektasi 56). T3.6c, T3.6d, dan T3.6e sendiri lulus.
 
-**Kegagalan transition dan perbaikan yang diusulkan.** Perbaikan ini *belum diterapkan* karena mengubah komponen yang
+**Kegagalan transition dan perbaikan yang diusulkan.** Perbaikan ini _belum diterapkan_ karena mengubah komponen yang
 sudah direview.
 
 - **K1 — T3.6b.** `capturingRunner` kini dipanggil untuk dua subprocess (T5-7b, lalu T3-15). Bukti T3-15 menimpa
   `mutantProof`, sehingga `mutantProof.normal` hilang. Ini cacat di hunk A §1, yang hanya mengubah `fake`. Usulan untuk
   `scripts/tests/transition.test.mjs`, baris `const capturingRunner = …`:
+
   ```js
-  const capturingRunner = (cmd, args, o) => { const r = spawnSync(cmd, args, o); if (/rel01-seen-behavior\.mjs$/.test(args[0])) { try { mutantProof = JSON.parse(r.stdout); } catch {} } return r; };
+  const capturingRunner = (cmd, args, o) => {
+    const r = spawnSync(cmd, args, o);
+    if (/rel01-seen-behavior\.mjs$/.test(args[0])) {
+      try {
+        mutantProof = JSON.parse(r.stdout);
+      } catch {}
+    }
+    return r;
+  };
   ```
+
   Perubahan ini hanya tes, tidak melemahkan apa pun, dan mengembalikan maksud asli T3.6b.
 
 - **K2 — T3.1, T3.2, T3.8.** `AE-CLIENT-CALLSITES` gagal pada artefak kanonik MCFITUR-31 dan fixture turunannya, yang
@@ -486,10 +530,11 @@ sudah direview.
     reference.
 
 **Tidak berlaku lagi:** `alat-uji/rec01/test-validator-proposals.mjs` P3/P4 (1 PASS / 5 FAIL). Harness ini menguji
-apakah diff A/B *bisa diterapkan* pada validator yang belum ditambal, padahal kini keduanya sudah aktif. Ini bukan
+apakah diff A/B _bisa diterapkan_ pada validator yang belum ditambal, padahal kini keduanya sudah aktif. Ini bukan
 regresi, tetapi juga tidak dihitung lulus. Perilaku A/B yang aktif kini diuji oleh T3.6c dan T3.6d.
 
 **Pengukuran esbuild E3:**
+
 - Perintah: `node scripts/experiments/esbuild/build.mjs`, dengan esbuild 0.28.2 dan Node v24.14.0 dari lockfile
   `85365f10…`.
 - Hasil: artefak eksperimen `f78c5c367a1da5d478a993e2f1556254b4d509c36fbe2e77d261a04deca4c436`, **1.413.962 byte**.
@@ -498,6 +543,7 @@ regresi, tetapi juga tidak dihitung lulus. Perilaku A/B yang aktif kini diuji ol
   `apply --check`, belum diterapkan, menunggu persetujuan terpisah.
 
 **Identitas produksi:**
+
 - Fragmen 04, 16, 11, dan 24 tidak berubah (`1495a192…`, `e8645ade…`, `210f632c…`, `04ffdcbf…`).
 - Fn `836be894…` (dicek oleh tes D).
 - Worker `347a4bb8…`, 1.471.781 byte (dari provenance build eksperimen).
@@ -515,6 +561,7 @@ Mulai batch ini, semua build, tes, dan verifikasi dijalankan oleh owner. Claude 
 (`node --check` dan `git apply --check`).
 
 **Perubahan:**
+
 - **K1** — `scripts/tests/transition.test.mjs` T3.6b: `capturingRunner` hanya menangkap stdout subprocess
   `rel01-seen-behavior.mjs`. Semua subprocess tetap benar-benar dijalankan, dan hasilnya dikembalikan tanpa diubah.
   Asersi T3.6b tidak berubah.
@@ -531,7 +578,8 @@ Mulai batch ini, semua build, tes, dan verifikasi dijalankan oleh owner. Claude 
 - **Pin** — `2-esbuild-pins.PROPOSED.diff` diterapkan tanpa diubah.
 
 **Harness pra-aktivasi `alat-uji/rec01/test-validator-proposals.mjs`:**
-- Tujuan aslinya: membuktikan diff A/B *dapat diterapkan* dan berperilaku benar *sebelum* aktivasi (P1–P6, PA1–PA10).
+
+- Tujuan aslinya: membuktikan diff A/B _dapat diterapkan_ dan berperilaku benar _sebelum_ aktivasi (P1–P6, PA1–PA10).
 - Sesudah aktivasi, prasyarat penerapannya tidak berlaku lagi, sehingga hasilnya 1 PASS / 5 FAIL. Hasil ini **tidak**
   dihitung lulus, dan tidak ada asersi yang dihapus atau dilewati.
 - Cakupan penggantinya, yang aktif:
@@ -542,3 +590,90 @@ Mulai batch ini, semua build, tes, dan verifikasi dijalankan oleh owner. Claude 
 - Inspeksi statis: harness ini **tidak** dirujuk oleh `scripts/verify-all.mjs`, `scripts/source-policy.mjs`, workflow
   `.github/`, maupun `package.json`. Satu-satunya rujukan adalah komentar di `active-equivalents.mjs:89`. Jadi harness
   ini tidak menghalangi gate.
+
+## 20. Owner Verification and Recovery Commit — 2026-12-15
+
+### Verification environment
+
+- Branch: `fix/rec-01-development-baseline`
+- Development baseline: `b669ede70f0cc703a7103fa37199ccde1f8b20ff`
+- Node.js: v24.14.0
+- Verification performed manually by the owner through PowerShell.
+- Run ID: `2026-12-15T130317443Z-15924`
+- Track: all, FULL
+- Duration: 853.6 seconds
+- Verification performed before the recovery commit, on the working-tree candidate.
+
+### Engineering gate results
+
+| Verification                      | Result                                                             |
+| --------------------------------- | ------------------------------------------------------------------ |
+| Mandatory engineering gate        | 15 PASS, 0 FAIL, 0 NOT RUN                                         |
+| P1                                | NOT APPLICABLE                                                     |
+| Process exit code                 | 0                                                                  |
+| Historical regression             | 666 passed, 0 failed, 23 skipped                                   |
+| Active legacy regression          | 548 passed, 19 approved declared divergences, 0 failed, 20 skipped |
+| Active equivalents                | 11/11                                                              |
+| Proposal D and K2                 | 44 PASS, 0 FAIL                                                    |
+| Transition tests                  | 56/56                                                              |
+| Functional regression             | 34/34 scenarios, 156 checks                                        |
+| Polling lifecycle                 | 25/25 scenarios, 48 checks, 6/6 mutants                            |
+| Resource regression               | 101 assertions                                                     |
+| Notification integrity            | 137/137 scenarios, 571 checks, 63 resource assertions              |
+| REL-01                            | 26/26                                                              |
+| Runtime configuration             | 41/41 scenarios, 208 checks, 4/4 mutants                           |
+| Experimental esbuild verification | PASS                                                               |
+| Experimental evidence validation  | PASS                                                               |
+
+Previously failing transition assertions T3.1, T3.2, T3.6b, and T3.8 now pass.
+
+The official aggregate accounting is taken from `verify-all.json`. Standalone legacy and known-issue evidence files may be overwritten by transition fixture executions.
+
+### Verified artifact identities
+
+Production Worker:
+
+- SHA256: `347a4bb8ba8bd1bf7630a2700158136c4abd7063bef94b07774745380e8b6294`
+- Bytes: 1471781
+- Fragments: 40
+
+Frontend Fn:
+
+- SHA256: `836be894fad43c7c2615c85cdbeb4b4665d144baab56b55c1b20386554233349`
+- Bytes: 1313434
+- workingCopyEdited: false
+
+Experimental esbuild:
+
+- SHA256: `f78c5c367a1da5d478a993e2f1556254b4d509c36fbe2e77d261a04deca4c436`
+- Bytes: 1413962
+
+### Recovery commit
+
+- Commit: `397c3b8`
+- Message: `fix(rec-01): restore development baseline and engineering gate`
+- Files changed: 44
+- Insertions: 5866
+- Deletions: 162
+- Working tree clean after commit.
+- Ahead/behind relative to origin/development: 1/0 at the time of verification.
+
+### Owner readiness confirmation
+
+The owner reported completion of browser UAT and branch protection preparation. Detailed per-scenario browser evidence and independent verification of GitHub ruleset settings are not attached to this record.
+
+### Remaining requirements
+
+- Complete documentation record.
+- Verify reproducibility from a clean checkout of the final commit.
+- Push the recovery branch.
+- Create a recovery PR targeting development.
+- Pass hosted CI on the latest PR commit.
+- Obtain approval from another authorized contributor.
+- Merge through the protected PR workflow.
+
+The pre-activation proposal harness is retained as historical audit evidence. Its post-activation result of 1 PASS / 5 FAIL is not counted as a successful test result.
+
+Previously documented residual risks and deferred issues remain unchanged.
+
+No production deployment or release eligibility is authorized by this verification.
