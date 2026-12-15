@@ -1,8 +1,8 @@
 {
- "note": "ACTIVE reviewed call-site manifest (REC-01). Created from docs/rec01-proposals/D-callsites-manifest.PROPOSED.json revision 3 (sha256 a9b21dccee0e28a2…, 44 entries) without regeneration; only 'approval' was filled from owner authorization REC-01 AP-02 (2026-12-15). Bound to candidate Fn 836be894…: any Fn change requires a re-reviewed manifest.",
+ "note": "ACTIVE reviewed call-site manifest (REC-02A, 45 entries). Entries 1–44 are the REC-01 manifest (docs/rec01-proposals/D-callsites-manifest.PROPOSED.json revision 3, sha256 a9b21dccee0e28a2…, owner authorization REC-01 AP-02, 2026-12-15), unchanged byte for byte. Entry 45 (setTimeout in mcXScan>loop, PR #64 / MCFITUR-52b) was added from docs/rec02a-approvals/AP-B-callsites-manifest.PROPOSED.json; only its 'approval' was filled from owner authorization REC-02A AP-B (2026-12-15). Bound to candidate Fn 03ce2b76…: any Fn change requires a re-reviewed manifest.",
  "reference": "d8b59708417d5a96c2929a80ebd82c4c11c2b489",
  "referenceFn": "1dfa6e814bcac0cfd9488f1bb24a96fe1ac09de14c68ff745c2a65cccfc0581a",
- "candidateFn": "836be894fad43c7c2615c85cdbeb4b4665d144baab56b55c1b20386554233349",
+ "candidateFn": "03ce2b76d30e6cdc27df77a833399d56e0cd3362c659a75d3bcd971a2648d919",
  "sites": [
   {
    "kind": "setTimeout",
@@ -795,6 +795,24 @@
    "resources": "1 request Worker per pemicu; tanpa retry otomatis di frontend (perkiraan, tidak diukur)",
    "securityNote": "baca; otorisasi di backend",
    "approval": "REC-01-AP-02-OWNER-APPROVAL-2026-12-15"
+  },
+  {
+   "kind": "setTimeout",
+   "sha256": "7d266cae34ee516d83530f4112eeb7e256a8010d721d121f929cabe3e84707ae",
+   "owner": "mcXScan>loop",
+   "method": "-",
+   "endpoint": "-",
+   "guard": "",
+   "expression": "setTimeout(loop,det?350:250)",
+   "feature": "MCFITUR-52b scanner QR tiket",
+   "introducedBy": "32c1a31 (#64, MCFITUR-52b); replaces reference site setTimeout(loop,350) [7f0e12f512af] in mcXScan>loop",
+   "purpose": "jeda antar-baca kamera scanner QR panitia: 350 ms dengan BarcodeDetector, 250 ms dengan pemindai bawaan mcQRDec",
+   "trigger": "panitia menekan 📷 Scan QR tiket (tab Event → Presensi & scanner)",
+   "execution": "dipicu pengguna; berulang hanya selama scanner terbuka",
+   "timerLifecycle": "satu rantai setTimeout (dijadwalkan ulang sesudah setiap baca selesai, jadi tidak tumpang tindih); berhenti dan melepas kamera bila scanner ditutup atau elemen video dilepas; tidak berhenti otomatis saat tab disembunyikan (perilaku lama, browser memperlambat timer di tab tersembunyi)",
+   "resources": "tanpa request dari timer; CPU di HP: dekode frame ≤480 px (~150 ms per frame 480×360 di Node, belum diukur di HP); request hanya lewat mark() → POST projects/:id/hadir yang sudah ada saat QR baru terbaca",
+   "securityNote": "tidak ada jaringan dari timer; hasil scan hanya dicocokkan dengan pendaftar (mcXFind) dan presensi tetap divalidasi server (khusus anggota proyek)",
+   "approval": "REC-02A-AP-B-OWNER-APPROVAL-2026-12-15"
   }
  ]
 }
