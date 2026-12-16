@@ -105,7 +105,7 @@ menghapus penyalinan whitelist antar-proyek.
 | SEC-01 | Whitelist mentah ke anggota proyek | Tinggi | Penelusuran kode (REC-02B) | Terbuka |
 | SEC-02 | Data pendaftar di respons proyek | Tinggi | Penelusuran kode (REC-02B) | Terbuka |
 | SEC-03 | Penyaringan respons per peran | Tinggi | Penelusuran kode (REC-02B); REC-02C juga mencatat email co-assignee di `tasks[].assignees` | Terbuka |
-| SEC-04 | Identitas session yang usang | Tinggi (sementara) | Penelusuran kode (REC-02C) | Terbuka |
+| SEC-04 | Identitas session yang usang | Tinggi (sementara) | Penelusuran kode (REC-02C); dikonfirmasi tes offline SEC-04 (16-12-2026) | Perbaikan di branch `fix/sec-04-stale-session-identity` — menunggu review (`docs/SEC-04-STALE-SESSION-IDENTITY.md`) |
 | SEC-05 | Daftar akses fail-open | Tinggi (sementara) | Penelusuran kode (REC-02C); REC-02D: mitigasi terbatas hanya untuk izin baru Staff Media (lihat di bawah) | Terbuka |
 | SEC-06 | Cache otorisasi yang usang | Sedang (sementara) | Penelusuran kode; jendela 120 detik dimodelkan di tes offline REC-02C; REC-02D: jendela yang sama berlaku untuk izin baru Staff Media | Terbuka |
 

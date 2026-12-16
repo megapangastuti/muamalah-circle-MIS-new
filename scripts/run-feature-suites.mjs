@@ -43,6 +43,8 @@ export const SUITES = Object.freeze([
   "alat-uji/rec01/test-sppa-submit.mjs",
   "alat-uji/rec01/test-sppa-backend.mjs",
   "alat-uji/rec01/test-mc52-prerequisite-read.mjs",
+  // SEC-04 (owner approval 16-12-2026, "Setuju keduanya"): 18th mandatory suite — docs/SEC-04-STALE-SESSION-IDENTITY.md
+  "alat-uji/sec04/test-stale-session-identity.mjs",
 ]);
 export const SUITE_TIMEOUT_MS = 20 * 60e3;
 // environment overrides that would point a suite at another artifact or registry (same list verify-all clears)

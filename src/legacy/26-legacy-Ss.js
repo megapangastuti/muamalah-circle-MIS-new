@@ -781,8 +781,10 @@ async function Ei(a, e, i, t) {
       divKey: t(u.divisi)?.key || null,
       roles: u.roles,
       jabatan: u.jabatan,
-      notionId: u.notionId || a.notionId || "",
-      notionEmail: u.notionEmail || a.notionEmail || "",
+      // SEC-04: the access row is authoritative for the Notion link. An "Akun Notion" / "Email Notion" the administrator
+      // cleared must not survive in the session cookie until the next login (stale ownership, /users mismatch).
+      notionId: u.notionId || "",
+      notionEmail: u.notionEmail || "",
     };
     return (mcAclOk.add(v), v);
   }
