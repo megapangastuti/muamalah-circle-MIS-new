@@ -278,9 +278,13 @@ const CASES = {
     ck((await patch(s, 1)).status === 403, "the old (session) identity grants no task permission");
     ck((await patch(s, 6)).status === 200, "the current identity's own task can be updated");
   }],
-  // The administrator CLEARED Email Notion and gave that address to another website account; the session still carries it
-  // (Ei() keeps the session value when the row field is empty). Only the REC-02C identity re-check stops the match.
-  "stale-session-email": [{ rows: [row(G1), row(OT, { notionEmail: "lama.g1@example.test" })], tasks: [task(1, [[ID.other, "lama.g1@example.test"]]), task(12, [[ID.g1, G1.email]])] }, async ({ ck, mine, patch }) => {
+  // The administrator CLEARED Email Notion and gave that address to another website account; the session still carries it.
+  // SEC-04 (docs/SEC-04-STALE-SESSION-IDENTITY.md): Ei() now takes Email Notion from the current access row, so the stale
+  // value reaches Fa() only through the SEC-05 fallback (access list unreadable in Ei(), readable again a moment later in
+  // Fa() — a transient Notion failure). The world models exactly that path: the first access-list read and its two automatic
+  // retries in the Notion client fail, the next read succeeds. There the REC-02C identity re-check is still what stops the
+  // match. Assertions unchanged (reviewed change).
+  "stale-session-email": [{ rows: [row(G1), row(OT, { notionEmail: "lama.g1@example.test" })], tasks: [task(1, [[ID.other, "lama.g1@example.test"]]), task(12, [[ID.g1, G1.email]])], fault: ((n = 0) => (m, p) => (m === "POST" && norm(p.split("/")[3]) === norm(DS.access) && n++ < 3 ? J({ object: "error", status: 503, code: "service_unavailable", message: "mock: transient" }, 503) : null))() }, async ({ ck, mine, patch }) => {
     const s = { ...G1, sessionNotionEmail: "lama.g1@example.test" };
     ck(unlinked(await mine(s)), L.stale);
     ck((await patch(s, 1)).status === 403, "no permission on the other account's task");

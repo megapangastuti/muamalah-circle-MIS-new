@@ -83,14 +83,14 @@ Setiap langkah butuh persetujuan pemilik, branch dan PR sendiri.
 | Digest Fn | `node scripts/asset-fn.mjs digest` |
 | Unit test | `npm run test:unit` |
 | Gate penuh (15 tahap, wajib sebelum integrasi) | `node scripts/verify-all.mjs` |
-| 17 suite fitur wajib (sesudah gate sukses) | `node scripts/run-feature-suites.mjs` |
+| 18 suite fitur wajib (sesudah gate sukses; 17 → 18 sejak SEC-04) | `node scripts/run-feature-suites.mjs` |
 | Validator call site Fn | `node alat-uji/rec01/proposal-d-callsites.mjs` |
 | Verifikasi artefak aktif | `npm run verify:artifact` |
 | CI eksperimen esbuild | `npm ci --prefix alat-uji/local-dev`, lalu `node scripts/experiments/esbuild/run-ci.mjs` |
 | Lingkungan lokal (mock, 127.0.0.1) | `npm run dev` / `npm run smoke` — `alat-uji/local-dev/README.md` |
 
 - **Tes terfokus cukup** selama implementasi dan untuk perubahan dokumentasi saja (cek diff, `git diff --check`, digest fragmen tidak berubah).
-- **Verifikasi penuh wajib** sebelum integrasi perubahan source, tes, validator, workflow atau aset: gate penuh + 17 suite + CI eksperimen bila pin terdampak, sebaiknya dari checkout bersih. Perubahan Fn butuh paket persetujuan (pola AP-A s.d. AP-E di `docs/rec02d-approvals/`).
+- **Verifikasi penuh wajib** sebelum integrasi perubahan source, tes, validator, workflow atau aset: gate penuh + 18 suite + CI eksperimen bila pin terdampak, sebaiknya dari checkout bersih. Perubahan Fn butuh paket persetujuan (pola AP-A s.d. AP-E di `docs/rec02d-approvals/`).
 - CI hosted `verify-all (generated artifact)` dan approval kontributor lain tetap wajib untuk setiap merge.
 
 ## 7. Git
