@@ -500,7 +500,6 @@ async function Fo(a, e, i) {
       sopGeneral: on,
       accounts: mt(f) ? await wi(e, vt) : vt,
       hira: e.HIRA_ON === "1",
-      repliz: await nr(e, f),
       lists: Le,
       links: {
         driveRoot: `https://drive.google.com/drive/folders/${e.DRIVE_ROOT_FOLDER_ID || Be}`,

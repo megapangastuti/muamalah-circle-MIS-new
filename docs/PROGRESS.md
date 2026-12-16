@@ -2210,3 +2210,51 @@ Status: **Ready for Testing**. Branch `fix/rec-02d-pr68-integration` (HEAD `dcfc
 - **AP-E tetap** (tidak diubah). Source produksi dan Fn tidak diubah setelah pengukuran. Diff persetujuan: `docs/rec02d-approvals/`.
 - Topics tetap ditunda; perilaku menambah konten tidak berubah; mitigasi SEC-05 terbatas; SEC-01 s.d. SEC-06 tetap terbuka.
 - Belum: gate penuh, run 17 suite wajib, CI hosted, review teknis, UAT browser, commit/push/PR, Notion. Deployment **HOLD**.
+
+## 16 Desember 2026 — MCFITUR-59 Kalender & Konten Sosmed: Caption/Brief, penugasan, dokumen & link tugas, tombol kartu, hapus Template & Repliz [MC-U07]
+
+- Status teknis: **Ready for Testing**. Belum commit/push/PR. Deployment **HOLD**.
+- Branch `feature/mcfitur-59-konten-brief-assign` dari `development` `7f1b16a`. Remote `development` sudah `59eee9c` (PR #79, docs saja); merge menyusul dengan persetujuan.
+- Detail, keputusan pemilik D1–D4, rollback, dan usulan isi Notion: `docs/MCFITUR-59-KONTEN-BRIEF-ASSIGN.md`.
+- Server:
+  - `POST /api/konten/<id>/assign` (Koordinator/PIC Media; target PIC/Staff aktif semua divisi; notifikasi hanya ke orang baru);
+  - modul dan rute Repliz dihapus;
+  - `/api/me` tanpa `repliz` (−1 baca KV untuk non-Koordinator).
+- Frontend (Fn): Caption / Brief, pemilih penugasan, editor Dokumen & link tugas, tombol kartu Kelola/Bagikan/Hapus, Template disembunyikan, Repliz dihapus, entri "Yang baru" v59.
+- Fn terdekode kandidat: `26369a9ab4a47b2396e4ca6418cf203426bbcb36e8418f2b1e94667b5a82b6a1`. **Belum direview.**
+- dist: 1.475.131 byte, sha `d746b290…`.
+- Tes (macOS, mock):
+  - suite baru `alat-uji/mcfitur59/test-konten-assign.mjs`: 16/16 PASS (6 mutan terdeteksi);
+  - mcfitur58: 38/38, setelah 1 assertion Repliz diganti (perlu review);
+  - 17 suite wajib dijalankan satu per satu: semua PASS. `run-feature-suites.mjs` menolak jalan karena verify-all macOS tidak `ok`;
+  - unit test PASS; listener lifecycle 22/0;
+  - local-dev smoke: Phase 1 83/0/2 NV, Phase 2 60/0/1 NV;
+  - uji browser lokal (data tiruan): form, pemilih, simpan + assign, detail, kartu dan `/api/repliz` 404 sesuai rancangan.
+- verify-all macOS: 9 PASS / 6 FAIL (H1, H3, H4, A4, A8, A9), sama dengan baseline gzip-macOS. Penyebab FAIL baru yang **memang diharapkan** dan butuh review manusia:
+  - A4 `AE-ASSET-Fn` (aset berubah);
+  - A4 `AE-CLIENT-CALLSITES` (manifest call site belum diikat ke Fn baru; 2 call site simpan di `ke>onsubmit` ditandai karena hasilnya kini ditangkap);
+  - A4 `AE-NOTIF-READS` serta A9 T3.6/T3.16 (jumlah `.get(` raw di Fn berubah relatif terhadap profil). **Perlu ditelaah reviewer.**
+- CI hosted Linux belum dijalankan.
+- Pemilik: tambah kolom Text `Dokumen & Link Tugas` di database Content.
+- Keputusan terbuka: bolehkan Staff Media mengisi kolom dokumen (allowlist REC-02D).
+- Notion Peta Fitur / Permintaan Fitur belum diperbarui.
+- **Addendum 16 Des 2026** (dilaporkan pemilik lewat sesi Claude lain; belum diverifikasi di sesi ini):
+  - Produksi menjalankan build gabungan **MCFITUR-59 + SEC-04**: `worker-kandidat-MCFITUR-59+SEC-04.js`, 1.475.335 byte, sha256 `111ecc10…12620`. Version ID Cloudflare tidak dicatat.
+  - Kolom Notion `Dokumen & Link Tugas` sudah dibuat dengan persetujuan pemilik.
+  - Saat integrasi, branch ini wajib di-merge dengan `development` yang sudah berisi PR #81 (SEC-04), agar SEC-04 tidak hilang dari build berikutnya.
+  - Status Notion Permintaan Fitur tetap **Siap Dites** sampai pemilik mengonfirmasi uji produksi.
+- **D5 (16 Des 2026, keputusan pemilik; diimplementasikan oleh sesi Claude lain di working tree ini):** PIC Media boleh menghapus dan memulihkan kartu Content.
+  - Perubahan: `qi()` di `28-legacy-zs.js`.
+  - Staff Media tetap tidak bisa menghapus.
+  - Tes: mcfitur59 19/19 dan mcfitur58 38/38, dijalankan ulang di sesi ini. Perubahan tes `flags-matrix` dan `delete-restore` perlu review manusia.
+  - Kandidat gabungan MCFITUR-59 + SEC-04 + D5: `worker-kandidat-MCFITUR-59+SEC-04-hapus-PIC-Media.js`, sha256 `84d6b25a…22e4dd`, 1.475.450 byte. Belum di-deploy menurut laporan.
+- **D5 final (16 Des 2026; menggantikan versi PIC-saja di atas):**
+  - PIC Media **dan Staff Media terverifikasi** boleh menghapus dan memulihkan kartu Content. Perubahannya di `qi()`: `te(a) || mc58Staff(a, i)` ditambah klausa PIC Media.
+  - Tes dijalankan ulang di sesi ini: mcfitur59 21/21 dan mcfitur58 38/38. Perubahan tes perlu review manusia.
+  - Kandidat gabungan `worker-kandidat-MCFITUR-59+SEC-04-hapus-PIC-Staff.js`: sha256 `be7f3cf7…b5bebd`, 1.475.628 byte. Kandidat versi PIC-saja sudah dihapus.
+- **Perbaikan bug "Lihat sebagai" (16 Des 2026, laporan pemilik; diperbaiki sesi Claude lain):**
+  - Gejala: Staff Media dalam mode lihat-sebagai tidak melihat tombol Kelola dan Hapus.
+  - Penyebab: `Os()` membuat objek baru yang kehilangan penanda `mcAclOk`.
+  - Perbaikan: penanda diteruskan hanya bila baris asli terverifikasi. Penulisan tetap butuh `X-View-As-Edit`.
+  - Tes dijalankan ulang di sesi ini: mcfitur59 23/23, mcfitur58 38/38.
+  - Kandidat gabungan `worker-kandidat-MCFITUR-59+SEC-04-hapus-viewas.js`: sha256 `b1e8b42c…89eb5e976`, 1.475.921 byte. Kandidat sebelumnya dihapus. Belum ada commit.

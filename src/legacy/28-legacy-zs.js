@@ -1048,18 +1048,6 @@ var xo = [
   Mo = (a) => a.level === "Pembina" || (a.roles || []).includes("Pembina"),
   ir = (a) => tr.filter((e) => e.roles.includes(Wa(a))),
   mt = (a) => te(a) || qt(a) || (a.divKey === "finance" && (a.level === "PIC" || a.level === "Staff"));
-async function nr(a, e) {
-  if (te(e)) return !0;
-  let i = (a.MC_KV && JSON.parse((await a.MC_KV.get("access_cfg")) || "null")) || {},
-    t = i.user?.[le(e.email)];
-  return t?.hide?.includes("repliz")
-    ? !1
-    : t?.show?.includes("repliz")
-      ? !0
-      : [e.level, ...(qt(e) ? ["Bendahara"] : [])].some((s) => (i.hide?.[s] || []).includes("repliz"))
-        ? !1
-        : zi(e, te);
-}
 var qs = (a) => te(a) || qt(a) || (a.divKey === "finance" && a.level === "PIC"),
   Oa = (a, e) => te(a) || (a.level === "PIC" && a.divKey === e);
 async function Fa(a, e) {
@@ -1183,7 +1171,8 @@ async function No(a, e, i, t) {
 const mcMedC = "dbc66c05-68f8-829d-b1a6-8728a27584d4", mcMedT = "1e266c05-68f8-82c8-8064-07cb086f96c8";
 // MCFITUR-58 / REC-02D (owner decisions O-1..O-6, 16-12-2026): Media Staff may edit an allowlisted set of properties
 // of rows of the Media content calendar (data source Content). PIC/Koordinator keep their existing rules; Pembina,
-// Volunteer and non-Media users get nothing new; nobody gets new delete/restore rights (qi() unchanged).
+// Volunteer and non-Media users get nothing new. Since MCFITUR-59 (owner 16-12-2026) PIC Media and verified Media Staff may
+// also trash/restore Content rows (qi()).
 // Requires an identity verified from the access list in this request (mcAclOk, fragment 26) — fail-closed otherwise.
 function mc58Staff(a, e) {
   return !!a && a.level === "Staff" && a.divKey === "media" && mcAclOk.has(a) && !!e && x(e) === x(mcMedC);
@@ -1202,6 +1191,53 @@ const mc58Allow = Object.freeze({
   "Link Content Final": "url",
   "Link Bahan Konten": "url",
 });
+// MCFITUR-59 (owner decision 16-12-2026): assign a Content row to active PIC/Staff of any division (never volunteers)
+// and notify only the newly assigned people (in-app + push, through Q()). Only Koordinator and PIC Media may assign
+// (REC-02D: Media Staff cannot change Assignee). Cost per save: 1 getPage, the cached access list, at most 1 listUsers
+// (only when a chosen member has no "Akun Notion"), 1 updatePage; KV only for the notifications of new assignees.
+function mc59CanAssign(a) {
+  return !!a && (te(a) || (a.level === "PIC" && a.divKey === "media"));
+}
+async function mc59Assign(a, e, t, n, m) {
+  mc59CanAssign(t) || ae("Penugasan konten hanya oleh Koordinator atau PIC Media");
+  let body = await a.json().catch(() => ({})),
+    want = [...new Set((Array.isArray(body.emails) ? body.emails : []).map(le).filter(Boolean))];
+  want.length > 300 && se("Terlalu banyak anggota dipilih");
+  let pg = await n.getPage(m);
+  x(pg.parent?.data_source_id || "") === x(mcMedC) || ae("Ini bukan konten Kalender & Konten Sosmed");
+  pg.properties?.Assignee?.type === "people" || se("Kolom Assignee tidak ditemukan di database Content");
+  let rows = (await ke(n)).filter((r) => r.active && r.email && ["PIC", "Staff"].includes(r.level)),
+    byEm = new Map(rows.map((r) => [le(r.email), r])),
+    pick = [],
+    miss = [],
+    users = null;
+  for (let em of want) {
+    let r = byEm.get(em);
+    r || se("Hanya PIC/Staff aktif yang bisa ditugaskan (" + em + ")");
+    let id = r.notionId || "";
+    if (!id) {
+      users || (users = await n.listUsers().catch(() => []));
+      let ems = [r.email, r.notionEmail].filter(Boolean).map(le);
+      id = (users.find((u) => u.type === "person" && ems.includes(le(u.person?.email))) || {}).id || "";
+    }
+    id ? pick.push({ em, id }) : miss.push(r.name || em);
+  }
+  miss.length &&
+    se("Akun Notion belum terhubung untuk: " + miss.join(", ") + ". Isi kolom Akun Notion di Database Akses Website.");
+  let prev = new Set((pg.properties.Assignee.people || []).map((p) => x(p.id))),
+    added = pick.filter((p) => !prev.has(x(p.id)));
+  let f = await n.updatePage(m, { Assignee: { people: pick.map((p) => ({ id: p.id })) } }),
+    row = J(f);
+  added.length &&
+    (await Q(e, added.map((p) => p.em), {
+      kind: "info",
+      title: `\u{1F4DD} Tugas konten untuk Anda: "${String(row.title || "konten").slice(0, 120)}"`,
+      body: `Ditugaskan oleh ${t.name} di Kalender & Konten Sosmed.`,
+      link: "#/konten?id=" + x(m),
+      exclude: t.email,
+    }).catch(() => {}));
+  return V({ ok: !0, row, notified: added.filter((p) => le(p.em) !== le(t.email)).length });
+}
 // properties of the schema a Media Staff editor may not change (shown read-only by the edit form)
 function mc58Locked(a) {
   return Object.entries(a || {})
@@ -1352,11 +1388,11 @@ function qi(a, e) {
   let i = x(e);
   return sr(i)
     ? !1
-    : te(a)
+    : te(a) || mc58Staff(a, i) // MCFITUR-59 (owner 16-12-2026): verified Media Staff may trash/restore Content, like PIC Media
       ? !0
       : a.level !== "PIC"
         ? !1
-        : rr(i).includes(a.divKey) || i === x(be) || i === x(Ce)
+        : rr(i).includes(a.divKey) || i === x(be) || i === x(Ce) || (a.divKey === "media" && i === x(mcMedC)) // MCFITUR-59: PIC Media may trash/restore Content (owner 16-12-2026)
           ? !0
           : i === x(ce)
             ? ["program", "multimedia"].includes(a.divKey)

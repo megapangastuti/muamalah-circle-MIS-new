@@ -35,10 +35,6 @@ async function Zo(a, e, i, t, n, s, u, o) {
     let d = await zs(a, e, i, t, n, o, y);
     if (d) return d;
   }
-  if (r === "repliz") {
-    let d = await Js(a, e, i, t, o, { ...y, replizOk: (g) => nr(e, g) });
-    if (d) return d;
-  }
   if (r === "photos" || r === "vol") {
     let d = await ws(a, e, i, t, n, s, u, o, y);
     if (d) return d;
@@ -361,6 +357,7 @@ async function Zo(a, e, i, t, n, s, u, o) {
     let f = await n.updatePage(m, Z(c.properties, b));
     return V({ ok: !0, row: J(f) });
   }
+  if (r === "konten" && m && l === "assign" && a.method === "POST") return mc59Assign(a, e, t, n, m);
   if (r === "tasks" && m === "mine" && a.method === "GET") {
     let d = await Fa(t, n),
       g = await or(t, n, d),
