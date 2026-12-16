@@ -1181,6 +1181,95 @@ async function No(a, e, i, t) {
   };
 }
 const mcMedC = "dbc66c05-68f8-829d-b1a6-8728a27584d4", mcMedT = "1e266c05-68f8-82c8-8064-07cb086f96c8";
+// MCFITUR-58 / REC-02D (owner decisions O-1..O-6, 16-12-2026): Media Staff may edit an allowlisted set of properties
+// of rows of the Media content calendar (data source Content). PIC/Koordinator keep their existing rules; Pembina,
+// Volunteer and non-Media users get nothing new; nobody gets new delete/restore rights (qi() unchanged).
+// Requires an identity verified from the access list in this request (mcAclOk, fragment 26) — fail-closed otherwise.
+function mc58Staff(a, e) {
+  return !!a && a.level === "Staff" && a.divKey === "media" && mcAclOk.has(a) && !!e && x(e) === x(mcMedC);
+}
+// Allowlist: exact property name -> expected type in the trusted (server-side) data source schema. Property IDs are taken
+// from that live schema by Z(); none are hard-coded. Topics (relation) is deferred: not allowlisted (see REC-02D doc).
+const mc58Allow = Object.freeze({
+  "Content Title": "title",
+  Caption: "rich_text",
+  "Content Type": "select",
+  Type: "multi_select",
+  Platform: "multi_select",
+  "Publish Date": "date",
+  Status: "status",
+  Template: "select",
+  "Link Content Final": "url",
+  "Link Bahan Konten": "url",
+});
+// properties of the schema a Media Staff editor may not change (shown read-only by the edit form)
+function mc58Locked(a) {
+  return Object.entries(a || {})
+    .filter(([e, i]) => i && !kr.has(i.type) && mc58Allow[e] !== i.type)
+    .map(([e]) => e);
+}
+// canonical form of a property value for "unchanged?" comparisons (empty values compare equal)
+function mc58Norm(a, e) {
+  if (e === void 0 || e === null || e === "" || (Array.isArray(e) && !e.length)) return "";
+  let i = (t) => (Array.isArray(t) ? t : [t]);
+  switch (a) {
+    case "multi_select":
+      return JSON.stringify(
+        (Array.isArray(e) ? e : String(e).split(","))
+          .map((t) => String(t).trim())
+          .filter(Boolean)
+          .sort(),
+      );
+    case "people":
+    case "relation":
+      return JSON.stringify(
+        i(e)
+          .map((t) => x(t && typeof t == "object" ? t.id : t))
+          .filter(Boolean)
+          .sort(),
+      );
+    case "date": {
+      let t = (n) => (!n ? "" : /T/.test(String(n)) ? String(Date.parse(String(n))) : String(n));
+      return typeof e == "object" ? t(e.start) + "|" + t(e.end) : t(e) + "|";
+    }
+    case "checkbox":
+      return e === !0 || e === "true" || e === "on" || e === "1" ? "1" : "0";
+    case "number": {
+      let t = typeof e == "number" ? e : Number(String(e).replace(/[^0-9.-]/g, ""));
+      return Number.isNaN(t) ? "" : String(t);
+    }
+    case "title":
+    case "rich_text":
+    case "select":
+    case "status":
+    case "url":
+    case "email":
+    case "phone_number":
+      return typeof e == "object" ? JSON.stringify(e) : String(e);
+    default:
+      return JSON.stringify(e);
+  }
+}
+// Validate a Media Staff update against the trusted schema and the current row (both already loaded: no extra request).
+// Returns the payload to write (changed allowlisted properties only). Throws 403 before any write when the request
+// contains an unknown property, an allowlisted name whose schema type differs, or a change to a restricted property.
+// Unchanged restricted properties (the edit form submits every field) are dropped, never forwarded.
+function mc58Filter(a, e, i) {
+  let t = {};
+  for (let [n, s] of Object.entries(i && typeof i == "object" && !Array.isArray(i) ? i : {})) {
+    let u = Object.prototype.hasOwnProperty.call(a || {}, n) ? a[n] : null;
+    if (!u) ae("Kolom tidak dikenal");
+    if (Object.prototype.hasOwnProperty.call(mc58Allow, n) && mc58Allow[n] !== u.type) ae("Jenis kolom tidak sesuai");
+    if (kr.has(u.type)) continue;
+    let o = mc58Norm(u.type, s) === mc58Norm(u.type, (e || {})[n]);
+    if (mc58Allow[n] === u.type) {
+      o || (t[n] = s);
+      continue;
+    }
+    o || ae("Kolom ini hanya bisa diubah Koordinator/PIC");
+  }
+  return t;
+}
 function Ro(a) {
   let e = new Set();
   for (let i of ir(a)) e.add(x(i.page || i.ds));

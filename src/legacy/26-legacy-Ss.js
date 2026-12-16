@@ -754,6 +754,12 @@ var Is = (a) =>
       .toLowerCase(),
   zt = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 16).replace("T", " "),
   Jt = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+// REC-02D (O-6, scoped SEC-05 mitigation): request-scoped marker for a user object whose identity and membership were
+// established in THIS request from a successfully obtained access list (fresh or a valid cache entry). A WeakSet holds
+// object identity only: it cannot come from client input or a persisted session, is never serialized, and is not set on
+// the stale-session fallback (access-list failure) or the ADMIN_EMAILS fallback. Used only by the MCFITUR-58 Media Staff
+// Content edit path (mc58Staff, fragment 28); every other authorization path is unchanged.
+var mcAclOk = new WeakSet();
 async function Ei(a, e, i, t) {
   let n = String(e.ADMIN_EMAILS || "")
       .split(",")
@@ -766,21 +772,21 @@ async function Ei(a, e, i, t) {
     return a;
   }
   let u = s.find((o) => o.email === a.email && o.active);
-  return u
-    ? {
-        ...a,
-        name: u.name || a.name,
-        level: u.level,
-        divisi: u.divisi,
-        divKey: t(u.divisi)?.key || null,
-        roles: u.roles,
-        jabatan: u.jabatan,
-        notionId: u.notionId || a.notionId || "",
-        notionEmail: u.notionEmail || a.notionEmail || "",
-      }
-    : n.includes(a.email)
-      ? a
-      : null;
+  if (u) {
+    let v = {
+      ...a,
+      name: u.name || a.name,
+      level: u.level,
+      divisi: u.divisi,
+      divKey: t(u.divisi)?.key || null,
+      roles: u.roles,
+      jabatan: u.jabatan,
+      notionId: u.notionId || a.notionId || "",
+      notionEmail: u.notionEmail || a.notionEmail || "",
+    };
+    return (mcAclOk.add(v), v);
+  }
+  return n.includes(a.email) ? a : null;
 }
 var As = {
     rows: "Database",

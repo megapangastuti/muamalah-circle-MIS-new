@@ -106,11 +106,20 @@ menghapus penyalinan whitelist antar-proyek.
 | SEC-02 | Data pendaftar di respons proyek | Tinggi | Penelusuran kode (REC-02B) | Terbuka |
 | SEC-03 | Penyaringan respons per peran | Tinggi | Penelusuran kode (REC-02B); REC-02C juga mencatat email co-assignee di `tasks[].assignees` | Terbuka |
 | SEC-04 | Identitas session yang usang | Tinggi (sementara) | Penelusuran kode (REC-02C) | Terbuka |
-| SEC-05 | Daftar akses fail-open | Tinggi (sementara) | Penelusuran kode (REC-02C) | Terbuka |
-| SEC-06 | Cache otorisasi yang usang | Sedang (sementara) | Penelusuran kode; jendela 120 detik dimodelkan di tes offline REC-02C | Terbuka |
+| SEC-05 | Daftar akses fail-open | Tinggi (sementara) | Penelusuran kode (REC-02C); REC-02D: mitigasi terbatas hanya untuk izin baru Staff Media (lihat di bawah) | Terbuka |
+| SEC-06 | Cache otorisasi yang usang | Sedang (sementara) | Penelusuran kode; jendela 120 detik dimodelkan di tes offline REC-02C; REC-02D: jendela yang sama berlaku untuk izin baru Staff Media | Terbuka |
 
 **SEC-01 s.d. SEC-06 semuanya perlu direview sebelum deployment produksi berikutnya.** Tidak ada yang ditandai selesai.
 
 **Batch usulan** (masing-masing butuh persetujuan owner, cabang, dan PR tersendiri):
 - **SEC-A — identitas dan otorisasi:** SEC-04, SEC-05, SEC-06.
 - **SEC-B — privasi data:** SEC-01, SEC-02, SEC-03.
+
+# Tambahan REC-02D (16-12-2026): mitigasi SEC-05 terbatas dan risiko SEC-06 tersisa
+
+- **Yang diterapkan (keputusan owner O-6):** penanda verifikasi per request `mcAclOk` (WeakSet, `src/legacy/26-legacy-Ss.js`). `Ei()` hanya menandai objek user yang dibangun dari daftar akses yang berhasil dibaca di request itu (segar atau entri cache isolate yang valid). Tidak ditandai pada fallback session lama (daftar akses gagal), fallback `ADMIN_EMAILS`, atau objek "Lihat sebagai". Penanda tidak bisa dikirim klien dan tidak tersimpan di session.
+- **Cakupan:** hanya izin baru MCFITUR-58 (Staff Media mengubah kolom allowlist dan status baris Content: `mc58Staff()` dan guard `PATCH /api/rows`). Semua jalur otorisasi lain tetap seperti sebelumnya, termasuk fail-open SEC-05.
+- **Bukti (offline, mock):** `alat-uji/mcfitur58/test-kalender-konten.mjs` kasus `stale-session-fallback` (daftar akses gagal + session mengklaim Media → 403 tanpa page read; `canEdit` false; klaim penanda dari cookie diabaikan), `verified-cache`, `revoked-or-moved`; mutan `marker-on-fallback`, `patch-guard-without-marker`, `staff-check-without-marker` terdeteksi.
+- **Bukan penyelesaian SEC-05:** izin lama (baca, tambah, PIC/Koordinator) tetap memakai session apa adanya saat daftar akses gagal.
+- **Risiko SEC-06 tersisa:** entri cache daftar akses yang valid (≤120 detik per isolate) dianggap terverifikasi, jadi anggota yang baru dikeluarkan dari Media masih bisa mengubah kolom allowlist Content selama jendela itu. Dampak dibatasi: tanpa hapus/pulihkan, tanpa Assignee/Nama Member, dan riwayat halaman Notion bisa mengembalikan perubahan.
+- Status SEC-05 dan SEC-06 tetap **Terbuka**.

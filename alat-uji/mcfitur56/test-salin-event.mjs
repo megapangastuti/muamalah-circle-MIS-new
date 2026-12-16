@@ -268,7 +268,11 @@ const report = (id, r) => {
   const ui = (() => { const i = app.indexOf("/* ===== MCFITUR-56"), j = app.indexOf("/* ===== MCFITUR-52", i); return i >= 0 && j > i ? app.slice(i, j) : ""; })();
   const pes = (() => { const i = app.indexOf("async function mcXPeserta("), j = app.indexOf("async function mcXScan(", i); return i >= 0 && j > i ? app.slice(i, j) : ""; })();
   const count = (s, sub) => s.split(sub).length - 1;
-  const last = (() => { const i = app.lastIndexOf("{v:\""); return app.slice(i, i + 12); })();
+  // AP-E (REC-02D, REC-02D-AP-E-OWNER-APPROVAL-2026-12-16): explicit presence / uniqueness / ordering / content checks
+  // instead of "v56 must be the last entry"; later entries must be well-formed numbered releases (optional letter suffix) > 56
+  const vAt = (v) => app.indexOf(`{v:"${v}",`), vN = (v) => count(app, `{v:"${v}",`);
+  const e56 = (() => { const i = vAt("56"), j = app.indexOf("]}", i); return i >= 0 && j > i ? app.slice(i, j) : ""; })();
+  const after56 = [...app.matchAll(/\{v:"([^"]*)",/g)].filter((m) => vAt("56") >= 0 && m.index > vAt("56")).map((m) => m[1]);
   const checks = [
     [ui.length > 0, "MCFITUR-56 frontend block found (before the MCFITUR-52 block)"],
     [pes.includes('(can&&!d.regs.length?mc56Btn():"")') && pes.includes("cb56.onclick=()=>mc56Open(t,a,A,go)"), "button shown on the Event home only to managers of a project without participants"],
@@ -276,7 +280,9 @@ const report = (id, r) => {
     [ui.includes('["pre",') && /\["pre","[^"]*",0\]/.test(ui) && /\["detail","[^"]*",1\]/.test(ui), "prerequisites unchecked by default; detail checked"],
     [!/\["wl",/.test(ui) && !/whitelist/i.test(ui), "K2: the copy dialog offers no whitelist option or whitelist text (superseded: whitelist offered unchecked)"],
     [!/setInterval|setTimeout|requestAnimationFrame|localStorage|addEventListener/.test(ui), "no timers, polling, browser storage or new event listeners in the new block"],
-    [last.startsWith('{v:"56"'), "\"Yang baru di dashboard\" shows the MCFITUR-56 notes (last entry)", last],
+    [vN("56") === 1 && vN("52b") === 1 && vAt("56") > vAt("52b"), "\"Yang baru di dashboard\" has exactly one MCFITUR-56 entry, after 52b"],
+    [/^\{v:"56",date:"12 Des 2026",items:\[/.test(e56) && e56.includes("Salin") && e56.includes("Yang tidak ikut disalin"), "MCFITUR-56 announcement content preserved"],
+    [after56.every((v) => /^\d+[a-z]?$/.test(v) && parseInt(v, 10) > 56), "only later releases follow the MCFITUR-56 entry", after56.join(",")],
     [Number((src.match(/version: "MCFITUR-(\d+)",/) || [])[1] || 0) >= 56, "Pusat Kendali version label = MCFITUR-56 or later"],
   ];
   scenarios++;

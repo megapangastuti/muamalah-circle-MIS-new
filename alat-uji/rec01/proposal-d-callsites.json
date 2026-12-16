@@ -1,8 +1,8 @@
 {
- "note": "ACTIVE reviewed call-site manifest (REC-02B, 46 entries). Entries 1–45 are the REC-02A manifest (entries 1–44 = REC-01 manifest, owner authorization REC-01 AP-02, 2026-12-15; entry 45 = REC-02A AP-B, 2026-12-15), unchanged byte for byte. Entry 46 (T POST projects/:id/acara in mc56Open>onsubmit, PR #65 / MCFITUR-56) was added from docs/rec02b-approvals/AP-B-callsites-manifest.PROPOSED.json; only its approval was filled from owner authorization REC-02B AP-B (2026-12-16). Bound to candidate Fn b13ac06b… (REC-02B after K2): any Fn change requires a re-reviewed manifest.",
+ "note": "ACTIVE reviewed call-site manifest (REC-02D, 47 entries). Entries 1–46 are the REC-02B manifest (entries 1–45 = REC-02A manifest: entries 1–44 = REC-01 manifest, owner authorization REC-01 AP-02, 2026-12-15; entry 45 = REC-02A AP-B, 2026-12-15; entry 46 = REC-02B AP-B, 2026-12-16), unchanged byte for byte. Entry 47 (T PATCH rows/:id in mc58Bind>onchange, PR #68 / MCFITUR-58) was added from docs/rec02d-approvals/AP-B-callsite-proposal.json; its identity was re-derived with --emit from the candidate Fn and its approval was filled from owner authorization REC-02D AP-B (2026-12-16). Bound to candidate Fn 862ae3ca… (REC-02D): any Fn change requires a re-reviewed manifest.",
  "reference": "d8b59708417d5a96c2929a80ebd82c4c11c2b489",
  "referenceFn": "1dfa6e814bcac0cfd9488f1bb24a96fe1ac09de14c68ff745c2a65cccfc0581a",
- "candidateFn": "b13ac06bba7239e7bf5f2a7c1f4d70367f427b7205dfcdfe85033d5f35b691ad",
+ "candidateFn": "862ae3cab010a8fded85e79d1487c2a6e572d48ea40d5f8cefd363b2688348cd",
  "sites": [
   {
    "kind": "setTimeout",
@@ -830,6 +830,24 @@
    "resources": "1 invocation Worker per salin; KV: baca proj:<tujuan> dan pjreg:<tujuan> (strict) seperti simpan event biasa + 1 baca strict proj:<sumber> (+maks. 3 baca strict prasyarat bila dipilih); tulis: 1 proj:<tujuan> (+1 acara:<token> hanya bila tujuan belum punya link); tanpa Notion/Google/Zoom; sesudah sukses go() memuat ulang tab Event (1 GET acara yang sudah ada)",
    "securityNote": "server memeriksa Kelola peserta di proyek tujuan (mcXCap) dan pemimpin/Koordinator atau anggota dengan Kelola peserta di proyek sumber (accessAll tidak berlaku untuk bukan anggota); tujuan berpeserta (termasuk Batal) ditolak; whitelist tidak pernah disalin (REC-02B K2: permintaan wl ditolak 400 sebelum sumber dibaca); pilihan bagian divalidasi server, tidak bergantung pada checkbox",
    "approval": "REC-02B-AP-B-OWNER-APPROVAL-2026-12-16"
+  },
+  {
+   "kind": "T",
+   "sha256": "d1253674a20485a1bd3f414e3a719b5f4d13d3dff8c814eb290231ee7636a03d",
+   "owner": "mc58Bind>onchange",
+   "method": "PATCH",
+   "endpoint": "\"rows/\"+N(s.dataset.st58)",
+   "guard": "await ",
+   "expression": "T(\"rows/\"+N(s.dataset.st58),{method:\"PATCH\",body:{values:{Status:s.value}}})",
+   "feature": "MCFITUR-58 Kalender & Konten Sosmed",
+   "introducedBy": "253d267 (#68, MCFITUR-58), integrated by REC-02D",
+   "purpose": "ganti status konten dari pilihan cepat di kartu papan",
+   "trigger": "pengguna memilih status baru di <select data-st58> (hanya tampil bila server memberi canEdit)",
+   "execution": "dipicu pengguna; select dinonaktifkan selama request; tanpa retry otomatis",
+   "timerLifecycle": "tanpa timer; handler properti onchange dipasang ulang setiap render papan (tidak menumpuk)",
+   "resources": "1 Worker request; Notion: 1 getPage + 1 getDataSource + 1 updatePage (0 updatePage bila status sama); lalu reload papan (GET db yang sudah ada). Perkiraan, tidak diukur.",
+   "securityNote": "otorisasi di server (PATCH /api/rows: Koordinator/PIC aturan lama; Staff Media hanya kolom allowlist + penanda verifikasi daftar akses)",
+   "approval": "REC-02D-AP-B-OWNER-APPROVAL-2026-12-16"
   }
  ]
 }

@@ -241,7 +241,8 @@ async function Zo(a, e, i, t, n, s, u, o) {
           canWrite: ya(t, d.id),
           canEdit:
             ya(t, d.id) &&
-            (!["Staff", "Volunteer", "Pembina"].includes(t.level) || [tt, it].map(x).includes(x(d.id))),
+            (!["Staff", "Volunteer", "Pembina"].includes(t.level) || [tt, it].map(x).includes(x(d.id)) || mc58Staff(t, d.id)), // MCFITUR-58
+          ...(mc58Staff(t, d.id) ? { mc58Lock: mc58Locked(d.properties) } : {}),
           url: `https://www.notion.so/${x(d.parent?.database_id || d.id).replace(/-/g, "")}`,
           note: `Belum ada data berlabel "${j.join(", ")}".`,
         });
@@ -268,7 +269,8 @@ async function Zo(a, e, i, t, n, s, u, o) {
       canWrite: ya(t, d.id),
       canEdit:
         ya(t, d.id) &&
-        (!["Staff", "Volunteer", "Pembina"].includes(t.level) || [tt, it].map(x).includes(x(d.id))),
+        (!["Staff", "Volunteer", "Pembina"].includes(t.level) || [tt, it].map(x).includes(x(d.id)) || mc58Staff(t, d.id)), // MCFITUR-58
+      ...(mc58Staff(t, d.id) ? { mc58Lock: mc58Locked(d.properties) } : {}),
       canDelete: qi(t, d.id),
       canSchema: Yt(t, d.id),
       url: `https://www.notion.so/${x(d.parent?.database_id || d.id).replace(/-/g, "")}`,
@@ -344,14 +346,19 @@ async function Zo(a, e, i, t, n, s, u, o) {
     return (f || se("Jenis kolom tidak dikenal"), await n.addProperty(d.id, c, f), V({ ok: !0 }));
   }
   if (r === "rows" && m && a.method === "PATCH") {
-    ["Staff", "Pembina", "Volunteer"].includes(t.level) &&
-      ae("Hanya Koordinator/PIC yang bisa mengubah data");
-    let g = (await n.getPage(m)).parent?.data_source_id;
+    // MCFITUR-58 / REC-02D: only a verified Media Staff member reads the page first (reused below: still 1x getPage);
+    // the row must belong to Content. Everyone else keeps the existing order, messages and request count.
+    let mcPg = t.level === "Staff" && t.divKey === "media" && mcAclOk.has(t) ? await n.getPage(m) : null,
+      mcSt = !!mcPg && mc58Staff(t, mcPg.parent?.data_source_id);
+    ["Staff", "Pembina", "Volunteer"].includes(t.level) && !mcSt && ae("Hanya Koordinator/PIC yang bisa mengubah data");
+    let g = (mcPg || (await n.getPage(m))).parent?.data_source_id;
     ((!g || !ya(t, g)) && ae("Anda tidak punya izin mengubah data ini"),
       Object.values(me).some((k) => x(k.ds) === x(g)) && ae("Pengajuan diubah lewat menu Pengajuan"));
     let c = await n.getDataSource(g),
-      { values: b } = await ia(a),
-      f = await n.updatePage(m, Z(c.properties, b));
+      { values: b } = await ia(a);
+    // Media Staff: allowlisted properties only, validated before any write; a no-op update writes nothing
+    if (mcSt && ((b = mc58Filter(c.properties, J(mcPg).props, b)), !Object.keys(b).length)) return V({ ok: !0, row: J(mcPg) });
+    let f = await n.updatePage(m, Z(c.properties, b));
     return V({ ok: !0, row: J(f) });
   }
   if (r === "tasks" && m === "mine" && a.method === "GET") {
