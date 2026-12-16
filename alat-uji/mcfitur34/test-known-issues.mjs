@@ -129,10 +129,11 @@ R["KI-09"] = () => run("KI-09", M28, base(), async (sc, ck) => {
   const q = () => Object.entries(sc.net.n).filter(([k]) => /^notion POST .*\/query$/.test(k)).reduce((a, [, v]) => a + v, 0);
   const r = await post(sc);
   const first = sc.net.n.notion || 0, delays = F.clock.timers.filter((t) => t >= 200).length, q1 = q();
-  ck(proj(sc.kv).chat.length === 1, "precondition: first message persisted");
+  // SEC-05 (owner option B, 16-12-2026): with the access list unreadable the write is refused (503), nothing persisted.
+  ck(r.status === 503 && proj(sc.kv).chat.length === 0, "precondition: first message refused by SEC-05 (503, not persisted)");
   F.advance(10e3);
   await post(sc, F.PID, SENDER, "kedua");
-  ck(proj(sc.kv).chat.length === 2, "precondition: second message persisted");
+  ck(proj(sc.kv).chat.length === 0, "precondition: second message refused by SEC-05 (not persisted)");
   return { httpStatus: r.status, notionFirst: first, retryDelaysFirst: delays, notionSecondQueries: q() - q1 };
 });
 R["CH-01"] = async () => {

@@ -102,8 +102,8 @@
    "source": "MCFITUR-33 N2", "ticket": "MCFITUR-36 (Notion client) — not started", "classification": "external API amplification",
    "reproduction": "Notion answers 429 (no Retry-After) to every query; one forum message (cold access-list cache), then a second one 10 s later.",
    "correctBehavior": "After a failed lookup the next request within a short window does not repeat the full retry chain.",
-   "currentBehavior": "The first request makes 4 query attempts (1 + 3 bounded retries) and still succeeds via fallback; the second request repeats the full chain.",
-   "expected": { "httpStatus": 200, "notionFirst": 6, "retryDelaysFirst": 3, "notionSecondQueries": 4 },
+   "currentBehavior": "The access-list read makes 4 query attempts (1 + 3 bounded retries); since SEC-05 (owner option B, 16-12-2026) the unverified write is refused with 503 instead of succeeding via the session fallback, and the second request repeats the full chain.",
+   "expected": { "httpStatus": 503, "notionFirst": 4, "retryDelaysFirst": 3, "notionSecondQueries": 4 },
    "correctWhen": "notionSecondQueries <= 1",
    "evidence": "MCFITUR-33 §10 N2", "removal": "Negative caching verified by this scenario."
   },

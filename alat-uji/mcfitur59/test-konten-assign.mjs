@@ -191,6 +191,10 @@ const L = {
   raceSecond: "two forms opened together: the second save is refused (409) and the first assignment is kept",
   baseMissing: "assignment without the base Assignee ids → 400, no write",
   staleCand: "stale session cannot read the candidate list (403)",
+  sec05Koor: "SEC-05: stale Koordinator assign refused with 503 before any page read or write",
+  sec05Pic: "SEC-05: stale PIC Media assign refused with 503 before any page read or write",
+  sec05CandKoor: "SEC-05: stale Koordinator candidate list refused with 503 (Koordinator-level request), no page read",
+  sec05CandPic: "SEC-05: stale PIC Media candidate list still refused by the MCFITUR-59 guard (403; plain non-Koordinator read passes the gate by design), no page read",
   volunteerNoDelete: "Media Volunteer: no canDelete, cannot trash a Content row (403), no write",
 };
 
@@ -240,6 +244,23 @@ const CASES = {
     ck(p.status === 403 && pageReads() === 0 && writes().length === 0, L.stalePic, st(p) + ` reads=${pageReads()}`);
     const c = await candidates(KO), c2 = await candidates(PIC);
     ck(c.status === 403 && c2.status === 403, L.staleCand, st(c) + " / " + st(c2));
+  }],
+  // SEC-05 (outer layer, exact artifact): the /api dispatcher gate refuses writes and Koordinator-level requests with 503
+  // before any route runs. "stale-session" above checks the inner MCFITUR-59 guard on INNER_BASE (gate neutralized).
+  "stale-session-sec05": [{ assigned: [], aclFail: true }, async ({ ck, assign, candidates, reset }) => {
+    const SEC05 = /Daftar akses sedang tidak bisa dibaca/, gated = (r) => r.status === 503 && SEC05.test(r.json?.error || "");
+    reset();
+    const k = await assign(KO, ROW.c, [ST.email]);
+    ck(gated(k) && pageReads() === 0 && writes().length === 0, L.sec05Koor, st(k) + ` reads=${pageReads()}`);
+    reset();
+    const p = await assign(PIC, ROW.c, [ST.email]);
+    ck(gated(p) && pageReads() === 0 && writes().length === 0, L.sec05Pic, st(p) + ` reads=${pageReads()}`);
+    reset();
+    const c = await candidates(KO);
+    ck(gated(c) && pageReads() === 0 && writes().length === 0, L.sec05CandKoor, st(c) + ` reads=${pageReads()}`);
+    reset();
+    const c2 = await candidates(PIC);
+    ck(c2.status === 403 && pageReads() === 0 && writes().length === 0, L.sec05CandPic, st(c2) + ` reads=${pageReads()}`);
   }],
   // notifications are written after the single Assignee update: a failing notification store must not fail or repeat it
   "notif-failure": [{ assigned: [], kvFaults: { put: (k) => String(k).startsWith("notif:") } }, async ({ ck, assign, reset }) => {
@@ -380,8 +401,24 @@ function frontendChecks(app) {
 
 // ---------------------------------------------------------------- run on the exact artifact (controls)
 const exactIso = (name) => artifact.reload(`${name}-${++isoN}`);
+// SEC-05 layer isolation (same pattern as alat-uji/mcfitur58): cases in INNER_CASES exercise the MCFITUR-59 inner guard,
+// which the SEC-05 dispatcher gate now shadows. They (and their mutants) run on a TEST-ONLY copy of the artifact where
+// ONLY that gate call is neutralized; their assertions are unchanged. The production artifact and source are never
+// modified. The gate itself is covered on the exact artifact ("stale-session-sec05", alat-uji/sec05).
+// Fail closed: if the gate anchor does not occur exactly once, no inner copy is written and inner cases throw.
+const GATE_FROM = "let aclStop = mcAclGate(a, l);", GATE_TO = "let aclStop = null;";
+const INNER_CASES = new Set(["stale-session"]);
+const gateOcc = TEXT.split(GATE_FROM).length - 1, gateToOcc = TEXT.split(GATE_TO).length - 1;
+const INNER_TEXT = gateOcc === 1 ? TEXT.replace(GATE_FROM, () => GATE_TO) : null;
+const innerOk = !!INNER_TEXT && INNER_TEXT.length === TEXT.length - (GATE_FROM.length - GATE_TO.length) && INNER_TEXT.split(GATE_FROM).length === 1 && INNER_TEXT.split(GATE_TO).length - 1 === gateToOcc + 1;
+let innerPath = null;
+if (innerOk) { innerPath = path.join(tmpDir(), "worker-mc59-inner-base.mjs"); fs.writeFileSync(innerPath, INNER_TEXT); }
+const loadInner = (file, n) => { if (!file) throw new Error("SEC-05 gate anchor not found exactly once: inner-layer cases cannot run"); return import(pathToFileURL(file).href + `?iso=${n}-${++isoN}`); };
+const innerIso = (n) => loadInner(innerPath, n);
+const baseIso = (id) => (INNER_CASES.has(id) ? innerIso : exactIso);
+report({ id: "inner-base-gate-anchor", checks: [{ ok: innerOk, label: "SEC-05 gate anchor occurs exactly once and the test-only copy differs only by that call", info: `occurrences=${gateOcc}` }] });
 const control = {};
-for (const [id, [world, body]] of Object.entries(CASES)) { const r = await runCase(exactIso, id, world, body); control[id] = r; report(r); }
+for (const [id, [world, body]] of Object.entries(CASES)) { const r = await runCase(baseIso(id), id, world, body); control[id] = r; report(r); }
 const feControl = frontendChecks(APP);
 report({ id: "frontend", checks: feControl });
 
@@ -464,6 +501,8 @@ const MUTANTS = [
   ["no-base-check", "(prev.size === base.size && [...prev].every((v) => base.has(v))) ||", "!0 ||", [["concurrency", L.staleBase, [L.raceSecond]]]],
   ["notify-failure-hidden", "notifyFailed: Math.max(0, want2 - ok)", "notifyFailed: 0", [["notif-failure", L.notifFail, []]]],
   ["any-database", 'x(pg.parent?.data_source_id || "") === x(mcMedC) || ae(', '!0 || ae(', [["non-content", L.nonContent, []]]],
+  // SEC-05 integration: dropping the dispatcher gate must be detected on the exact artifact
+  ["sec05-gate-removed", GATE_FROM, GATE_TO, [["stale-session-sec05", L.sec05Koor, [L.sec05Pic, L.sec05CandKoor]]]],
 ];
 const pick = (r, label) => r.checks.filter((c) => c.label === label);
 for (const [name, from, to, targets] of MUTANTS) {
@@ -472,8 +511,15 @@ for (const [name, from, to, targets] of MUTANTS) {
   if (occurrences === 1) {
     const p = path.join(tmpDir(), `worker-mut-mc59-${name}.mjs`);
     fs.writeFileSync(p, TEXT.replace(from, () => to));
-    const mutIso = (n) => import(pathToFileURL(p).href + `?iso=${n}-${++isoN}`);
+    // inner-layer targets get the same mutation applied to the test-only copy (anchor must occur exactly once there too)
+    let pIn = null;
+    if (INNER_TEXT && targets.some(([c]) => INNER_CASES.has(c))) {
+      const inOcc = INNER_TEXT.split(from).length - 1;
+      checks.push({ ok: inOcc === 1, label: "mutation anchor occurs exactly once in the test-only inner copy", info: inOcc });
+      if (inOcc === 1) { pIn = path.join(tmpDir(), `worker-mut-mc59-${name}-inner.mjs`); fs.writeFileSync(pIn, INNER_TEXT.replace(from, () => to)); }
+    }
     for (const [c, label, allowed] of targets) {
+      const mutIso = INNER_CASES.has(c) ? (n) => loadInner(pIn, n) : (n) => import(pathToFileURL(p).href + `?iso=${n}-${++isoN}`);
       const ctl = pick(control[c], label), ctlOk = ctl.length === 1 && ctl[0].ok && control[c].checks.every((x) => x.ok);
       checks.push({ ok: ctlOk, label: `control: ${c} passes on the exact artifact, including "${label}"` });
       const r = await runCase(mutIso, c, CASES[c][0], CASES[c][1]);

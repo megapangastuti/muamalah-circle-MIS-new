@@ -383,6 +383,8 @@ async function Fo(a, e, i) {
     return V({ error: "Akun Anda sudah tidak aktif. Hubungi Koordinator." }, 401, {
       "Set-Cookie": Ma(Qt, "", { maxAge: 0, secure: u }),
     });
+  let aclStop = mcAclGate(a, l); // SEC-05: access list unreadable -> no write / Koordinator-level request on session claims
+  if (aclStop) return V(aclStop, 503, { "Retry-After": "30" });
   let w = n.split("/").filter(Boolean).slice(1),
     [y, d, g, c] = w;
   if (y === "usage" && a.method === "POST")

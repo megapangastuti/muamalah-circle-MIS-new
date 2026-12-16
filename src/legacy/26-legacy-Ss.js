@@ -760,6 +760,12 @@ var Is = (a) =>
 // the stale-session fallback (access-list failure) or the ADMIN_EMAILS fallback. Used only by the MCFITUR-58 Media Staff
 // Content edit path (mc58Staff, fragment 28); every other authorization path is unchanged.
 var mcAclOk = new WeakSet();
+// SEC-05 (owner decision 16-12-2026, option B): request-scoped marker for a user object whose access decision was made
+// in THIS request from a successfully obtained access list (fresh or a valid cache entry): an active access row, or the
+// ADMIN_EMAILS fallback after a successful read. Never set on the stale-session fallback (access list unreadable). Like
+// mcAclOk it is object identity only (no client input, never serialized). The /api dispatcher (fragment 29, mcAclGate)
+// refuses writes and Koordinator-level requests without it. mcAclOk keeps its narrower REC-02D meaning.
+var mcAclVerified = new WeakSet();
 async function Ei(a, e, i, t) {
   let n = String(e.ADMIN_EMAILS || "")
       .split(",")
@@ -786,9 +792,15 @@ async function Ei(a, e, i, t) {
       notionId: u.notionId || "",
       notionEmail: u.notionEmail || "",
     };
-    return (mcAclOk.add(v), v);
+    return (mcAclOk.add(v), mcAclVerified.add(v), v);
   }
-  return n.includes(a.email) ? a : null;
+  return n.includes(a.email) ? (mcAclVerified.add(a), a) : null;
+}
+// SEC-05: fail closed for writes and Koordinator-level requests when the access list could not be read in this request.
+// Returns null when the request may proceed. Plain reads by other levels keep the previous behaviour (owner option B).
+function mcAclGate(a, l) {
+  if (mcAclVerified.has(l) || (a.method === "GET" && l.level !== "Koordinator")) return null;
+  return { error: "Daftar akses sedang tidak bisa dibaca. Coba lagi sebentar." };
 }
 var As = {
     rows: "Database",
