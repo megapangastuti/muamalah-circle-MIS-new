@@ -1,0 +1,23 @@
+{
+  "about": "REC-02D AP-B PROPOSAL (NOT ACTIVE). Apply to alat-uji/rec01/proposal-d-callsites.json only after owner approval: set candidateFn and append the entry below (46 -> 47 entries). The approval field is filled from the owner's message at activation; Claude does not write it.",
+  "candidateFn": { "from": "b13ac06bba7239e7bf5f2a7c1f4d70367f427b7205dfcdfe85033d5f35b691ad", "to": "862ae3cab010a8fded85e79d1487c2a6e572d48ea40d5f8cefd363b2688348cd" },
+  "validatorBeforeActivation": "42 PASS / 2 FAIL (BINDING candidateFn; UNREVIEWED d1253674a204) — exactly the two expected failures, no STALE entry",
+  "entry": {
+    "kind": "T",
+    "sha256": "d1253674a20485a1bd3f414e3a719b5f4d13d3dff8c814eb290231ee7636a03d",
+    "owner": "mc58Bind>onchange",
+    "method": "PATCH",
+    "endpoint": "\"rows/\"+N(s.dataset.st58)",
+    "guard": "await ",
+    "expression": "T(\"rows/\"+N(s.dataset.st58),{method:\"PATCH\",body:{values:{Status:s.value}}})",
+    "feature": "MCFITUR-58 Kalender & Konten Sosmed",
+    "introducedBy": "253d267 (#68, MCFITUR-58), integrated by REC-02D",
+    "purpose": "ganti status konten dari pilihan cepat di kartu papan",
+    "trigger": "pengguna memilih status baru di <select data-st58> (hanya tampil bila server memberi canEdit)",
+    "execution": "dipicu pengguna; select dinonaktifkan selama request; tanpa retry otomatis",
+    "timerLifecycle": "tanpa timer; handler properti onchange dipasang ulang setiap render papan (tidak menumpuk)",
+    "resources": "1 Worker request; Notion: 1 getPage + 1 getDataSource + 1 updatePage (0 updatePage bila status sama); lalu reload papan (GET db yang sudah ada). Perkiraan, tidak diukur.",
+    "securityNote": "otorisasi di server (PATCH /api/rows: Koordinator/PIC aturan lama; Staff Media hanya kolom allowlist + penanda verifikasi daftar akses)",
+    "approval": "<diisi owner saat aktivasi>"
+  }
+}
