@@ -105,7 +105,7 @@ menghapus penyalinan whitelist antar-proyek.
 | SEC-01 | Whitelist mentah ke anggota proyek | Tinggi | Penelusuran kode (REC-02B) | Terbuka |
 | SEC-02 | Data pendaftar di respons proyek | Tinggi | Penelusuran kode (REC-02B) | Terbuka |
 | SEC-03 | Penyaringan respons per peran | Tinggi | Penelusuran kode (REC-02B); REC-02C juga mencatat email co-assignee di `tasks[].assignees` | Terbuka |
-| SEC-04 | Identitas session yang usang | Tinggi (sementara) | Penelusuran kode (REC-02C) | Terbuka |
+| SEC-04 | Identitas session yang usang | Tinggi (sementara) | Penelusuran kode (REC-02C); dikonfirmasi tes offline SEC-04 (16-12-2026) | Perbaikan di branch `fix/sec-04-stale-session-identity` — menunggu review (`docs/SEC-04-STALE-SESSION-IDENTITY.md`) |
 | SEC-05 | Daftar akses fail-open | Tinggi (sementara) | Penelusuran kode (REC-02C); REC-02D: mitigasi terbatas hanya untuk izin baru Staff Media (lihat di bawah) | Terbuka |
 | SEC-06 | Cache otorisasi yang usang | Sedang (sementara) | Penelusuran kode; jendela 120 detik dimodelkan di tes offline REC-02C; REC-02D: jendela yang sama berlaku untuk izin baru Staff Media | Terbuka |
 
@@ -123,3 +123,16 @@ menghapus penyalinan whitelist antar-proyek.
 - **Bukan penyelesaian SEC-05:** izin lama (baca, tambah, PIC/Koordinator) tetap memakai session apa adanya saat daftar akses gagal.
 - **Risiko SEC-06 tersisa:** entri cache daftar akses yang valid (≤120 detik per isolate) dianggap terverifikasi, jadi anggota yang baru dikeluarkan dari Media masih bisa mengubah kolom allowlist Content selama jendela itu. Dampak dibatasi: tanpa hapus/pulihkan, tanpa Assignee/Nama Member, dan riwayat halaman Notion bisa mengembalikan perubahan.
 - Status SEC-05 dan SEC-06 tetap **Terbuka**.
+
+# Tambahan REC-02E (16-12-2026): backlog review PR #77 dan status proses
+
+Sumber: review teknis PR #77 (REC-02D). Review ini **self-review oleh agen implementasi**, bukan review kontributor independen. Belum ada perbaikan; masing-masing butuh persetujuan owner, branch dan PR sendiri (cocok digabung dengan SEC-A).
+
+| ID | Temuan | Lokasi | Prioritas | Status |
+| --- | --- | --- | --- | --- |
+| L1 | Staff Media terverifikasi yang mengirim `PATCH /api/rows/<id>` memicu `getPage` sebelum ditolak. Error Notion diteruskan apa adanya, sehingga ID yang tidak ada/tidak bisa diakses dibalas berbeda (mis. 404) dari halaman database lain (403); +1 request Notion per percobaan yang ditolak. Tidak ada isi halaman yang bocor; pola serupa sudah ada untuk PIC/Koordinator. Usulan: tangkap kegagalan `getPage` di jalur Staff dan ubah menjadi 403 dengan pesan yang sama. | `src/legacy/31-legacy-Zo.js` (guard PATCH rows) | Rendah | Terbuka |
+| L2 | Simpan form lengkap oleh Staff Media dibandingkan dengan halaman yang dibaca ulang saat request; bila PIC/Koordinator mengubah kolom terbatas (mis. Nama Member, Assignee) setelah form dibuka, nilai lama di form dianggap perubahan dan seluruh simpan ditolak 403. Gagal tertutup (tidak ada kolom terbatas yang tertulis); dampak UX. Usulan: verifikasi di UAT; perubahan perilaku butuh persetujuan baru. | `src/legacy/28-legacy-zs.js` (`mc58Filter`) | Rendah | Terbuka |
+
+**Status lain yang tetap berlaku:** SEC-01 s.d. SEC-06 **Terbuka**. Mitigasi SEC-05 (`mcAclOk`) hanya untuk izin baru Staff Media. Edit relasi Topics ditunda.
+
+**Risiko proses (bukan celah aplikasi):** PR #77 dan #78 di-merge tanpa approval kontributor lain; ruleset `protect-integration-v2` (main + development) berstatus `enforcement: disabled` sejak 8 Des 2026 dan tidak ada proteksi branch klasik (diperiksa dengan izin admin). Pemulihan oleh pemilik repo masih tertunda. UAT browser dan verifikasi Notion asli belum dilakukan. **Deployment HOLD.**
