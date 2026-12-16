@@ -2231,3 +2231,16 @@ Status: **Ready for Review** (hanya dokumentasi). Branch `docs/rec-02e-status-ha
 **Dokumen diubah:** `docs/HANDOVER.md` (baru), `docs/PROGRESS.md`, `docs/SECURITY-BACKLOG-SEC-01-03.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/REFACTORING_MASTER_PLAN.md`, `CLAUDE.md` (§24 status saja). Tanpa perubahan source, tes, workflow, dependensi, konfigurasi, manifest atau pin.
 
 **DX-01:** stash `87fc9dc` dipertahankan (tidak di-apply/drop); diekspor sebagai patch di luar file ter-track (lihat `docs/HANDOVER.md` §7).
+
+## 16 Des 2026 — SEC-A tahap 1: SEC-04 identitas session yang usang
+
+Status: **Ready for Review**. Branch `fix/sec-04-stale-session-identity` dari `development` `59eee9c` (worktree terpisah). Rincian: `docs/SEC-04-STALE-SESSION-IDENTITY.md`.
+
+- `Ei()` (`src/legacy/26-legacy-Ss.js`): "Akun Notion"/"Email Notion" diambil hanya dari baris daftar akses, tanpa fallback nilai session.
+- Tes baru `alat-uji/sec04/test-stale-session-identity.mjs`: sebelum perbaikan 3/7 (SEC-04 terkonfirmasi offline), sesudah 7/7 (+ mutan terdeteksi).
+- `alat-uji/mcfitur57` kasus `stale-session-email`: dunia uji dipindah ke jalur SEC-05 (gagal baca sesaat), assertion tidak diubah; 35/35. **Perlu review.**
+- 17 suite wajib PASS (dijalankan langsung); unit PASS; verify-all macOS 9/6/1, identik dengan baseline `development` di mesin ini.
+- Artefak kandidat `75638d87…` / 1.498.246; Fn tidak berubah. Pin esbuild belum diperbarui (perlu review). CI hosted dan CI eksperimen belum dijalankan.
+- Owner menyetujui (16 Des, "Setuju keduanya") perubahan tes MCFITUR-57 dan suite SEC-04 sebagai suite wajib ke-18; inventaris dan unit test (16/16) diperbarui.
+- CI eksperimen lokal (macOS): build, differential 13/13, workerd, tes bukti 17/17 PASS; ditolak hanya karena platform (bukti wajib Linux/Windows). Pin esbuild diperbarui: produksi `75638d87…` / 1.498.246, eksperimen `525579ad…` / 1.434.936 (perlu review).
+- Belum: commit/push/PR, CI hosted (verify-all, experimental linux/windows). SEC-05 dan SEC-06 tetap terbuka. **Deployment HOLD.**
