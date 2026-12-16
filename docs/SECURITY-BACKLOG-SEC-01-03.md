@@ -45,3 +45,72 @@ menghapus penyalinan whitelist antar-proyek.
 1. Owner memutuskan siapa yang boleh melihat whitelist dan data pendaftar (kebijakan akses).
 2. Rencana implementasi kecil dan terpisah (cabang sendiri), termasuk dampak ke tampilan tab Event bagi anggota biasa.
 3. Tes regresi + gate penuh sebelum deployment.
+
+---
+
+# Tambahan REC-02C (16-12-2026): SEC-04 s.d. SEC-06 — identitas dan otorisasi
+
+**Dicatat:** 16-12-2026, ditemukan saat integrasi REC-02C (PR #67, MCFITUR-57). Sumbernya penelusuran kode dan tes offline dengan data sintetis. Tidak ada data asli yang diambil.
+
+**Status bukti:** semua temuan di bawah **ditelusuri dari kode**. **Belum dikonfirmasi saat runtime** di produksi atau di lingkungan lokal dengan Notion asli.
+- Suite MCFITUR-57 hanya membuktikan bahwa jalur guest REC-02C menolak SEC-04 dan SEC-05 (kasus `stale-session-email` dan `access-read-failure`).
+- Suite itu juga menunjukkan bahwa pencabutan akses berlaku setelah cache diperbarui (`revoked-after-cache-refresh`).
+- Suite itu **tidak** menguji jalur baseline lain.
+
+**Status:** TERBUKA. Tidak diperbaiki di REC-02C. Perbaikannya mengubah perilaku autentikasi dan otorisasi, jadi perlu persetujuan owner tersendiri (CLAUDE.md §15, §33). Temuan ini sudah ada sebelum REC-02C (baseline `862bd87`).
+
+## SEC-04 — Identitas session yang sudah usang (prioritas TINGGI, sementara)
+
+- **Fungsi terdampak:** `Ei()` (`src/legacy/26-legacy-Ss.js` sekitar baris 757–784), yang membangun user di setiap request `/api` (`src/legacy/29-default-handler-Hc.js` sekitar baris 381), dan `Fa()` (`src/legacy/28-legacy-zs.js`), yang memakai `a.notionId` dan `a.notionEmail`.
+- **Perilaku:** `notionId: u.notionId || a.notionId` dan `notionEmail: u.notionEmail || a.notionEmail`. Jika admin **mengosongkan** "Akun Notion" atau "Email Notion", nilai lama dari cookie session tetap dipakai sampai pengguna login ulang.
+- **Risiko:**
+  - ID Notion lama tetap menentukan kepemilikan tugas (`PATCH /api/tasks/:id`) dan daftar tugas;
+  - email lama tetap dipakai `userIdByEmail()`, sehingga di jalur `/users` bisa cocok dengan akun **anggota workspace** milik orang lain.
+- **Investigasi yang diusulkan:**
+  - pastikan perilaku ini saat runtime dengan akun uji;
+  - petakan semua pemakai `notionId` dan `notionEmail` dari session;
+  - tentukan apakah nilai kosong di baris akses harus menghapus nilai session.
+- **Kriteria penerimaan:**
+  - setelah admin mengosongkan tautan dan cache daftar akses diperbarui, request berikutnya tidak lagi memakai ID atau email Notion lama;
+  - ada tes regresi untuk `tasks/mine`, `PATCH tasks`, dan jalur `/users`.
+
+## SEC-05 — Penanganan daftar akses yang fail-open (prioritas TINGGI, sementara)
+
+- **Fungsi terdampak:** `Ei()`, yaitu `try { s = await i(); } catch { return a; }`.
+- **Perilaku:** jika daftar akses (Notion) gagal dibaca, request memakai session apa adanya, termasuk level, divisi, peran, dan tautan Notion, tanpa memeriksa apakah akun masih aktif.
+- **Risiko:** saat Notion gangguan atau terkena rate limit, akun yang sudah dinonaktifkan atau diturunkan levelnya tetap bisa memakai hak lamanya selama cookie session berlaku.
+- **Investigasi yang diusulkan:**
+  - tentukan kebijakan yang diinginkan owner: fail-closed penuh, fail-closed hanya untuk operasi tulis atau sensitif, atau memakai salinan terakhir yang diketahui dengan batas umur;
+  - ukur dampaknya terhadap ketersediaan aplikasi saat Notion gangguan.
+- **Kriteria penerimaan:**
+  - perilaku saat daftar akses gagal dibaca terdokumentasi dan disetujui;
+  - ada tes yang memastikan operasi sensitif tidak memakai hak dari session yang belum diverifikasi.
+
+## SEC-06 — Cache otorisasi yang usang (prioritas SEDANG, sementara)
+
+- **Fungsi terdampak:** `ke()` (cache memori isolate `access-list`, 120 detik), dipakai oleh `Ei()` dan `Fa()`.
+- **Perilaku:** penonaktifan, penghapusan, perubahan level, atau perubahan tautan manual baru berlaku setelah cache isolate habis (≤120 detik per isolate). `clearCache("access-list")` hanya berlaku di isolate yang memanggilnya.
+- **Risiko:** akun yang baru dicabut masih bisa beraksi selama ≤120 detik di isolate yang cache-nya masih hangat.
+- **Investigasi yang diusulkan:**
+  - tentukan apakah jendela 120 detik bisa diterima;
+  - jika tidak, evaluasi TTL yang lebih pendek khusus untuk keputusan otorisasi, atau penanda pencabutan. Dampak resource (Notion dan KV) harus diukur sebelum memilih.
+- **Kriteria penerimaan:**
+  - jendela pencabutan maksimum terdokumentasi dan disetujui owner;
+  - ada tes regresi yang membuktikan jendela itu ditepati.
+
+## Ringkasan status SEC-01 s.d. SEC-06
+
+| ID | Topik | Prioritas | Bukti | Status |
+| --- | --- | --- | --- | --- |
+| SEC-01 | Whitelist mentah ke anggota proyek | Tinggi | Penelusuran kode (REC-02B) | Terbuka |
+| SEC-02 | Data pendaftar di respons proyek | Tinggi | Penelusuran kode (REC-02B) | Terbuka |
+| SEC-03 | Penyaringan respons per peran | Tinggi | Penelusuran kode (REC-02B); REC-02C juga mencatat email co-assignee di `tasks[].assignees` | Terbuka |
+| SEC-04 | Identitas session yang usang | Tinggi (sementara) | Penelusuran kode (REC-02C) | Terbuka |
+| SEC-05 | Daftar akses fail-open | Tinggi (sementara) | Penelusuran kode (REC-02C) | Terbuka |
+| SEC-06 | Cache otorisasi yang usang | Sedang (sementara) | Penelusuran kode; jendela 120 detik dimodelkan di tes offline REC-02C | Terbuka |
+
+**SEC-01 s.d. SEC-06 semuanya perlu direview sebelum deployment produksi berikutnya.** Tidak ada yang ditandai selesai.
+
+**Batch usulan** (masing-masing butuh persetujuan owner, cabang, dan PR tersendiri):
+- **SEC-A — identitas dan otorisasi:** SEC-04, SEC-05, SEC-06.
+- **SEC-B — privasi data:** SEC-01, SEC-02, SEC-03.
