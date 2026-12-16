@@ -1048,18 +1048,6 @@ var xo = [
   Mo = (a) => a.level === "Pembina" || (a.roles || []).includes("Pembina"),
   ir = (a) => tr.filter((e) => e.roles.includes(Wa(a))),
   mt = (a) => te(a) || qt(a) || (a.divKey === "finance" && (a.level === "PIC" || a.level === "Staff"));
-async function nr(a, e) {
-  if (te(e)) return !0;
-  let i = (a.MC_KV && JSON.parse((await a.MC_KV.get("access_cfg")) || "null")) || {},
-    t = i.user?.[le(e.email)];
-  return t?.hide?.includes("repliz")
-    ? !1
-    : t?.show?.includes("repliz")
-      ? !0
-      : [e.level, ...(qt(e) ? ["Bendahara"] : [])].some((s) => (i.hide?.[s] || []).includes("repliz"))
-        ? !1
-        : zi(e, te);
-}
 var qs = (a) => te(a) || qt(a) || (a.divKey === "finance" && a.level === "PIC"),
   Oa = (a, e) => te(a) || (a.level === "PIC" && a.divKey === e);
 async function Fa(a, e) {
@@ -1202,6 +1190,89 @@ const mc58Allow = Object.freeze({
   "Link Content Final": "url",
   "Link Bahan Konten": "url",
 });
+// MCFITUR-59 (owner decisions 16-12-2026, PR #83 correction batch): assign a Content row to active PIC/Staff of the
+// MEDIA division only (cross-division assignment not approved; never volunteers, Pembina or Koordinator rows) and notify
+// only the newly assigned people (in-app + push, through Q()) after the Assignee write succeeded. Only Koordinator and PIC
+// Media may assign (REC-02D: Media Staff cannot change Assignee). Cost per save: 1 getPage, the cached access list, at most
+// 1 listUsers (only when a chosen member has no "Akun Notion"), 1 updatePage; KV only for the notifications of new assignees.
+// PF-3: the assigner's level must come from the access list verified in THIS request (mcAclOk, fragment 26). A stale
+// session (access-list read failure) or the ADMIN_EMAILS fallback is refused, for Koordinator and PIC Media alike.
+function mc59CanAssign(a) {
+  return !!a && mcAclOk.has(a) && (te(a) || (a.level === "PIC" && a.divKey === "media"));
+}
+// assignable members: active PIC / Staff of the Media division with an e-mail (same rule for the picker and the write)
+async function mc59Targets(n) {
+  return (await ke(n)).filter(
+    (r) => r.active && r.email && ["PIC", "Staff"].includes(r.level) && Xe(r.divisi)?.key === "media",
+  );
+}
+// GET /api/konten/kandidat — data-minimised candidate list for the assignment picker (no WhatsApp, no other divisions);
+// same authorization as the assignment itself. Cost: the cached access list only.
+async function mc59Candidates(t, n) {
+  mc59CanAssign(t) || ae("Penugasan konten hanya oleh Koordinator atau PIC Media");
+  return V({
+    members: (await mc59Targets(n)).map((r) => ({ name: r.name, email: r.email, level: r.level, divisi: r.divisi })),
+  });
+}
+async function mc59Assign(a, e, t, n, m) {
+  mc59CanAssign(t) || ae("Penugasan konten hanya oleh Koordinator atau PIC Media");
+  let body = await a.json().catch(() => ({})),
+    want = [...new Set((Array.isArray(body.emails) ? body.emails : []).map(le).filter(Boolean))];
+  want.length > 300 && se("Terlalu banyak anggota dipilih");
+  // replacement semantics: the client sends the Assignee ids it showed (base). A different current Assignee means someone
+  // changed it since the form was opened: refuse (409) instead of silently overwriting. Notion has no conditional update,
+  // so a change between this read and the write below is still possible (documented residual risk).
+  Array.isArray(body.base) && body.base.length <= 300 && body.base.every((v) => typeof v == "string") ||
+    se("Data penugasan awal tidak lengkap. Muat ulang halaman lalu ulangi.");
+  let pg = await n.getPage(m);
+  x(pg.parent?.data_source_id || "") === x(mcMedC) || ae("Ini bukan konten Kalender & Konten Sosmed");
+  pg.properties?.Assignee?.type === "people" || se("Kolom Assignee tidak ditemukan di database Content");
+  let prev = new Set((pg.properties.Assignee.people || []).map((p) => x(p.id))),
+    base = new Set(body.base.map(x));
+  (prev.size === base.size && [...prev].every((v) => base.has(v))) ||
+    (() => {
+      throw new he(409, "Penugasan konten ini sudah diubah orang lain sejak form dibuka. Muat ulang lalu ulangi.");
+    })();
+  let rows = await mc59Targets(n),
+    byEm = new Map(rows.map((r) => [le(r.email), r])),
+    pick = [],
+    miss = [],
+    users = null;
+  for (let em of want) {
+    let r = byEm.get(em);
+    r || se("Hanya PIC/Staff aktif divisi Media yang bisa ditugaskan (" + em + ")");
+    let id = r.notionId || "";
+    if (!id) {
+      users || (users = await n.listUsers().catch(() => []));
+      let ems = [r.email, r.notionEmail].filter(Boolean).map(le);
+      id = (users.find((u) => u.type === "person" && ems.includes(le(u.person?.email))) || {}).id || "";
+    }
+    id ? pick.push({ em, id }) : miss.push(r.name || em);
+  }
+  miss.length &&
+    se("Akun Notion belum terhubung untuk: " + miss.join(", ") + ". Isi kolom Akun Notion di Database Akses Website.");
+  let added = pick.filter((p) => !prev.has(x(p.id)));
+  let f = await n.updatePage(m, { Assignee: { people: pick.map((p) => ({ id: p.id })) } }),
+    row = J(f),
+    sum = null;
+  // notifications only after the confirmed write; a failure never undoes the assignment and is never retried. Q() returns
+  // a count-only summary (and logs incomplete deliveries without personal data); an exception is logged the same way.
+  if (added.length)
+    try {
+      sum = await Q(e, added.map((p) => p.em), {
+        kind: "info",
+        title: `\u{1F4DD} Tugas konten untuk Anda: "${String(row.title || "konten").slice(0, 120)}"`,
+        body: `Ditugaskan oleh ${t.name} di Kalender & Konten Sosmed.`,
+        link: "#/konten?id=" + x(m),
+        exclude: t.email,
+      });
+    } catch (er) {
+      console.log("MCFITUR-59 notifikasi penugasan gagal:", JSON.stringify({ recipients: added.length, error: String(er?.name || "Error") }));
+    }
+  let want2 = added.filter((p) => le(p.em) !== le(t.email)).length,
+    ok = sum && typeof sum.ok == "number" ? sum.ok : 0;
+  return V({ ok: !0, row, notified: ok, notifyFailed: Math.max(0, want2 - ok) });
+}
 // properties of the schema a Media Staff editor may not change (shown read-only by the edit form)
 function mc58Locked(a) {
   return Object.entries(a || {})
