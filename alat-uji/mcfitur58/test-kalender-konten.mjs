@@ -175,6 +175,7 @@ const report = (r) => {
 const st = (r) => `${r.status} ${(r.json && r.json.error) || ""}`;
 const denied = (r) => r.status === 403;
 const HANYA = /Hanya Koordinator\/PIC yang bisa mengubah data/;
+const SEC05 = /Daftar akses sedang tidak bisa dibaca/;
 
 // Labels referenced by the mutation section (renaming an assertion cannot silently break detection).
 const L = {
@@ -196,6 +197,9 @@ const L = {
   staleFlag: "stale-session fallback: canEdit false on Content",
   stalePatch: "stale-session fallback: Staff edit refused with 403",
   claimedMarker: "client-claimed verification fields are ignored (403)",
+  sec05Patch: "SEC-05: stale-session write refused with 503 before any page read or write",
+  sec05Read: "SEC-05: stale-session read still served, canEdit false",
+  sec05Claimed: "SEC-05: client-claimed verification fields are ignored (503, no write)",
   allowedWrite: "allowed properties written by schema property id",
 };
 
@@ -361,6 +365,19 @@ const CASES = {
     const c = await patch(ST, ROW.c, { Status: "Editing" }, { ...claim, verified: true, mcAclOk: true, aclVerified: true, mc58: true });
     ck(denied(c) && writes().length === 0, L.claimedMarker, st(c));
   }],
+  // SEC-05 (outer layer, exact artifact): the /api dispatcher refuses the same writes with 503 before any route runs;
+  // reads keep the previous behaviour. The REC-02D case above checks the inner layer on INNER_BASE (gate neutralized).
+  "stale-session-fallback-sec05": [{ accessFault: true }, async ({ ck, patch, db, reset }) => {
+    const claim = { divKey: "media" };
+    reset();
+    const r = await patch(ST, ROW.c, { Status: "Editing" }, claim);
+    ck(r.status === 503 && SEC05.test(r.json?.error || "") && notionOther() === 0 && writes().length === 0, L.sec05Patch, `${st(r)} other=${notionOther()}`);
+    const g = await db(ST, DS.content, claim);
+    ck(g.status === 200 && g.json?.canEdit === false, L.sec05Read, st(g));
+    reset();
+    const c = await patch(ST, ROW.c, { Status: "Editing" }, { ...claim, verified: true, mcAclOk: true, mcAclVerified: true, aclVerified: true });
+    ck(c.status === 503 && notionOther() === 0 && writes().length === 0, L.sec05Claimed, st(c));
+  }],
   "revoked-or-moved": [{ people: [KO, { ...ST, active: false }, { ...VO, divisi: "Program", level: "Staff" }] }, async ({ ck, patch, reset }) => {
     reset();
     const r = await patch(ST, ROW.c, { Status: "Editing" });
@@ -407,8 +424,20 @@ function frontendChecks(app) {
 
 // ---------------------------------------------------------------- run on the exact artifact (controls)
 const exactIso = (name) => artifact.reload(`${name}-${++isoN}`);
+// SEC-05 layer isolation: cases listed here exercise the REC-02D inner guard, which the SEC-05 dispatcher gate now
+// shadows. They (and their mutants) run on a copy of the artifact where ONLY that gate is neutralized; their assertions
+// are unchanged. The gate itself is covered on the exact artifact ("stale-session-fallback-sec05", alat-uji/sec05).
+const GATE_FROM = "let aclStop = mcAclGate(a, l);", GATE_TO = "let aclStop = null;";
+const INNER_CASES = new Set(["stale-session-fallback"]);
+const gateOcc = TEXT.split(GATE_FROM).length - 1;
+const INNER_TEXT = TEXT.replace(GATE_FROM, () => GATE_TO);
+const innerPath = path.join(tmpDir(), "worker-mc58-inner-base.mjs");
+fs.writeFileSync(innerPath, INNER_TEXT);
+const innerIso = (n) => import(pathToFileURL(innerPath).href + `?iso=${n}-${++isoN}`);
+const baseIso = (id) => (INNER_CASES.has(id) ? innerIso : exactIso);
+report({ id: "inner-base-gate-anchor", checks: [{ ok: gateOcc === 1, label: "SEC-05 gate anchor occurs exactly once in the artifact", info: gateOcc }] });
 const control = {};
-for (const [id, [world, body]] of Object.entries(CASES)) { const r = await runCase(exactIso, id, world, body); control[id] = r; report(r); }
+for (const [id, [world, body]] of Object.entries(CASES)) { const r = await runCase(baseIso(id), id, world, body); control[id] = r; report(r); }
 const feControl = frontendChecks(APP);
 report({ id: "frontend", checks: feControl });
 {
@@ -455,10 +484,11 @@ for (const [name, from, to, targets] of MUTANTS) {
   const occurrences = TEXT.split(from).length - 1;
   const checks = [{ ok: occurrences === 1, label: "mutation anchor occurs exactly once in the artifact", info: occurrences }];
   if (occurrences === 1) {
-    const p = path.join(tmpDir(), `worker-mut-mc58-${name}.mjs`);
+    const p = path.join(tmpDir(), `worker-mut-mc58-${name}.mjs`), pIn = path.join(tmpDir(), `worker-mut-mc58-${name}-inner.mjs`);
     fs.writeFileSync(p, TEXT.replace(from, () => to));
-    const mutIso = (n) => import(pathToFileURL(p).href + `?iso=${n}-${++isoN}`);
+    fs.writeFileSync(pIn, INNER_TEXT.replace(from, () => to));
     for (const [c, label, allowed] of targets) {
+      const mutIso = (n) => import(pathToFileURL(INNER_CASES.has(c) ? pIn : p).href + `?iso=${n}-${++isoN}`);
       const ctl = pick(control[c], label), ctlOk = ctl.length === 1 && ctl[0].ok && control[c].checks.every((x) => x.ok);
       checks.push({ ok: ctlOk, label: `control: ${c} passes on the exact artifact, including "${label}"`, info: ctlOk ? "" : "control not passing" });
       const r = await runCase(mutIso, c, CASES[c][0], CASES[c][1]);

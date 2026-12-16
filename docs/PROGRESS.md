@@ -2357,3 +2357,33 @@ Status: **Ready for Review**. Branch `fix/sec-04-stale-session-identity` dari `d
   - Identitas: Fn `650ba25d1e85f8e4b799cf5e842726ad0c2e50a798c2c892a9191cdf174c62f6` (1.309.556), Worker `3c1c5cc80265d61ee12e5e21b6e8d2148c6b83f8636bc5d947d74e7ad39b557c` (1.478.405), eksperimental `67b2c126d10bf60ddc74e3e5d59cfa4bdc7a8e64e750329dfac2c6e4c86320c7` (1.413.832).
 - Pemilik meminta kontributor lain membekukan pengembangan sampai pemilik mengumumkan integrasi MCFITUR-59 selesai. Pengakuan kontributor belum tercatat. Persetujuan D5 oleh kontributor tetap keputusan terpisah dan belum tercatat.
 - Commit lokal diizinkan pemilik. Push, CI hosted (termasuk AP-C Linux/Windows/compare), review PR manusia, dan identitas deployment Cloudflare masih tertunda. Deployment **HOLD**.
+
+## 16 Des 2026 — SEC-A tahap 2: SEC-05 daftar akses fail-closed (opsi B)
+
+Status: **Ready for Review** (lokal). Branch `fix/sec-05-access-list-fail-closed` dari `development` `7ecdc19` (worktree terpisah). Rincian: `docs/SEC-05-ACCESS-LIST-FAIL-CLOSED.md`.
+
+- Keputusan pemilik 16 Des 2026: opsi B (fail-closed untuk tulis dan permintaan level Koordinator; baca biasa tidak berubah).
+- `Ei()` (fragmen 26): penanda `mcAclVerified`. Fragmen 29: `mcAclGate` → 503 + `Retry-After: 30`. Fn tidak berubah. Tanpa request Notion/KV tambahan.
+- Suite baru `alat-uji/sec05`: 14/14 (6 mutan terdeteksi). 18 suite wajib PASS (dijalankan satu per satu); unit 16/16.
+- MCFITUR-58: isolasi lapisan untuk kasus REC-02D `stale-session-fallback` + kasus baru SEC-05; 40/40. **Perlu review.**
+- verify-all macOS 7/8/1: H1, H3, H4, A4, A8, A9 = baseline; H2 juga gagal pada salinan `origin/development` (lingkungan); **A7 KI-09 berubah sesuai rancangan** (pesan forum ditolak 503 saat daftar akses gagal). Usulan perubahan registry KI-09 menunggu persetujuan manusia.
+- Artefak kandidat `9d0a984a…` / 1.499.549. Pin esbuild belum diperbarui; CI hosted belum. **Deployment HOLD.**
+- KI-09 disetujui pemilik (16 Des 2026, "Setuju KI-09"): `expected` menjadi `{httpStatus:503, notionFirst:4, retryDelaysFirst:3, notionSecondQueries:4}`, precondition = pesan ditolak SEC-05. verify-all macOS sekarang 8/7/1 (A7 PASS; sisa FAIL = lingkungan, sama dengan baseline).
+
+## 16 Des 2026 — PR #84: integrasi `development` (MCFITUR-59) ke SEC-05
+
+- Merge `origin/development` (`a1d2ef6`, berisi PR #83) ke `fix/sec-05-access-list-fail-closed` (`1d06d11`). Konflik `PROGRESS.md` diselesaikan dengan mempertahankan kedua riwayat. Konflik pin `evidence.mjs` diselesaikan dengan identitas yang diukur dari hasil merge.
+- Pin esbuild (otorisasi pemilik `SEC-05-PR84-AP-C-OWNER-AUTHORIZATION-2026-12-16`): produksi `020302041e2daed795dd9f6982ea91df2623bac544b532b27b12685e05c91a59` / 1.479.708, eksperimental `66755869a61e448d09470ff427a02e2010d8881f5a28d4e5828976f788ef3286` / 1.414.229. Fn tetap `650ba25d…`; persetujuan Fn dan manifest call site MCFITUR-59 tidak berubah. Verifikasi hosted Linux/Windows/compare tertunda.
+- Tes MCFITUR-59 disesuaikan dengan pola isolasi lapisan SEC-05 dari MCFITUR-58 (diotorisasi pemilik):
+  - `stale-session` dan mutannya berjalan pada salinan uji yang hanya menetralkan pemanggilan `mcAclGate`, dengan assertion tetap; anchor harus muncul tepat sekali, kalau tidak tes gagal tertutup (dibuktikan dengan probe);
+  - kasus baru `stale-session-sec05` pada artefak asli: assign Koordinator/PIC dan daftar kandidat Koordinator ditolak 503 tanpa baca halaman atau tulis; daftar kandidat PIC Media tetap 403 dari guard MCFITUR-59, karena baca biasa non-Koordinator lolos gerbang sesuai opsi B;
+  - mutan baru `sec05-gate-removed`.
+  - Hasil: 40/40.
+- Pengecualian pengujian lokal untuk PR #84 (diotorisasi pemilik): `verify-all` penuh dan semua suite wajib diserahkan ke CI hosted. Yang dijalankan lokal: build dan identitas, MCFITUR-59 40/40, serta SEC-05 14/14, MCFITUR-58 40/40, MCFITUR-57, dan SEC-04 pada kandidat produksi yang sama. Deployment **HOLD**.
+
+## 16 Des 2026 — PR #84: SEC-05 menjadi suite wajib ke-20
+
+- Atas otorisasi pemilik, `alat-uji/sec05/test-access-list-fail-closed.mjs` didaftarkan sebagai suite wajib ke-20 di `scripts/run-feature-suites.mjs`. Ke-19 suite yang sudah ada tidak berubah.
+- Unit test inventaris (`scripts/tests/rec02a-feature-suites.unit.test.mjs`) sekarang mengunci 20 suite, dan komentar jumlah suite di `regression.yml` diperbarui. Logika runner dan perilaku fail-closed-nya tidak berubah.
+- Kode produksi, perilaku SEC-05, assertion MCFITUR-59, validator, dan pin artefak tidak diubah.
+- Yang dijalankan lokal: hanya unit test. Regresi penuh dan ke-20 suite wajib diserahkan ke CI hosted pada commit final. Deployment **HOLD**.
