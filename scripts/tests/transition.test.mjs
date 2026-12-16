@@ -374,6 +374,8 @@ try {
       duplicateReadInQ: (s) => replaceOnce(s, "        r = await mc35ReadList(a, s);\n", "        r = (await mc35ReadList(a, s), await mc35ReadList(a, s));\n"),
       strictRuleChanged: (s) => replaceOnce(s, "  mc31StrictKeyRe = /^(?:(?:proj|projinv|", "  mc31StrictKeyRe = /^(?:(?:proj|projinvx|"),
       noStrictDelegation: (s) => replaceOnce(s, "if (mc31IsStrictKey(e)) return (await U(a, e, i, t), !0);", "if (!1) return (await U(a, e, i, t), !0);"),
+      // MCFITUR-59 proposal: only the listed reference function may take its raw read with it; any other removal still fails
+      unattributedReadRemoved: (s) => replaceOnce(s, 'let j = await e.MC_KV.get("seen:" + f.email);', "let j = null;"),
     };
     // MCFITUR-37A (MCFITUR-37A-PHASE-3-OWNER-APPROVAL): mutants of the approved Qn (only when the active artifact has it)
     const QN_REREAD = '      r = (await k.get("digest:" + n)) ?? null;\n';

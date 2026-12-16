@@ -138,6 +138,18 @@ Catatan:
      - (a) reviewer menyetujui perubahan validator agar pengurangan baca yang teratribusi diterima;
      - (b) baca `access_cfg` dipertahankan sementara (tidak dianjurkan: kode mati).
    - Claude tidak mengubah validator sendiri.
+   - **Usulan (a) disiapkan** atas permintaan owner (16 Des 2026, "Siapkan usulan validator"). Usulan ini **menunggu persetujuan reviewer di PR #83**:
+     - `alat-uji/mcfitur34/active-equivalents.mjs`: daftar `REMOVED_READ_FNS` berisi satu entri, `async function nr(a, e) {`, dengan baris baca `access_cfg` yang persis.
+       - Pengurangan 1 baca hanya dihitung bila fungsi itu hilang dari artefak, dan di referensi fungsi itu berisi tepat baris tersebut dan tepat 1 baca KV mentah.
+       - Penghapusan baca lain, atau baca tambahan, tetap ditolak oleh hitungan persis.
+     - `scripts/tests/transition.test.mjs` T3.16: mutan baru `unattributedReadRemoved` (menghapus baca `seen:` lain) harus ditolak.
+     - Hasil lokal:
+       - artefak `b1e8b42c…` diterima, dengan catatan "approved removal … (-1 raw KV get)";
+       - mutan baca lain dihapus ditolak;
+       - mutan baca tambahan ditolak;
+       - referensi MCFITUR-31 terhadap dirinya sendiri tetap diterima;
+       - runtime 19/19.
+   - Pin esbuild `EXPECTED` diperbarui: produksi `b1e8b42c…` / 1.475.921, eksperimen `2e3a5e2e76ab7dff37d1c99e98a094318d0a424a28767ce23703e49c8cb23791` / 1.412.429 (diukur di macOS; CI Linux/Windows yang menentukan).
 5. **Suite wajib:** suite `mcfitur59` belum didaftarkan sebagai suite wajib di `scripts/run-feature-suites.mjs`. Bila disetujui, perlu perubahan terpisah yang direview (pola AP-D).
 
 ## Rollback

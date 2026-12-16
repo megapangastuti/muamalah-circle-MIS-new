@@ -221,15 +221,42 @@ const STRICT_LINES = [
   "if (mc31IsStrictKey(e)) return void (await a.put(e, i, t), Ht.write++);",
   "if (mc31IsStrictKey(e)) return void (await a.delete(e));",
 ];
+// MCFITUR-59 proposal (owner request 16-12-2026 "Siapkan usulan validator"; needs reviewer approval in the PR): a raw KV
+// get may disappear only together with a whole reference function removed by an approved change. Each entry names the exact
+// reference declaration and the exact read line inside it; the removal is credited only when the reference body contains
+// that line and exactly one raw get, and the artifact no longer declares the function. Any other removed or added raw
+// get still fails the exact count.
+export const REMOVED_READ_FNS = Object.freeze([
+  {
+    decl: "async function nr(a, e) {",
+    line: 'let i = (a.MC_KV && JSON.parse((await a.MC_KV.get("access_cfg")) || "null")) || {},',
+    reason: "MCFITUR-59: Repliz removed (nr() was the /api/me Repliz menu flag)",
+  },
+]);
+export function removedReadCredit(artText, refText) {
+  let credit = 0;
+  const info = [], errs = [];
+  for (const r of REMOVED_READ_FNS) {
+    if (fnBody(artText, r.decl)) continue; // function still present: no credit, normal rule
+    const refBody = fnBody(refText, r.decl);
+    if (!refBody || !refBody.includes(r.line) || count(refBody, RAW_GET) !== 1) { errs.push(`removed-read entry ${r.decl} does not match the reference`); continue; }
+    credit++;
+    info.push(`approved removal: ${r.reason} (-1 raw KV get)`);
+  }
+  return { credit, info, errs };
+}
 export function notifReadsSource(artText, refText) {
   const errs = [], info = [];
   const body = fnBody(artText, "async function mc35ReadList(a, e) {");
   const putBody = fnBody(artText, "async function mc35Put(a, e, i, t) {");
   const rawA = count(artText, RAW_GET), rawR = count(refText, RAW_GET), inBody = body ? count(body, RAW_GET) : 0;
   const dp = digestProfile(artText), inQn = dp.profile === "mc37a" ? 1 : 0;
+  const rm = removedReadCredit(artText, refText);
+  info.push(...rm.info);
+  errs.push(...rm.errs);
   info.push(`raw KV get ${rawA} (reference ${rawR}, in mc35ReadList ${inBody}${inQn ? ", approved in MCFITUR-37A Qn 1" : ""})`, `digest profile ${dp.profile}: ${dp.info}`);
   errs.push(...dp.errs);
-  if (body ? !(inBody === 1 && rawA - inBody - inQn === rawR) : rawA !== rawR || inQn) errs.push(`raw KV get calls not attributable to mc35ReadList${inQn ? " / the approved Qn" : ""}: ${rawA} vs reference ${rawR} (+${inBody} in mc35ReadList${inQn ? ", +1 in Qn" : ""})`);
+  if (body ? !(inBody === 1 && rawA - inBody - inQn === rawR - rm.credit) : rawA !== rawR - rm.credit || inQn) errs.push(`raw KV get calls not attributable to mc35ReadList${inQn ? " / the approved Qn" : ""}: ${rawA} vs reference ${rawR} (+${inBody} in mc35ReadList${inQn ? ", +1 in Qn" : ""}${rm.credit ? `, -${rm.credit} approved removal` : ""})`);
   const dA = count(artText, DELAY), dR = count(refText, DELAY);
   info.push(`delay constructs ${dA} (reference ${dR})`);
   if (dA > dR) errs.push(`new delay construct(s): ${dA} > reference ${dR}`);
