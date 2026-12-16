@@ -366,6 +366,14 @@ try {
   const activeDist = path.join(ROOT, "dist", "worker.js");
   if (fs.existsSync(activeDist)) {
     const act = fs.readFileSync(activeDist, "utf8");
+    const ref = fs.readFileSync(path.join(ROOT, REG.activeReference.file), "utf8");
+    const nrFunction = ref.match(/^async function nr\(a, e\) \{[\s\S]*?^}/m)?.[0];
+    if (!nrFunction) throw new Error("T3.16 reference nr fixture is missing");
+    const addFunction = (s, fn) => replaceOnce(s, "\nexport { Hc as default", `\n${fn}\nexport { Hc as default`);
+    const renamedNr = (s) => addFunction(s, replaceOnce(nrFunction, "function nr(", "function nrRenamed("));
+    const reformattedNr = (s) => addFunction(s, replaceOnce(nrFunction, "nr(a, e) {", "nr(a,e){"));
+    const seenRead = 'let j = await e.MC_KV.get("seen:" + f.email);';
+    const removeSeenRead = (s) => replaceOnce(s, seenRead, "let j = null;");
     const READER_TRY = 'async function mc35ReadList(a, e) {\n  let t, v;\n  try {\n    t = await a.MC_KV.get(e);\n  } catch {\n    return { ok: !1, why: "read" };\n  }';
     const muts = {
       extraRawRead: (s) => replaceOnce(s, "\nexport { Hc as default", '\nasync function nrFixture(e) { return e.MC_KV.get("x"); }\nexport { Hc as default'),
@@ -374,6 +382,11 @@ try {
       duplicateReadInQ: (s) => replaceOnce(s, "        r = await mc35ReadList(a, s);\n", "        r = (await mc35ReadList(a, s), await mc35ReadList(a, s));\n"),
       strictRuleChanged: (s) => replaceOnce(s, "  mc31StrictKeyRe = /^(?:(?:proj|projinv|", "  mc31StrictKeyRe = /^(?:(?:proj|projinvx|"),
       noStrictDelegation: (s) => replaceOnce(s, "if (mc31IsStrictKey(e)) return (await U(a, e, i, t), !0);", "if (!1) return (await U(a, e, i, t), !0);"),
+      // MCFITUR-59 proposal: only the listed reference function may take its raw read with it; any other removal still fails
+      unattributedReadRemoved: removeSeenRead,
+      // MCFITUR-59 AP-E2 proposal (independent review): the removed function is gone but its exact read line survives in
+      // another (renamed / relocated) function — the read did not disappear, so the -1 credit must not make it pass
+      relocatedRemovedRead: (s) => replaceOnce(s, "\nexport { Hc as default", '\nasync function nrRelocated(a, e) {\n  let i = (a.MC_KV && JSON.parse((await a.MC_KV.get("access_cfg")) || "null")) || {};\n  return i;\n}\nexport { Hc as default'),
     };
     // MCFITUR-37A (MCFITUR-37A-PHASE-3-OWNER-APPROVAL): mutants of the approved Qn (only when the active artifact has it)
     const QN_REREAD = '      r = (await k.get("digest:" + n)) ?? null;\n';
@@ -384,22 +397,88 @@ try {
       qnDelay: (s) => replaceOnce(s, QN_REREAD, QN_REREAD + "      await new Promise((z) => setTimeout(z, 50));\n"),
       rawReadOutsideQn: (s) => replaceOnce(s, "\nexport { Hc as default", '\nasync function nrFixture2(e) { return e.MC_KV.raw.get("x"); }\nexport { Hc as default'),
     });
+    const sourceMutants = {
+      renamedNrRetained: renamedNr,
+      reformattedNrRetained: reformattedNr,
+      renamedNrPlusUnrelatedRemoval: (s) => removeSeenRead(renamedNr(s)),
+      reformattedNrPlusUnrelatedRemoval: (s) => removeSeenRead(reformattedNr(s)),
+      sameCountRewrittenRead: (s) => addFunction(removeSeenRead(s), 'async function nrRewritten(a) { return a.MC_KV.get(("access_cfg")); }'),
+      otherAccessCfgReadRemoved: (s) => addFunction(replaceOnce(s,
+        'let v = JSON.parse((await e.MC_KV.get("access_cfg")) || "{}"),', 'let v = {},'),
+      'async function nrReplacement(a) { return a.MC_KV.get("access_cfg"); }'),
+      duplicateExistingRead: (s) => replaceOnce(s, seenRead, `${seenRead}\n        {\n          ${seenRead}\n        }`),
+      whitespaceInKeyChanged: (s) => replaceOnce(s, seenRead, seenRead.replace('"seen:"', '"seen: "')),
+      commentReadDecoy: (s) => replaceOnce(s, seenRead, `/*\n        ${seenRead}\n        */ let j = null;`),
+      stringReadDecoy: (s) => replaceOnce(s, seenRead, `let j = '${seenRead}';`),
+      fakeDeclarationInComment: (s) => addFunction(s, 'async function nrComment(a) {\n/*\nasync function Fo(a, e, i) {\n*/\n  return a.MC_KV.get("access_cfg");\n}'),
+      spacedGet: (s) => addFunction(s, 'async function nrSpaced(a) { return a.MC_KV /* trivia */ . get("access_cfg"); }'),
+      optionalGet: (s) => addFunction(s, 'async function nrOptional(a) { return a.MC_KV?.get("access_cfg"); }'),
+      computedGet: (s) => addFunction(s, 'async function nrComputed(a) { return a.MC_KV["get"]("access_cfg"); }'),
+      aliasedGet: (s) => addFunction(s, 'async function nrAlias(a) { const kv = a.MC_KV; return kv.get("access_cfg"); }'),
+      destructuredGet: (s) => addFunction(s, 'async function nrDestructured(a) { const { MC_KV: kv } = a; return kv.get("access_cfg"); }'),
+      readerReadSubstitution: (s) => replaceOnce(s, READER_TRY, replaceOnce(READER_TRY, 'get(e)', 'get("access_cfg")')),
+    };
     const nr = {};
     for (const [k, f] of Object.entries(muts)) {
-      const file = mk("nr-" + k, Buffer.from(f(act)));
+      const mutated = f(act), file = mk("nr-" + k, Buffer.from(mutated));
       const res = AE.evaluateEquivalents(file, REG, []).results["AE-NOTIF-READS"];
-      nr[k] = { rejected: res && res.ok === false, info: res?.info || "", sourceOk: AE.notifReadsSource(fs.readFileSync(file, "utf8"), fs.readFileSync(path.join(ROOT, REG.activeReference.file), "utf8")).ok };
+      const source = AE.notifReadsSource(mutated, ref);
+      nr[k] = { rejected: res?.ok === false, info: res?.info || "", source };
+    }
+    for (const [k, mutate] of Object.entries(sourceMutants)) {
+      const source = AE.notifReadsSource(mutate(act), ref);
+      nr[k] = { rejected: source.ok === false, info: source.info, source };
     }
     const pos = AE.evaluateEquivalents(activeDist, REG, []).results["AE-NOTIF-READS"];
+    const refControl = AE.removedReadCredit(ref, ref);
+    const activeControl = AE.removedReadCredit(act, ref);
+    const literalControl = addFunction(act, 'function nrLiteralControl() { /* function nr() {} */ return "async function Fo(a,e,i){"; }');
+    const positive = pos?.ok === true && AE.notifReadsSource(ref, ref).ok && refControl.credit === 0 &&
+      refControl.errs.length === 0 && activeControl.credit === 1 && activeControl.errs.length === 0 &&
+      /attributed removal in nr/.test(pos.info) && AE.notifReadsSource(literalControl, ref).ok;
     const allRejected = Object.values(nr).every((x) => x.rejected);
     // the duplicate read keeps every source count unchanged: only the runtime part can (and must) reject it
-    const runtimeOnly = nr.duplicateReadInQ.sourceOk === true && /runtime: .*(unchanged|at most once)/.test(nr.duplicateReadInQ.info);
+    const runtimeOnly = nr.duplicateReadInQ.source.ok === true && /runtime: .*(unchanged|at most once)/.test(nr.duplicateReadInQ.info);
     // MCFITUR-37A mutants: rejected by the source profile for the specific reason (not only by the hash pin)
     const QN_WHY = { qnThirdReread: /exactly 2 approved k\.get re-reads \(found 3\)/, qnExtraRawGet: /exactly 1 a\.MC_KV\.get \(found 2\)/, qnDelay: /Qn contains a delay \/ retry construct/, rawReadOutsideQn: /raw KV access \(\.raw\) outside Qn/ };
-    const qnReasons = !has37a || Object.entries(QN_WHY).every(([k, re]) => nr[k]?.sourceOk === false && re.test(nr[k].info) && /Qn differs from the approved|outside Qn/.test(nr[k].info));
-    ok(pos?.ok === true && allRejected && runtimeOnly && qnReasons,
-      "T3.16 AE-NOTIF-READS: passes on the active artifact; rejects an extra raw KV read, a delay or a retry in the reader, a duplicate read per recipient (runtime evidence, source counts unchanged), a changed strict-key rule and a missing strict delegation" + (has37a ? "; MCFITUR-37A Qn: a third re-read, an extra raw read, a delay and a raw read outside Qn" : ""),
-      allRejected && runtimeOnly && qnReasons ? `${Object.keys(nr).length}/${Object.keys(nr).length} rejected; active: ${pos?.info}` : JSON.stringify(Object.fromEntries(Object.entries(nr).map(([k, v]) => [k, `${v.rejected} ${v.info.slice(0, 120)}`]))) + " active " + JSON.stringify(pos));
+    const qnReasons = !has37a || Object.entries(QN_WHY).every(([k, re]) => nr[k].source.ok === false && re.test(nr[k].source.info) && /Qn differs from the approved|outside Qn/.test(nr[k].source.info));
+    const seenMissing = /reference read missing in Fo: .*"seen:"/;
+    const why = {
+      extraRawRead: [/unexpected read in nrFixture:/],
+      delayInReader: [/mc35ReadList contains a loop \/ retry \/ delay construct/],
+      retryInReader: [/calls not attributable to mc35ReadList.*\(\+2 in mc35ReadList/, /unexpected read in mc35ReadList: try/],
+      strictRuleChanged: [/strict-key rule or its cache bypass changed/],
+      noStrictDelegation: [/mc35Put does not delegate strict keys/],
+      unattributedReadRemoved: [seenMissing],
+      relocatedRemovedRead: [/unexpected read in nrRelocated:/],
+      renamedNrRetained: [/unexpected read in nrRenamed:/],
+      reformattedNrRetained: [/retained reference function nr has a changed declaration/],
+      renamedNrPlusUnrelatedRemoval: [seenMissing, /unexpected read in nrRenamed:/],
+      reformattedNrPlusUnrelatedRemoval: [seenMissing, /retained reference function nr has a changed declaration/],
+      sameCountRewrittenRead: [seenMissing, /unexpected read in nrRewritten:.*get\(\("access_cfg"\)\)/],
+      otherAccessCfgReadRemoved: [/reference read missing in Fo: .*"access_cfg"/, /unexpected read in nrReplacement:/],
+      duplicateExistingRead: [/unexpected read in Fo: .*"seen:"/],
+      whitespaceInKeyChanged: [seenMissing, /unexpected read in Fo: .*"seen: "/],
+      commentReadDecoy: [/code sites disagree with the literal raw-read count/],
+      stringReadDecoy: [/code sites disagree with the literal raw-read count/],
+      fakeDeclarationInComment: [/unexpected read in nrComment:/],
+      spacedGet: [/noncanonical direct read in nrSpaced/],
+      optionalGet: [/unexpected read in nrOptional:/],
+      computedGet: [/computed property on MC_KV/],
+      aliasedGet: [/unexpected MC_KV binding use in nrAlias:/],
+      destructuredGet: [/unexpected MC_KV binding use in nrDestructured:/],
+      readerReadSubstitution: [/unexpected read in mc35ReadList: .*"access_cfg"/],
+    };
+    const reasonFailures = Object.entries(why).filter(([k, patterns]) =>
+      nr[k].source.ok || !patterns.every((re) => re.test(nr[k].source.info)));
+    const noE2Credit = ["unattributedReadRemoved", "relocatedRemovedRead", ...Object.keys(sourceMutants)]
+      .every((k) => !nr[k].source.info.includes("attributed removal in nr:"));
+    const negatives = allRejected && runtimeOnly && qnReasons && noE2Credit && reasonFailures.length === 0;
+    ok(positive && negatives,
+      "T3.16 AE-NOTIF-READS: canonical and active artifacts pass; rejects invalid read attribution, extra reads, delay/retry, runtime duplicates and strict-key regressions" + (has37a ? "; preserves the four MCFITUR-37A Qn checks" : ""),
+      positive && negatives ? `${Object.keys(nr).length}/${Object.keys(nr).length} rejected for the asserted reasons; three source controls pass; active: ${pos.info}` :
+        JSON.stringify({ positive, runtimeOnly, qnReasons, noE2Credit, reasonFailures: reasonFailures.map(([k]) => [k, nr[k].source.info]),
+          accepted: Object.entries(nr).filter(([, result]) => !result.rejected).map(([k]) => k), active: pos }));
   } else ok(false, "T3.16 AE-NOTIF-READS negative tests need dist/worker.js (run node scripts/build.mjs)");
 
   // declaration validation: missing / invalid / unapproved declarations are rejected (never inferred from a hash change)

@@ -2244,3 +2244,116 @@ Status: **Ready for Review**. Branch `fix/sec-04-stale-session-identity` dari `d
 - Owner menyetujui (16 Des, "Setuju keduanya") perubahan tes MCFITUR-57 dan suite SEC-04 sebagai suite wajib ke-18; inventaris dan unit test (16/16) diperbarui.
 - CI eksperimen lokal (macOS): build, differential 13/13, workerd, tes bukti 17/17 PASS; ditolak hanya karena platform (bukti wajib Linux/Windows). Pin esbuild diperbarui: produksi `75638d87…` / 1.498.246, eksperimen `525579ad…` / 1.434.936 (perlu review).
 - Belum: commit/push/PR, CI hosted (verify-all, experimental linux/windows). SEC-05 dan SEC-06 tetap terbuka. **Deployment HOLD.**
+
+## 16 Desember 2026 — MCFITUR-59 Kalender & Konten Sosmed: Caption/Brief, penugasan, dokumen & link tugas, tombol kartu, hapus Template & Repliz [MC-U07]
+
+- Status teknis: **Ready for Testing**. Belum commit/push/PR. Deployment **HOLD**.
+- Branch `feature/mcfitur-59-konten-brief-assign` dari `development` `7f1b16a`. Remote `development` sudah `59eee9c` (PR #79, docs saja); merge menyusul dengan persetujuan.
+- Detail, keputusan pemilik D1–D4, rollback, dan usulan isi Notion: `docs/MCFITUR-59-KONTEN-BRIEF-ASSIGN.md`.
+- Server:
+  - `POST /api/konten/<id>/assign` (Koordinator/PIC Media; target PIC/Staff aktif semua divisi; notifikasi hanya ke orang baru);
+  - modul dan rute Repliz dihapus;
+  - `/api/me` tanpa `repliz` (−1 baca KV untuk non-Koordinator).
+- Frontend (Fn): Caption / Brief, pemilih penugasan, editor Dokumen & link tugas, tombol kartu Kelola/Bagikan/Hapus, Template disembunyikan, Repliz dihapus, entri "Yang baru" v59.
+- Fn terdekode kandidat: `26369a9ab4a47b2396e4ca6418cf203426bbcb36e8418f2b1e94667b5a82b6a1`. **Belum direview.**
+- dist: 1.475.131 byte, sha `d746b290…`.
+- Tes (macOS, mock):
+  - suite baru `alat-uji/mcfitur59/test-konten-assign.mjs`: 16/16 PASS (6 mutan terdeteksi);
+  - mcfitur58: 38/38, setelah 1 assertion Repliz diganti (perlu review);
+  - 17 suite wajib dijalankan satu per satu: semua PASS. `run-feature-suites.mjs` menolak jalan karena verify-all macOS tidak `ok`;
+  - unit test PASS; listener lifecycle 22/0;
+  - local-dev smoke: Phase 1 83/0/2 NV, Phase 2 60/0/1 NV;
+  - uji browser lokal (data tiruan): form, pemilih, simpan + assign, detail, kartu dan `/api/repliz` 404 sesuai rancangan.
+- verify-all macOS: 9 PASS / 6 FAIL (H1, H3, H4, A4, A8, A9), sama dengan baseline gzip-macOS. Penyebab FAIL baru yang **memang diharapkan** dan butuh review manusia:
+  - A4 `AE-ASSET-Fn` (aset berubah);
+  - A4 `AE-CLIENT-CALLSITES` (manifest call site belum diikat ke Fn baru; 2 call site simpan di `ke>onsubmit` ditandai karena hasilnya kini ditangkap);
+  - A4 `AE-NOTIF-READS` serta A9 T3.6/T3.16 (jumlah `.get(` raw di Fn berubah relatif terhadap profil). **Perlu ditelaah reviewer.**
+- CI hosted Linux belum dijalankan.
+- Pemilik: tambah kolom Text `Dokumen & Link Tugas` di database Content.
+- Keputusan terbuka: bolehkan Staff Media mengisi kolom dokumen (allowlist REC-02D).
+- Notion Peta Fitur / Permintaan Fitur belum diperbarui.
+- **Addendum 16 Des 2026** (dilaporkan pemilik lewat sesi Claude lain; belum diverifikasi di sesi ini):
+  - Produksi menjalankan build gabungan **MCFITUR-59 + SEC-04**: `worker-kandidat-MCFITUR-59+SEC-04.js`, 1.475.335 byte, sha256 `111ecc10…12620`. Version ID Cloudflare tidak dicatat.
+  - Kolom Notion `Dokumen & Link Tugas` sudah dibuat dengan persetujuan pemilik.
+  - Saat integrasi, branch ini wajib di-merge dengan `development` yang sudah berisi PR #81 (SEC-04), agar SEC-04 tidak hilang dari build berikutnya.
+  - Status Notion Permintaan Fitur tetap **Siap Dites** sampai pemilik mengonfirmasi uji produksi.
+- **D5 (16 Des 2026, keputusan pemilik; diimplementasikan oleh sesi Claude lain di working tree ini):** PIC Media boleh menghapus dan memulihkan kartu Content.
+  - Perubahan: `qi()` di `28-legacy-zs.js`.
+  - Staff Media tetap tidak bisa menghapus.
+  - Tes: mcfitur59 19/19 dan mcfitur58 38/38, dijalankan ulang di sesi ini. Perubahan tes `flags-matrix` dan `delete-restore` perlu review manusia.
+  - Kandidat gabungan MCFITUR-59 + SEC-04 + D5: `worker-kandidat-MCFITUR-59+SEC-04-hapus-PIC-Media.js`, sha256 `84d6b25a…22e4dd`, 1.475.450 byte. Belum di-deploy menurut laporan.
+- **D5 final (16 Des 2026; menggantikan versi PIC-saja di atas):**
+  - PIC Media **dan Staff Media terverifikasi** boleh menghapus dan memulihkan kartu Content. Perubahannya di `qi()`: `te(a) || mc58Staff(a, i)` ditambah klausa PIC Media.
+  - Tes dijalankan ulang di sesi ini: mcfitur59 21/21 dan mcfitur58 38/38. Perubahan tes perlu review manusia.
+  - Kandidat gabungan `worker-kandidat-MCFITUR-59+SEC-04-hapus-PIC-Staff.js`: sha256 `be7f3cf7…b5bebd`, 1.475.628 byte. Kandidat versi PIC-saja sudah dihapus.
+- **Perbaikan bug "Lihat sebagai" (16 Des 2026, laporan pemilik; diperbaiki sesi Claude lain):**
+  - Gejala: Staff Media dalam mode lihat-sebagai tidak melihat tombol Kelola dan Hapus.
+  - Penyebab: `Os()` membuat objek baru yang kehilangan penanda `mcAclOk`.
+  - Perbaikan: penanda diteruskan hanya bila baris asli terverifikasi. Penulisan tetap butuh `X-View-As-Edit`.
+  - Tes dijalankan ulang di sesi ini: mcfitur59 23/23, mcfitur58 38/38.
+  - Kandidat gabungan `worker-kandidat-MCFITUR-59+SEC-04-hapus-viewas.js`: sha256 `b1e8b42c…89eb5e976`, 1.475.921 byte. Kandidat sebelumnya dihapus. Belum ada commit.
+
+## 16 Des 2026 — MCFITUR-59 R-1: teks "Yang baru" v59 disesuaikan dengan D5
+
+- Keputusan pemilik (16 Des 2026, "Ya, ubah teksnya"): "(Hapus khusus Koordinator)" → "(Hapus untuk Koordinator, PIC Media, dan Staff Media)". Hanya teks; perilaku dan call site tidak berubah.
+- Fn `26369a9a…` → `a6c8da5b…`/1.309.343; `dist/worker.js` `b1e8b42c…` → `db086ae0…`/1.475.929. Pin esbuild (AP-C) dan paket AP-A/AP-B diukur ulang; rincian di `docs/mcfitur59-approvals/README.md` ("Bukti sesudah R-1").
+- Tes: mcfitur59 23/23, mcfitur58 38/38, unit 16/16, A3 31/0/0, validator AP-B usulan 43/1 (hanya referensi persetujuan), CI eksperimen lokal 6/6 (ditolak hanya platform).
+- Penyebab CI `verify-all` PR #83 gagal (A4, A9 T3.6e): AP-A dan AP-B belum diaktifkan. Butuh referensi persetujuan yang ditulis manusia; Claude tidak menulisnya.
+- Belum: commit/push, CI hosted pada commit baru, aktivasi AP-A/AP-B, review kontributor lain. **Deployment HOLD.**
+
+- **Correction batch PR #83 (16 Des 2026):**
+  - PF-1 (`/api/me` `repliz: false`), PF-2 (`qi()` kembali ke REC-02D; D5 tidak disetujui), PF-3 (`mcAclOk` wajib untuk penugas) dan AP-D (suite wajib ke-19) diterapkan di working tree. Belum ada commit.
+  - Uji terarah: mcfitur59 29/29, mcfitur58 38/38, SEC-04 7/7, MCFITUR-57 35/35; legacy `test` 172/1 (HC02 menunggu AP-A); transition 55/1 (T3.6e menunggu AP-B).
+  - Kandidat `9c5583d3…` / 1.476.009 byte; esbuild eksperimental `1f63a56e…` / 1.412.512 byte.
+  - Usulan AP-A/AP-B/AP-C/AP-E1/AP-E2/PF-4: `docs/mcfitur59-approvals/README.md`.
+  - Detail: `docs/MCFITUR-59-KONTEN-BRIEF-ASSIGN.md` (bagian "Correction batch PR #83").
+  - Version ID produksi aktif belum dikonfirmasi; build D5 mungkin aktif di produksi.
+
+- **Final correction batch PR #83 (16 Des 2026):** keputusan pemilik diterapkan.
+  - Target penugasan hanya PIC/Staff aktif Media; endpoint `GET /api/konten/kandidat` (data minimal); `base` + 409 untuk form basi; notifikasi gagal dilaporkan sebagai jumlah; PF-4 sanitasi URL dokumen.
+  - Staff Media mengedit dokumen tetap baca-saja (blocker: desain ulang REC-02D per baris). AP-E1 diterapkan. Mutan relokasi AP-E2 ditambahkan (E2 belum disetujui).
+  - Uji: mcfitur59 37/37 (21 mutan), mcfitur58 38/38, SEC-04 7/7, MCFITUR-57 35/35, A6 0 FAIL, A10 137/137; legacy `test` 172/1 (HC02 → AP-A); transition 55/1 (T3.6e → AP-B).
+  - Kandidat final: Fn `650ba25d…`, Worker `3c1c5cc8…`/1.478.405, esbuild `67b2c126…`/1.413.832. Usulan final: `docs/mcfitur59-approvals/README.md`.
+  - Belum commit; deploy HOLD; version ID produksi belum dikonfirmasi.
+
+## 16 Des 2026 — Rekonsiliasi MCFITUR-59 (PR #83)
+
+- Riwayat R-1 tetap dicatat. Keputusan R-1 mengenai D5 telah digantikan setelah pemilik mengonfirmasi penolakan D5 bersama kontributor lain. Hapus dan pulihkan konten tetap khusus Koordinator.
+- Kandidat yang dipertahankan berasal dari checkpoint `9fcddbb` dengan Fn `650ba25d…` dan Worker `3c1c5cc8…`. Paket persetujuan R-1 diarsipkan. AP-A, AP-B, AP-C, dan AP-E2 masih menunggu persetujuan final. Deployment tetap **HOLD**.
+
+## 16 Des 2026 — MCFITUR-59 Batch B/C (PR #83)
+
+- Baseline rekonsiliasi lokal `9c7e070`. Koreksi usulan AP-E2 mengatribusikan baca langsung berdasarkan fungsi, baris, kolom, dan jumlah kemunculan. Kredit `nr` mensyaratkan hilangnya situs referensi yang tepat. Baca lain, penggunaan binding baru yang tidak teratribusi, atau hasil scan yang ambigu menolak kredit. Pemeriksaan Qn, strict-key, dan anggaran baca tetap berlaku.
+- Dokumentasi membatasi aturan Media-only ke endpoint penugasan khusus, membedakan tes form basi berurutan dari konkurensi, dan mencatat bahwa `notifyFailed` hanya menghitung riwayat in-app. Paket R-1 tetap superseded, keenam arsip tetap utuh, dan penomoran AP-E1/AP-E2 tercatat. Kontrak generik REC-02D, PF-1 sampai PF-4, dan hapus/pulihkan khusus Koordinator tetap berlaku pada kandidat.
+- Build menghasilkan Fn `650ba25d…` dan Worker `3c1c5cc8…`. Bundle eksperimental Windows direproduksi sebagai `67b2c126…` tanpa mengubah pin. A6 lulus 101 assertion tanpa perubahan baseline. A10 lulus 137/137 skenario, 571/571 cek, dan 63/63 assertion sumber daya. Legacy `test` 172 lulus, satu gagal (HC02/AP-A), sembilan dilewati. Equivalent call site masih menunggu AP-B.
+- Transition versi akhir mencatat 55 lulus dan satu gagal (T3.6e menunggu AP-B). T3.16 menolak 29/29 mutan dengan alasannya, menerima tiga kontrol sumber, dan lulus 19/19 cek runtime pada kandidat. Hasil dan batas atribusi didokumentasikan di `docs/mcfitur59-approvals/README.md`.
+- Sumber produksi, registri persetujuan, pin, arsip, dan backup dipertahankan. AP-A, AP-B, AP-C, dan AP-E2 menunggu persetujuan final. AP-C juga menunggu bukti hosted Linux/Windows beserta tahap compare. Identitas deployment Cloudflare aktif belum diverifikasi. Deployment tetap **HOLD**.
+
+## 16 Des 2026 — MCFITUR-59 Batch C ditutup, Batch D disiapkan (PR #83)
+
+- Review teknis terarah AP-E2: **APPROVE WITH NON-BLOCKING NOTES**. M-2 selesai secara teknis. Verdict review bukan persetujuan pemilik.
+- Pemilik mengakui C-1 (opsi A): atribusi situs baca KV yang lebih ketat berlaku untuk semua kandidat, dan perubahan pada situs baca yang dilindungi butuh pembaruan validator yang direview. Validasi yang sadar refactoring dievaluasi terpisah saat perencanaan modernisasi. C-2 dan C-3 dicatat sebagai keterbatasan analisis statis; tidak ada perbaikan opsional.
+- Paket persetujuan final gabungan AP-A sampai AP-E2, keputusan pemilik yang tersisa, perintah verifikasi PowerShell, dan blocker rilis: `docs/mcfitur59-approvals/BATCH-D-FINAL-APPROVAL.md`. README paket persetujuan diperbarui: konfirmasi D5 dari kontributor lain dicatat sebagai belum tercatat, bukan terkonfirmasi.
+- Identitas diverifikasi tanpa perubahan sumber: Fn `650ba25d1e85f8e4b799cf5e842726ad0c2e50a798c2c892a9191cdf174c62f6`, Worker `3c1c5cc80265d61ee12e5e21b6e8d2148c6b83f8636bc5d947d74e7ad39b557c`, bundle eksperimental Windows lokal `67b2c126d10bf60ddc74e3e5d59cfa4bdc7a8e64e750329dfac2c6e4c86320c7`.
+- Tidak diubah: sumber produksi, validator AP-E2, mutan, dependensi, registri persetujuan, pin bukti, arsip R-1. Belum commit atau push; regresi penuh belum dijalankan. Deployment **HOLD**.
+
+## 16 Des 2026 — MCFITUR-59 Batch D: persetujuan pemilik diterapkan (PR #83)
+
+- Persetujuan pemilik diterapkan di working tree (belum di-commit):
+  - AP-A `MCFITUR-59-AP-A-OWNER-APPROVAL-2026-12-16`: hanya deklarasi HC02 di `historical-only.json`, `reviewedAssets.Fn` → `650ba25d…`;
+  - AP-B `MCFITUR-59-AP-B-OWNER-APPROVAL-2026-12-16`: entri 48–52 dan `candidateFn` → `650ba25d…`, entri 1–47 tetap;
+  - AP-C `MCFITUR-59-AP-C-PIN-AUTHORIZATION-2026-12-16`: pin `EXPECTED` → `3c1c5cc8…`/1.478.405 dan `67b2c126…`/1.413.832, verifikasi hosted tertunda;
+  - AP-E1 `MCFITUR-59-AP-E1-OWNER-APPROVAL-2026-12-16`: menggantikan referensi lama buatan Claude di komentar tes;
+  - AP-E2 `MCFITUR-59-AP-E2-OWNER-APPROVAL-2026-12-16`: komentar referensi saja, logika validator dan mutan tidak berubah.
+- AP-D tetap 19 suite, tidak diubah. Arsip R-1 tetap byte demi byte. D5 dan freeze kolaborasi belum terkonfirmasi oleh kontributor lain.
+- Hanya pemeriksaan integritas terarah yang dijalankan. Build penuh, unit test, `verify-all`, 19 suite, `run-ci.mjs`, dan CI hosted belum dijalankan. Commit, push, dan deployment belum diotorisasi (HOLD).
+
+## 16 Des 2026 — MCFITUR-59 verifikasi lokal final dan commit lokal (PR #83)
+
+- Verifikasi lokal pada HEAD `9c7e070` + 11 perubahan persetujuan (Windows, Node v24.14.0):
+  - `verify-all` run `2026-12-16T105832061Z-18984`: 15 PASS, 0 FAIL, 0 NOT RUN, P1 NOT APPLICABLE. A4 548 + 19 divergensi terdeklarasi / 0 gagal, equivalents 11/11; A6 101 assertion; A9 56/56; A10 137/137. Bukti: `alat-uji/mcfitur34/work/verify-all.json`.
+  - Unit test 16/16 dan 19/19 feature suite, dijalankan ulang oleh Claude karena runner tidak menyimpan laporan. Log disimpan di `E:\project\backup-mcfitur59-20261216\evidence-20261216\`.
+  - Bukti esbuild lokal Windows `run-ci.mjs` run `local-c976fcdbf6a4fc94877a89b2a0af7e9b`: 6 langkah PASS (`tmp/esbuild-poc/mc42a-evidence.json`).
+  - Identitas: Fn `650ba25d1e85f8e4b799cf5e842726ad0c2e50a798c2c892a9191cdf174c62f6` (1.309.556), Worker `3c1c5cc80265d61ee12e5e21b6e8d2148c6b83f8636bc5d947d74e7ad39b557c` (1.478.405), eksperimental `67b2c126d10bf60ddc74e3e5d59cfa4bdc7a8e64e750329dfac2c6e4c86320c7` (1.413.832).
+- Pemilik meminta kontributor lain membekukan pengembangan sampai pemilik mengumumkan integrasi MCFITUR-59 selesai. Pengakuan kontributor belum tercatat. Persetujuan D5 oleh kontributor tetap keputusan terpisah dan belum tercatat.
+- Commit lokal diizinkan pemilik. Push, CI hosted (termasuk AP-C Linux/Windows/compare), review PR manusia, dan identitas deployment Cloudflare masih tertunda. Deployment **HOLD**.

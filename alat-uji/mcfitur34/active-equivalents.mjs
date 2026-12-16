@@ -22,7 +22,7 @@ import os from "node:os";
 import { readProvenance, validateProvenance, LINEAGE } from "../../scripts/source-policy.mjs";
 import { pollingEvidenceErrors } from "../mcfitur36/evidence.mjs";
 import { digestProfile } from "../mcfitur35a/digest-profile.mjs";
-import { callSiteErrors, isPinnedReferenceFn } from "../rec01/proposal-d-callsites.mjs";
+import { callSiteErrors, isPinnedReferenceFn, scanCall } from "../rec01/proposal-d-callsites.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");
@@ -221,15 +221,124 @@ const STRICT_LINES = [
   "if (mc31IsStrictKey(e)) return void (await a.put(e, i, t), Ht.write++);",
   "if (mc31IsStrictKey(e)) return void (await a.delete(e));",
 ];
+// MCFITUR-59 AP-E2 (MCFITUR-59-AP-E2-OWNER-APPROVAL-2026-12-16; at most one removed raw KV read, nr/access_cfg only).
+// Credit is tied to a reference read site and the removal of its enclosing function.
+export const REMOVED_READ_FNS = Object.freeze([
+  {
+    name: "nr",
+    declaration: "async function nr(a, e) {",
+    line: 'let i = (a.MC_KV && JSON.parse((await a.MC_KV.get("access_cfg")) || "null")) || {},',
+    reason: "MCFITUR-59: Repliz removed (nr() was the /api/me Repliz menu flag)",
+  },
+]);
+
+function recordReadSite(sites, source, index, owner, budgeted) {
+  const start = source.lastIndexOf("\n", index) + 1;
+  const rawLine = source.slice(start, source.indexOf("\n", index));
+  const line = rawLine.trim();
+  const column = index - start - (rawLine.length - rawLine.trimStart().length);
+  const id = JSON.stringify([owner, line, column]);
+  const site = sites.get(id) ?? { owner, line, budgeted, count: 0 };
+  site.count++;
+  sites.set(id, site);
+}
+
+// Inventory the legacy direct read sites. Keep the exact source line and column within it, so string contents,
+// repeated keys and multiple reads on a line stay distinct. The scanner skips comments and literal contents.
+// The literal count is still required: a scan that disagrees with it cannot justify removal credit.
+function rawReadSites(text) {
+  const source = "(" + text + "\n)", tokens = [];
+  const scan = scanCall(source, 0, { limit: source.length, visit: (value, index, depth) => tokens.push({ value, index, depth }) });
+  if (scan?.end !== source.length - 1) throw new Error("could not scan the Worker source");
+  const sites = new Map(), bindingUses = new Map(), functions = new Map();
+  let owner, reads = 0;
+  const token = (i) => tokens[i]?.value;
+  for (const [i, { value, index, depth }] of tokens.entries()) {
+    if (depth === 1 && value === "function" && token(i + 2) === "(") {
+      owner = token(i + 1);
+      if (functions.has(owner)) throw new Error(`duplicate top-level function name ${owner}`);
+      functions.set(owner, source.slice(source.lastIndexOf("\n", index) + 1, source.indexOf("\n", index)).trim());
+    } else if (depth === 2 && value === "}") owner = undefined;
+
+    if (value === "[" && ['"MC_KV"', "'MC_KV'"].includes(token(i + 1)) && token(i + 2) === "]") {
+      throw new Error("computed MC_KV access");
+    }
+    if (value === "MC_KV" && token(i - 1) !== ".") {
+      recordReadSite(bindingUses, source, index, owner ?? "top level", false);
+    }
+    if (value !== "." || token(i + 1) !== "MC_KV") continue;
+    const next = token(i + 2), member = i + (next === "?" ? 3 : 2);
+    if (token(member) === "[") throw new Error("computed property on MC_KV");
+    const method = token(member) === "." ? token(member + 1) : undefined;
+    if (method !== "get") {
+      // A new binding escape could conceal a relocated read. Plain presence checks and direct non-read calls
+      // don't introduce aliases. Qn's raw binding is validated separately along with the entire Qn body.
+      const presence = token(i - 2) === "!" || (next === "&" && token(i + 3) === "&") || (next === "?" && token(i + 3) !== ".");
+      const nonReadCall = ["put", "delete", "list"].includes(method) && token(member + 2) === "(";
+      if (!presence && !nonReadCall) recordReadSite(bindingUses, source, index, owner ?? "top level", false);
+      continue;
+    }
+    const budgeted = source.startsWith(".MC_KV.get(", index);
+    if (!owner || !(budgeted || source.startsWith(".MC_KV?.get(", index))) {
+      throw new Error(`noncanonical direct read in ${owner ?? "unknown scope"}`);
+    }
+    if (budgeted) reads++;
+    recordReadSite(sites, source, index, owner, budgeted);
+  }
+  if (reads !== count(text, RAW_GET)) throw new Error("code sites disagree with the literal raw-read count");
+  return { sites, bindingUses, functions };
+}
+
+export function removedReadCredit(artText, refText) {
+  const info = [], errs = [];
+  let ref, art;
+  try {
+    ref = rawReadSites(refText);
+    art = rawReadSites(artText);
+  } catch (e) {
+    return { credit: 0, info, errs: [`raw KV read attribution is ambiguous: ${e.message}`] };
+  }
+  const removed = new Map();
+  for (const r of REMOVED_READ_FNS) {
+    const entries = [...ref.sites].filter(([, site]) => site.owner === r.name);
+    if (ref.functions.get(r.name) !== r.declaration || entries.length !== 1 || entries[0][1].line !== r.line || entries[0][1].count !== 1) {
+      errs.push(`removed-read entry ${r.name} does not match the reference`);
+      continue;
+    }
+    const [id] = entries[0];
+    if (!art.functions.has(r.name)) removed.set(id, r);
+    else if (art.functions.get(r.name) !== r.declaration) errs.push(`retained reference function ${r.name} has a changed declaration`);
+  }
+  for (const [id, site] of ref.sites) {
+    if (removed.has(id)) continue;
+    if ((art.sites.get(id)?.count ?? 0) < site.count) errs.push(`reference read missing in ${site.owner}: ${site.line}`);
+  }
+  for (const [id, site] of art.sites) {
+    // These additions already have independent checks in notifReadsSource and digestProfile.
+    if (site.budgeted && (site.owner === "Qn" || (site.owner === "mc35ReadList" && site.line === "t = await a.MC_KV.get(e);"))) continue;
+    if (site.count > (ref.sites.get(id)?.count ?? 0)) errs.push(`unexpected read in ${site.owner}: ${site.line}`);
+  }
+  for (const [id, site] of art.bindingUses) {
+    if (site.owner !== "Qn" && site.count > (ref.bindingUses.get(id)?.count ?? 0)) {
+      errs.push(`unexpected MC_KV binding use in ${site.owner}: ${site.line}`);
+    }
+  }
+  if (errs.length) return { credit: 0, info, errs };
+  for (const r of removed.values()) info.push(`attributed removal in ${r.name}: ${r.reason}`);
+  return { credit: removed.size, info, errs };
+}
 export function notifReadsSource(artText, refText) {
   const errs = [], info = [];
   const body = fnBody(artText, "async function mc35ReadList(a, e) {");
   const putBody = fnBody(artText, "async function mc35Put(a, e, i, t) {");
   const rawA = count(artText, RAW_GET), rawR = count(refText, RAW_GET), inBody = body ? count(body, RAW_GET) : 0;
   const dp = digestProfile(artText), inQn = dp.profile === "mc37a" ? 1 : 0;
+  const rm = removedReadCredit(artText, refText);
+  info.push(...rm.info);
+  errs.push(...rm.errs);
   info.push(`raw KV get ${rawA} (reference ${rawR}, in mc35ReadList ${inBody}${inQn ? ", approved in MCFITUR-37A Qn 1" : ""})`, `digest profile ${dp.profile}: ${dp.info}`);
   errs.push(...dp.errs);
-  if (body ? !(inBody === 1 && rawA - inBody - inQn === rawR) : rawA !== rawR || inQn) errs.push(`raw KV get calls not attributable to mc35ReadList${inQn ? " / the approved Qn" : ""}: ${rawA} vs reference ${rawR} (+${inBody} in mc35ReadList${inQn ? ", +1 in Qn" : ""})`);
+  if (body ? !(inBody === 1 && rawA - inBody - inQn === rawR - rm.credit) : rawA !== rawR - rm.credit || inQn) errs.push(`raw KV get calls not attributable to mc35ReadList${inQn ? " / the approved Qn" : ""}: ${rawA} vs reference ${rawR} (+${inBody} in mc35ReadList${inQn ? ", +1 in Qn" : ""}${rm.credit ? `, -${rm.credit} approved removal` : ""})`);
   const dA = count(artText, DELAY), dR = count(refText, DELAY);
   info.push(`delay constructs ${dA} (reference ${dR})`);
   if (dA > dR) errs.push(`new delay construct(s): ${dA} > reference ${dR}`);
