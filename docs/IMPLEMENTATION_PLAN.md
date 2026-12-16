@@ -411,3 +411,10 @@ Prasyarat MCFITUR-36. Polling MCFITUR-36 dijeda sampai P0A dan P0B selesai. Tuju
 - Konfirmasi pemilik soal secret sebelum aktivasi (`RELEASE_CHECKLIST.md` H4).
 
 **Status:** Ready for Testing. Detail: `docs/MCFITUR-36-P0A-RUNTIME-CONFIG.md`.
+
+## Adendum status (16 Des 2026, REC-02E)
+
+- Tidak ada scope implementasi yang aktif. REC-01 dan REC-02A s.d. REC-02D sudah terintegrasi di `development` (`7f1b16a`) dan `main` (`50ba241`); REC-02E hanya dokumentasi.
+- Scope berikutnya belum disetujui. Urutan yang disarankan, batasan, perintah uji dan kebijakan deploy: `docs/HANDOVER.md`.
+- Harness aktif: `scripts/verify-all.mjs` (gate 15 tahap), `scripts/run-feature-suites.mjs` (17 suite wajib), `npm run test:unit`; harness `alat-uji/mcfitur31/` di atas adalah riwayat MCFITUR-31.
+- UAT browser, review independen PR #77/#78 dan verifikasi Notion asli belum dilakukan. SEC-01 s.d. SEC-06 terbuka. **Deployment HOLD.**

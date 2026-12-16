@@ -1209,6 +1209,12 @@ Inspect the current repository and available version history first.
 - Three identities are kept apart: the latest generated artifact (`dist/worker.js`, git-ignored, rebuilt by every build), the latest immutable release snapshot (newest `worker-v2-MCFITUR-<n>.js`), and the version actually deployed on Cloudflare (recorded by the owner in the release notes after an approved deployment). A release snapshot is never assumed to be the deployed version.
 - The historical MCFITUR-31 baseline (`6ef74713…`, 1,362,976 bytes) remains locked by Track H.
 
+**Verified repository status (December 16, 2026, REC-02E):**
+
+- `development` = `7f1b16a` (PR #77) and `main` = `50ba241` (PR #78) share tree `76995580…`; REC-01 and REC-02A to REC-02D are integrated. MCFITUR-43 to 58 are not released or deployed.
+- PR #77 and #78 were merged without approval from the other contributor, and the `protect-integration-v2` ruleset is disabled; restoring it is pending the repository owner. Browser UAT and real Notion verification are pending; SEC-01 to SEC-06 remain open; deployment is on HOLD.
+- Handover entry point for the next developer: `docs/HANDOVER.md`.
+
 ### Deferred Features
 
 The following feature is deferred at the project owner's request:
