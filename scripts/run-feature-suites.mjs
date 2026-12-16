@@ -45,6 +45,9 @@ export const SUITES = Object.freeze([
   "alat-uji/rec01/test-mc52-prerequisite-read.mjs",
   // SEC-04 (owner approval 16-12-2026, "Setuju keduanya"): 18th mandatory suite — docs/SEC-04-STALE-SESSION-IDENTITY.md
   "alat-uji/sec04/test-stale-session-identity.mjs",
+  // MCFITUR-59 AP-D (owner approval 16-12-2026, PR #83 correction batch): 19th mandatory suite — content assignment,
+  // delete/restore boundaries, stale-session assignment refusal, /api/me compatibility, Repliz removal
+  "alat-uji/mcfitur59/test-konten-assign.mjs",
 ]);
 export const SUITE_TIMEOUT_MS = 20 * 60e3;
 // environment overrides that would point a suite at another artifact or registry (same list verify-all clears)

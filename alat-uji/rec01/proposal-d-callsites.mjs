@@ -51,34 +51,49 @@ const REGEX_WORDS = new Set(["return", "typeof", "case", "do", "else", "in", "of
 // From the "(" at `open`: index of the matching ")" and of the first top-level ",". Returns null (extraction failure) when
 // the delimiters do not match, a backslash appears in code, a string / regex / comment is unterminated, or the call is
 // longer than 20 000 characters.
-export function scanCall(js, open) {
+export function scanCall(js, open, { limit = 20000, visit } = {}) {
   const frames = [{ t: "code", d: [] }]; // d = open delimiter stack of this code frame
   let comma = -1, prev = "", word = "";
-  for (let i = open; i < js.length && i - open < 20000; i++) {
+  for (let i = open; i < js.length && i - open < limit; i++) {
     const ch = js[i], f = frames[frames.length - 1];
+    const depth = frames.length === 1 ? f.d.length : -1;
     if (f.t === "tpl") {
       if (ch === "\\") i++;
-      else if (ch === "`") frames.pop();
+      else if (ch === "`") { visit?.(ch, i, depth); frames.pop(); }
       else if (ch === "$" && js[i + 1] === "{") { frames.push({ t: "code", d: ["${"] }); i++; prev = "{"; }
       continue;
     }
     if (/\s/.test(ch)) continue;
     if (ch === '"' || ch === "'") {
+      const start = i;
       i++; while (i < js.length && js[i] !== ch) { if (js[i] === "\\") i++; if (js[i] === "\n") return null; i++; }
-      if (i >= js.length) return null; prev = ch; word = ""; continue;
+      if (i >= js.length) return null;
+      if (visit) visit(js.slice(start, i + 1), start, depth);
+      prev = ch; word = ""; continue;
     }
-    if (ch === "`") { frames.push({ t: "tpl" }); prev = "`"; word = ""; continue; }
+    if (ch === "`") { visit?.(ch, i, depth); frames.push({ t: "tpl" }); prev = "`"; word = ""; continue; }
     if (ch === "/" && js[i + 1] === "/") { const e = js.indexOf("\n", i); if (e < 0) return null; i = e; continue; }
     if (ch === "/" && js[i + 1] === "*") { const e = js.indexOf("*/", i + 2); if (e < 0) return null; i = e + 1; continue; }
     if (ch === "/" && (prev === "" || REGEX_PREV.has(prev) || REGEX_WORDS.has(word))) {
+      const start = i;
       let cls = false; i++;
       for (; i < js.length; i++) { const c = js[i]; if (c === "\n") return null; if (c === "\\") { i++; continue; } if (c === "[") cls = true; else if (c === "]") cls = false; else if (c === "/" && !cls) break; }
       if (i >= js.length) return null;
       while (/[a-z]/i.test(js[i + 1] || "")) i++;
+      if (visit) visit(js.slice(start, i + 1), start, depth);
       prev = "/re"; word = ""; continue;
     }
     if (ch === "\\") return null; // a backslash outside a string / regex / template proves a mis-scan
-    if (/[\w$]/.test(ch)) { word = /[\w$]/.test(prev) ? word + ch : ch; prev = ch; continue; }
+    if (/[\w$]/.test(ch)) {
+      if (visit) {
+        const start = i;
+        while (/[\w$]/.test(js[i + 1] || "")) i++;
+        word = js.slice(start, i + 1);
+        visit(word, start, depth);
+      } else word = /[\w$]/.test(prev) ? word + ch : ch;
+      prev = ch; continue;
+    }
+    visit?.(ch, i, depth);
     word = ""; prev = ch;
     if (ch === "(" || ch === "[" || ch === "{") f.d.push(ch);
     else if (ch === ")" || ch === "]" || ch === "}") {

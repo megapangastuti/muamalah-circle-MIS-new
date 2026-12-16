@@ -411,7 +411,10 @@ function frontendChecks(app) {
     [has('Pe(c("#rf"),$.me.user.divKey||""),mc58Lock(c("#rf"),a,e),mc58Links(c("#rf"),a),') && fn("mc58Lock").includes("if(!f||!row||!db||!Array.isArray(db.mc58Lock)") && fn("mc58Lock").includes("i.disabled=!0"), FE.lockCall],
     [fn("mc58Links").includes("if(!w||!hc||hc.disabled)return;"), "extra-links editor not offered for a locked (lainnya) field"],
     [has("mc58Show(e,I,v)") && has("data-sh58") && has("#/konten?id="), "detail: copy-link button with #/konten?id= deep link"],
-    [has('...mc58Split(a.props["Link Content Final (lainnya)"])'), "Repliz scheduling takes the extra final links"],
+    // MCFITUR-59 AP-E1 (MCFITUR-59-AP-E1-OWNER-APPROVAL-2026-12-16): the Repliz scheduling button (gs) was
+    // removed with the whole Repliz integration (owner decision D4), so "Repliz scheduling takes the extra final links"
+    // can no longer hold; this replacement requires that no Repliz scheduling path is left.
+    [!has("Jadwalkan via Repliz") && !has("repliz/call") && !has("async function gs("), "Repliz scheduling removed (MCFITUR-59)"],
     [block.length > 0 && !/setInterval|setTimeout|requestAnimationFrame|localStorage|addEventListener/.test(block), "no timers, polling, storage or addEventListener in the MCFITUR-58 block"],
     [(block.match(/\bT\(/g) || []).length === 1, "exactly one request call site in the MCFITUR-58 block (status PATCH)", (block.match(/\bT\(/g) || []).length],
     [/\{v:"58",date:"13 Des 2026",items:\[[^]*?Kalender & Konten Sosmed[^]*?Assignee<\/b> dan <b>Nama Member<\/b> diubah oleh Koordinator\/PIC; menghapus konten tetap oleh Koordinator/.test(app) && app.indexOf('{v:"58"') > app.indexOf('{v:"56"'), "\"Yang baru\" v58 after v56 describes the final permissions"],
