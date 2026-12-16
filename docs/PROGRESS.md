@@ -2244,3 +2244,15 @@ Status: **Ready for Review**. Branch `fix/sec-04-stale-session-identity` dari `d
 - Owner menyetujui (16 Des, "Setuju keduanya") perubahan tes MCFITUR-57 dan suite SEC-04 sebagai suite wajib ke-18; inventaris dan unit test (16/16) diperbarui.
 - CI eksperimen lokal (macOS): build, differential 13/13, workerd, tes bukti 17/17 PASS; ditolak hanya karena platform (bukti wajib Linux/Windows). Pin esbuild diperbarui: produksi `75638d87…` / 1.498.246, eksperimen `525579ad…` / 1.434.936 (perlu review).
 - Belum: commit/push/PR, CI hosted (verify-all, experimental linux/windows). SEC-05 dan SEC-06 tetap terbuka. **Deployment HOLD.**
+
+## 16 Des 2026 — SEC-A tahap 2: SEC-05 daftar akses fail-closed (opsi B)
+
+Status: **Ready for Review** (lokal). Branch `fix/sec-05-access-list-fail-closed` dari `development` `7ecdc19` (worktree terpisah). Rincian: `docs/SEC-05-ACCESS-LIST-FAIL-CLOSED.md`.
+
+- Keputusan pemilik 16 Des 2026: opsi B (fail-closed untuk tulis dan permintaan level Koordinator; baca biasa tidak berubah).
+- `Ei()` (fragmen 26): penanda `mcAclVerified`. Fragmen 29: `mcAclGate` → 503 + `Retry-After: 30`. Fn tidak berubah. Tanpa request Notion/KV tambahan.
+- Suite baru `alat-uji/sec05`: 14/14 (6 mutan terdeteksi). 18 suite wajib PASS (dijalankan satu per satu); unit 16/16.
+- MCFITUR-58: isolasi lapisan untuk kasus REC-02D `stale-session-fallback` + kasus baru SEC-05; 40/40. **Perlu review.**
+- verify-all macOS 7/8/1: H1, H3, H4, A4, A8, A9 = baseline; H2 juga gagal pada salinan `origin/development` (lingkungan); **A7 KI-09 berubah sesuai rancangan** (pesan forum ditolak 503 saat daftar akses gagal). Usulan perubahan registry KI-09 menunggu persetujuan manusia.
+- Artefak kandidat `9d0a984a…` / 1.499.549. Pin esbuild belum diperbarui; CI hosted belum. **Deployment HOLD.**
+- KI-09 disetujui pemilik (16 Des 2026, "Setuju KI-09"): `expected` menjadi `{httpStatus:503, notionFirst:4, retryDelaysFirst:3, notionSecondQueries:4}`, precondition = pesan ditolak SEC-05. verify-all macOS sekarang 8/7/1 (A7 PASS; sisa FAIL = lingkungan, sama dengan baseline).
