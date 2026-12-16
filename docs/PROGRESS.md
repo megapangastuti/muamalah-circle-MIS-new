@@ -2380,3 +2380,10 @@ Status: **Ready for Review** (lokal). Branch `fix/sec-05-access-list-fail-closed
   - mutan baru `sec05-gate-removed`.
   - Hasil: 40/40.
 - Pengecualian pengujian lokal untuk PR #84 (diotorisasi pemilik): `verify-all` penuh dan semua suite wajib diserahkan ke CI hosted. Yang dijalankan lokal: build dan identitas, MCFITUR-59 40/40, serta SEC-05 14/14, MCFITUR-58 40/40, MCFITUR-57, dan SEC-04 pada kandidat produksi yang sama. Deployment **HOLD**.
+
+## 16 Des 2026 — PR #84: SEC-05 menjadi suite wajib ke-20
+
+- Atas otorisasi pemilik, `alat-uji/sec05/test-access-list-fail-closed.mjs` didaftarkan sebagai suite wajib ke-20 di `scripts/run-feature-suites.mjs`. Ke-19 suite yang sudah ada tidak berubah.
+- Unit test inventaris (`scripts/tests/rec02a-feature-suites.unit.test.mjs`) sekarang mengunci 20 suite, dan komentar jumlah suite di `regression.yml` diperbarui. Logika runner dan perilaku fail-closed-nya tidak berubah.
+- Kode produksi, perilaku SEC-05, assertion MCFITUR-59, validator, dan pin artefak tidak diubah.
+- Yang dijalankan lokal: hanya unit test. Regresi penuh dan ke-20 suite wajib diserahkan ke CI hosted pada commit final. Deployment **HOLD**.
