@@ -2072,3 +2072,82 @@ No production deployment. Existing architecture constraints and deferred technic
 - **Aktif:** AP-A (`reviewedAssets.Fn` → `b13ac06b…`, approval += REC-02B-AP-A-OWNER-APPROVAL-2026-12-16), AP-B (manifest 46 entri, entri `mc56Open>onsubmit` disetujui REC-02B-AP-B-OWNER-APPROVAL-2026-12-16), AP-C (pin produksi/eksperimental K2), AP-D (runner 15 suite + unit test + komentar workflow). Validator, asersi historis, dan kontrak gate 15 stage tidak diubah.
 - **Dokumen:** `docs/REC-02B-PR65-INTEGRATION.md` §13 dan `docs/MCFITUR-56-SALIN-EVENT.md` sekarang diperbarui (catatan "ditolak kontrol privasi" pada entri sebelumnya sudah teratasi).
 - **Menunggu:** `npm run test:unit`, validator call site (harapan 44/0), `esbuild/verify.mjs`, gate penuh (15 PASS, P1 NOT APPLICABLE), runner 15 suite, clean checkout, CI hosted, review kontributor, UAT. Security backlog SEC-01 s.d. SEC-03 tetap terbuka (`docs/SECURITY-BACKLOG-SEC-01-03.md`).
+
+## 12 Des 2026 — MCFITUR-57 Akun Notion terisi otomatis untuk guest
+
+Status **Ready for Testing** di branch `feature/mcfitur-57-auto-akun-notion` (dari `origin/development` `e3c5166`). Belum di-commit, belum di-push, belum di-deploy.
+
+- **Masalah:** muncul pesan "Akun Anda belum cocok dengan akun Notion" di Task Board volunteer. `Fa()` mencari ID lewat `GET /users`, padahal endpoint itu hanya mengembalikan anggota workspace, bukan guest.
+- **Perubahan:**
+  - `28-legacy-zs.js`: `Fa()` mencari guest di assignee Task Board, lalu mengisi kolom **Akun Notion** yang kosong secara otomatis.
+  - `23-legacy-ls.js`: `Ba()` menyimpan peta email→ID assignee (hanya di server) dari query Task Board yang sudah ada.
+- **Tes:**
+  - `alat-uji/mcfitur57/test-auto-akun-notion.mjs` 7/7 PASS.
+  - verify-all 8 PASS / 7 FAIL (H1–H4, A4, A8, A9) / 1 NOT APPLICABLE, identik dengan baseline `development` di mesin ini. A6 PASS (dashVol 10, dashKoor 19 panggilan Notion).
+- **Batasan:** guest yang belum pernah di-assign tugas tetap perlu diisi manual.
+- Rincian: `docs/MCFITUR-57-AUTO-AKUN-NOTION.md`.
+
+## 16 Des 2026 — REC-02C: integrasi PR #67 (MCFITUR-57, Akun Notion guest)
+
+**Status:** READY FOR TESTING — menunggu verifikasi terfokus owner, pengukuran artefak, dan aktivasi AP-C/AP-D (belum di-stage atau di-commit)
+
+- **Git:**
+  - `git fetch origin`; `development` = `origin/development` = `862bd87` (pull ff-only: sudah up to date).
+  - Branch `fix/rec-02c-pr67-integration`, lalu `git merge --no-ff --no-commit 1c26648`.
+  - Konflik hanya di `docs/PROGRESS.md`; kedua sisi disimpan.
+- **Keputusan owner:**
+  - D1: hanya untuk guest dari Task Board; `/users` dan Koordinator tidak berubah; Akun Notion manual tetap menang; kecocokan ambigu harus ditautkan manual.
+  - D2: suite wajib menjadi 16.
+  - D3: versi menjadi `MCFITUR-57`.
+- **Temuan C1:** Notion API tidak punya update bersyarat, jadi penautan permanen tidak bisa dibuat aman.
+  - Bagian penulisan dihentikan sesuai instruksi owner; kecocokan guest hanya sementara.
+  - `mc57LinkAccount` dan log `console.warn` PR dihapus.
+  - Alternatif penautan permanen (A: owner menerima risiko; B: konfirmasi oleh Koordinator di menu Pengguna) perlu keputusan terpisah.
+- **Perubahan:**
+  - `28-legacy-zs.js`: `Fa()` dan `mc57*`. Syarat kecocokan: exact dan unik, cek ulang identitas, tolak email ambigu, tolak konflik kepemilikan, tolak kandidat yang anggota workspace, dan tolak bila `/users` gagal. Single-flight per isolate.
+  - `23-legacy-ls.js`: peta guest disimpan pada nilai cache `vol-notion`.
+  - `33-mc6-control-center.js`: versi `MCFITUR-57`.
+  - Fn tetap `b13ac06b…` (AP-A dan AP-B tidak berubah).
+- **Tes:** `alat-uji/mcfitur57/test-auto-akun-notion.mjs` diganti dengan suite berbasis artefak: 23 kasus + 8 mutan (harapan 31/31). **Belum dijalankan.**
+- **Persetujuan:** AP-C (pin artefak) menunggu pengukuran owner. AP-D (16 suite) berupa diff usulan. Keduanya belum aktif; lihat `docs/rec02c-approvals/`.
+- **Resource (estimasi):**
+  - Tidak ada penulisan Notion.
+  - Untuk guest yang belum tertaut dan cache dingin: paling banyak 1× `Ba()` (3 query) per isolate per 120 detik.
+  - KV, Worker invocation, polling: tidak berubah.
+- Rincian: `docs/REC-02C-PR67-INTEGRATION.md`. Security backlog SEC-01 s.d. SEC-03 tetap terbuka.
+
+## 16 Des 2026 — REC-02C: koreksi tes, verifikasi owner, dan aktivasi AP-C/AP-D
+
+**Status:** APPROVALS ACTIVATED IN WORKING TREE — menunggu unit test, gate penuh, 16 suite dari clean checkout, CI hosted, review, dan UAT (belum di-stage atau di-commit)
+
+- **Keputusan owner: opsi C.** Kecocokan guest hanya sementara, tanpa penulisan otomatis ke "Akun Notion". Penautan permanen ditolak karena Notion API tidak punya update bersyarat.
+- **Verifikasi owner pertama: MCFITUR-57 24/31.** Tujuh kegagalan semuanya berasal dari harness, mock, atau fixture; tidak ada cacat produksi:
+  - query Task Board terfilter (baseline) ikut dihitung sebagai muatan guest;
+  - mock mengabaikan filter Notion;
+  - fixture `changed-identity` keliru, karena `Ei()` membangun ulang user dari baris akses terkini.
+- **Koreksi tes:**
+  - mock menghormati filter people;
+  - atribusi dipisah (muatan guest = tambahan, query terfilter = baseline);
+  - kasus identitas dan pencabutan akses ditambahkan;
+  - asersi privasi dibuat presisi;
+  - deteksi mutan berbasis kontrol yang lulus.
+
+  Hasil kedua: 34/35.
+- **Barrier single-flight:** gerbang 1 menunggu 5 request masuk; gerbang 2 menahan muatan Task Board penuh sampai 5 kedatangan atau isolate diam selama 200 putaran event loop. Pengaman hang 10 detik hanya mencegah proses tergantung dan tidak pernah dihitung sebagai deteksi. Kode produksi tidak diubah.
+  - Simulasi Claude di scratchpad hanya menguji logika barrier.
+  - Bukti sebenarnya adalah eksekusi owner di bawah. Claude tidak bisa menjalankan suite karena plugin privasi memblokir akses ke `dist/`.
+- **Verifikasi owner final** (Node v24.14.0), semua exit 0: MCFITUR-57 **35/35** (27 kasus + 8 mutan), MCFITUR-56 **15/15**, MCFITUR-52 **10/10**, total 60/60. Build produksi PASS, validator call site 44/0, `esbuild/verify.mjs` PASS.
+- **Aktivasi:**
+  - AP-C (`REC-02C-AP-C-OWNER-APPROVAL-2026-12-16`): pin produksi `b8e20ba1…` / 1.490.144, eksperimental `7d10a1c5…` / 1.429.090.
+  - AP-D (`REC-02C-AP-D-OWNER-APPROVAL-2026-12-16`): runner 16 suite, unit test inventaris, dan komentar workflow; identik dengan diff yang direview.
+  - AP-A dan AP-B tidak berubah (Fn `b13ac06b…`).
+- **Security backlog:** SEC-04 (identitas session usang), SEC-05 (daftar akses fail-open), dan SEC-06 (cache otorisasi 120 detik) ditambahkan ke `docs/SECURITY-BACKLOG-SEC-01-03.md`.
+  - Ketiganya ditelusuri dari kode dan belum dikonfirmasi saat runtime.
+  - SEC-01 s.d. SEC-06 terbuka dan perlu direview sebelum deployment produksi berikutnya.
+  - Batch usulan: SEC-A (04–06) dan SEC-B (01–03).
+- **Menunggu:**
+  - `npm run test:unit` dan `run-ci.mjs` (penegakan pin);
+  - staging, commit, dan PR, masing-masing dengan izin;
+  - gate penuh (15 PASS, P1 NOT APPLICABLE) dan 16 suite dari clean checkout;
+  - CI hosted, review kontributor lain, UAT, dan pembaruan Notion.
+- Deployment produksi belum dilakukan.

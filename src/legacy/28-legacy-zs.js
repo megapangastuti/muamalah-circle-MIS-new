@@ -1064,8 +1064,61 @@ var qs = (a) => te(a) || qt(a) || (a.divKey === "finance" && a.level === "PIC"),
   Oa = (a, e) => te(a) || (a.level === "PIC" && a.divKey === e);
 async function Fa(a, e) {
   if (a.notionId) return a.notionId;
-  let i = (await ke(e).catch(() => [])).find((t) => t.email === a.email);
-  return i?.notionId ? i.notionId : e.userIdByEmail(a.notionEmail || i?.notionEmail || a.email);
+  let rows = await ke(e).catch(() => []),
+    i = rows.find((t) => t.email === a.email);
+  if (i?.notionId) return i.notionId;
+  let em = a.notionEmail || i?.notionEmail || a.email,
+    id = await e.userIdByEmail(em);
+  // MCFITUR-57 / REC-02C (owner decision D1, 16 Des 2026): GET /users lists workspace members only, so a guest (volunteer)
+  // is never found there. Only in that case, look the guest up among the Task Board assignees. The match is used for the
+  // current request only and is never written to "Akun Notion" (the Notion API has no conditional update, so an
+  // automatic write could overwrite a concurrent manual link). Manual links stay authoritative and are checked first.
+  id || (id = await mc57GuestId(e, a, rows, i, em).catch(() => null));
+  return id;
+}
+var MC57_AMBIG = "\0ambiguous";
+// MCFITUR-57: email -> Notion user id from the people properties of raw Task Board pages (server-side only). An email seen
+// with two different ids is marked ambiguous and never matched.
+function mc57PeopleMap(pages) {
+  let m = new Map();
+  for (let r of pages || [])
+    for (let p of Object.values(r?.properties || {}))
+      if (p?.type === "people")
+        for (let u of p.people || []) {
+          let k = le(u?.person?.email),
+            v = typeof u?.id == "string" ? x(u.id) : "";
+          if (!k || !v) continue;
+          let o = m.get(k);
+          o === void 0 ? m.set(k, v) : o !== v && m.set(k, MC57_AMBIG);
+        }
+  return m;
+}
+// REC-02C C4: the map is attached to the "vol-notion" value built by Ba(), so both share one lifetime (no separate cache).
+function mc57Attach(pages, list) {
+  return Object.defineProperty(list, "mc57Guests", { value: mc57PeopleMap(pages), enumerable: !1 });
+}
+// REC-02C C2/C4: one Task Board load at a time per isolate for guest lookups (isolate-local, not a distributed lock). A
+// cached "vol-notion" value always carries its map, so a missing map never triggers another full Ba() load.
+var mc57Pending = null;
+function mc57GuestMap(e) {
+  mc57Pending || (mc57Pending = Ba(e).finally(() => (mc57Pending = null)));
+  return mc57Pending.then((l) => l?.mc57Guests || null);
+}
+// REC-02C identity rules for a guest match. Trusted identity only: the session (Google login email, or the administrator-
+// configured "Email Notion") must still agree with the current Akses Website row; exact, unique match on both sides; fail
+// closed on anything ambiguous, conflicting or unverifiable (manual linking stays the way out).
+async function mc57GuestId(e, a, rows, i, em) {
+  if (te(a) || !i || te(i) || !i.active) return null; // Koordinator behaviour unchanged (/users only)
+  let k = le(em);
+  if (!k || le(i.notionEmail || i.email) !== k) return null; // session identity no longer matches the access row
+  if (rows.filter((r) => le(r.notionEmail || r.email) === k).length !== 1) return null; // two website accounts claim it
+  let map = await mc57GuestMap(e),
+    v = map && map.get(k);
+  if (!v || v === MC57_AMBIG) return null; // unmatched or ambiguous email
+  if (rows.some((r) => r !== i && r.notionId && x(r.notionId) === v)) return null; // id already linked to another account
+  let us = await e.listUsers().catch(() => null);
+  if (!Array.isArray(us) || us.some((u) => u && x(u.id) === v)) return null; // guests only; unverifiable -> no match
+  return v;
 }
 async function ke(a) {
   return a.cached("access-list", 120, async () => {

@@ -411,7 +411,9 @@ async function Ba(a) {
       s = n.results.map(J),
       u = t.results.map(J),
       o = (r) => (r && typeof r == "object" && "start" in r, r);
-    return i.results.map(J).map((r) => {
+    // MCFITUR-57 / REC-02C C4: the guest email -> Notion id map lives on this cached value (same lifetime as "vol-notion";
+    // non-enumerable, server-side only, never serialized to the browser).
+    return mc57Attach(n.results, i.results.map(J).map((r) => {
       let m = r.title,
         l = s.filter((d) => d.props.Event === m || (d.props.Proyek || []).map(x).includes(x(r.id))),
         w = l.filter((d) => /done|selesai/i.test(d.props.Status || "")).length,
@@ -451,7 +453,7 @@ async function Ba(a) {
         done: w,
         percent: l.length ? Math.round((w / l.length) * 100) : 0,
       };
-    });
+    }));
   });
 }
 async function ws(a, e, i, t, n, s, u, o, r) {
