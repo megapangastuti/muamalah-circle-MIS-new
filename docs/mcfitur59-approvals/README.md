@@ -6,6 +6,23 @@ Status: **USULAN — AP-A, AP-B, AP-C dan AP-E2 BELUM DITERAPKAN.**
 - Claude tidak menyetujui usulan sendiri; setiap `approval` diisi oleh pemilik / reviewer manusia.
 - Versi sebelumnya dari dokumen ini (Fn `26369a9a…`, pin `9c5583d3…`/`1f63a56e…`) **usang**, karena PF-4, endpoint kandidat dan base konkurensi mengubah Fn dan Worker.
 
+## Arsip paket persetujuan R-1
+
+Paket persetujuan R-1 dari `1c789a2` dan `922a01d` telah digantikan oleh usulan untuk kandidat Fn `650ba25d…`. Pemilik mengonfirmasi penolakan D5 bersama kontributor lain. Hapus dan pulihkan konten tetap khusus Koordinator.
+
+Penomoran dalam paket lama terbalik. Pada paket R-1, AP-E1 merujuk ke validator baca KV dan AP-E2 ke assertion MCFITUR-58. Pada paket saat ini, AP-E1 adalah pensiun terbatas assertion lama Repliz, sedangkan AP-E2 adalah perubahan validator baca KV yang masih menunggu persetujuan final.
+
+Keenam berkas berikut dipertahankan tanpa perubahan sebagai arsip. **Usulan dalam arsip ini tidak boleh diterapkan.**
+
+- `AP-A-historical-only.diff`
+- `AP-B-callsites.diff`
+- `AP-C-esbuild-pins.diff`
+- `AP-D-feature-suites.diff`
+- `AP-E1-notif-reads-validator.diff`
+- `AP-E2-mcfitur58-assertions.diff`
+
+Pin R-1 juga telah digantikan. AP-C menunggu otorisasi pin secara eksplisit dan verifikasi hosted CI Linux dan Windows beserta tahap compare. Mengembalikan pin checkpoint tidak menyelesaikan verifikasi tersebut.
+
 ## Kandidat final (working tree, 16 Des 2026, Windows, Node v24.14.0)
 
 | Identitas | Nilai |
