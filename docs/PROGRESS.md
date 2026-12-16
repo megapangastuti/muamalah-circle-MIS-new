@@ -2022,3 +2022,53 @@ No production deployment. Existing architecture constraints and deferred technic
 - Owner full gate (working tree): run `2026-12-15T153847617Z-19792`, Node v24.14.0, 773.7 s — 15 PASS, 0 FAIL, 0 NOT RUN, P1 NOT APPLICABLE, exit 0; historical 666/0/23, transition 56/56, equivalents 11/11, functional 34/34, polling 25/25, notification integrity 137/137, REL-01 26/26, runtime config 41/41; production Worker `2ea8fa4e…` (1,483,054 B).
 - CI decision (approved, no A12): `scripts/run-feature-suites.mjs` (`npm run test:features`; 14 explicit suites; fail closed; never rebuilds; checks the artifact against the successful verify-all report and fresh provenance) + step "Feature regression suites" after verify-all in the required job; unit tests `scripts/tests/rec02a-feature-suites.unit.test.mjs`. 15-stage gate contract unchanged.
 - Pending: runner/unit verification by the owner, clean-checkout verification, hosted CI, contributor review, browser and physical camera UAT. Details: `docs/REC-02A-PR64-INTEGRATION.md` §14.
+
+### 12 Des 2026 — MCFITUR-56 Salin dari event lain
+
+- **Permintaan pemilik:** cara memposting kegiatan berikutnya, karena satu proyek hanya punya satu event. Rancangan "Salin dari event lain" disetujui ("Setuju, kerjakan"); nomor 56 (53–55 tetap untuk tahap 3–5 rencana halaman event).
+- **Branch:** `feature/mcfitur-56-salin-event`, di atas `fix/mcfitur-52-halaman-event` `32c1a31` (PR MCFITUR-52 perlu di-merge lebih dulu).
+- **Server:** `POST /api/projects/:id/acara` menerima `copyFrom` + `copy` (`mc56Copy`): detail, pendaftaran, dan tiket (bawaan), prasyarat dan whitelist (opsional); tidak menyalin peserta, presensi, ulasan, sertifikat, sesi, link, dan batas waktu; hasil selalu Draf. Ditolak bila tujuan sudah punya peserta atau penyalin tidak mengelola proyek sumber. Tidak ada API atau kunci KV baru.
+- **Frontend (Fn):** blok `mc56*` sebelum blok MCFITUR-52; kartu **📋 Kegiatan berikutnya?** di beranda tab Event (pengelola, proyek tanpa peserta); popup pilih sumber dan bagian. Popup `v:"56"`; label versi `MCFITUR-56`.
+- **Tes:**
+  - `alat-uji/mcfitur56/test-salin-event.mjs` 5/5 PASS (62 pemeriksaan).
+  - Regresi 43..50 dan 52 PASS, unit 4/4. MCFITUR-51 4/5: kegagalan "banner Google Drive → thumbnail" sudah ada sebelum perubahan ini (terbukti di build `32c1a31`).
+  - verify-all macOS 9 PASS / 6 FAIL (H1, H3, H4, A4, A8, A9) / 1 N/A, sama dengan baseline; listener tetap 92.
+  - Smoke 83/0/2 dan 60/0/1 (TMPDIR di-resolve).
+  - Uji browser lokal sebagai Koordinator: salin event berhasil, Draf, sesi tidak ikut, sumber tidak berubah, kartu tersembunyi di proyek berpeserta.
+  - Artifact `9e25b652…`, 1.480.049 byte; Fn `1bd46607…` (perlu review).
+- **Status:** belum di-commit, belum di-push, belum di-deploy. AE-ASSET-Fn perlu review. Rincian: `docs/MCFITUR-56-SALIN-EVENT.md`.
+
+## 15 Des 2026 — REC-02B: integrasi PR #65 (MCFITUR-56 Salin Event) ke development
+
+**Status:** IMPLEMENTATION IN WORKING TREE — WAITING FOR OWNER VERIFICATION AND AP-A..AP-D APPROVAL (not committed)
+
+- Branch `fix/rec-02b-pr65-integration` dari `development` `40fe88b`; `git merge --no-ff --no-commit 5eb7c34` (commit asli PR #65, parent `32c1a31` sudah ancestor development). Branch PR #64/#65 tidak diubah.
+- Fn: dua merge 3-arah ter-decode independen, 0 konflik, identik; delta pernyataan = delta PR #65 (+53/−1). Kandidat `7e750e40…` (1.328.950 byte), ditulis dengan `scripts/asset-fn.mjs encode --write` (fragmen `88c79792…`). Fragmen 33: label `MCFITUR-56`.
+- D-1: `mc56Copy` membaca `proj:<sumber>` dengan `mc31MS` (strict). Suite MCFITUR-56 ditambah 9 skenario (isolasi data + otorisasi whitelist, cek artefak, 6 kasus baca sumber, mutan non-strict); pemeriksaan lama tidak diubah.
+- Keputusan owner P1–P5 diterapkan; usulan AP-A (Fn), AP-B (manifest 46 entri, +1 `T` POST di `mc56Open`), AP-C (pin esbuild, menunggu ukuran), AP-D (runner 14 → 15) di `docs/rec02b-approvals/`, belum aktif.
+- Claude tidak menjalankan build/tes. Rincian, risiko, UAT, rollback: `docs/REC-02B-PR65-INTEGRATION.md`.
+
+## 16 Des 2026 — REC-02B: privasi P1 dan keputusan K2 (whitelist tidak disalin)
+
+**Status:** K2 IMPLEMENTED IN WORKING TREE — WAITING FOR FOCUSED RE-VERIFICATION, AP-C RE-MEASUREMENT AND AP-A..AP-D APPROVAL (not committed)
+
+- **Bukti owner untuk kandidat lama (Fn `7e750e40…`, SUPERSEDED):** build PASS; MCFITUR-56 14/14, prasyarat strict 10/10, MCFITUR-51 5/5, MCFITUR-52 10/10, sesi presensi 8/8, dekoder QR 48/48 (semua exit 0); mutan non-strict terdeteksi; validator call site aktif 42/2 (BINDING + UNREVIEWED), usulan 43/1 (APPROVAL saja); build eksperimental PASS. Artefak: produksi `5c1fe3e9…` / 1.486.480, eksperimental `068d4608…` / 1.427.494. Node v24.14.0, esbuild 0.28.2, 40 fragmen.
+- **Privasi P1:** whitelist (email + nomor WA, maks. 2.000) dikirim mentah ke setiap anggota proyek dan Koordinator lewat `GET /api/projects/:id` dan `GET /api/projects/:id/acara`. Menyalinnya memperluas audiens ke anggota proyek tujuan. Aktivasi persetujuan ditahan.
+- **Keputusan owner K2:** salin konfigurasi, bukan data pribadi. K1 (cek keanggotaan) tidak dipilih karena audiens tetap bisa melebar sesudah anggota baru masuk; K3 (terima risiko) tidak dipilih karena data pihak ketiga berpindah ke audiens lebih luas.
+- **Perubahan K2:** `mc56Copy` tanpa `wl` di `MC56_PARTS`; permintaan `copy` yang memuat `wl` ditolak 400 sebelum sumber dibaca dan sebelum tulisan; whitelist tujuan tidak disentuh. Opsi whitelist dihapus dari dialog (`MC56_OPT`). Fn baru `b13ac06b…` (1.328.868 byte), ditulis dengan encoder `asset-fn.mjs`; delta dari `7e750e40…` hanya pernyataan `MC56_OPT`. Identitas call site `mc56Open` tidak berubah.
+- **Tes:** suite MCFITUR-56 diperbarui (asersi yang digantikan K2 diganti, bukan dihapus) + skenario `rec02b-k2-whitelist-never-copied`; harapan 15/15.
+- **Persetujuan:** AP-A/AP-B diperbarui ke `b13ac06b…`; AP-C lama superseded, perlu ukur ulang; AP-D tetap. Semua belum aktif.
+- **Security backlog (temuan lama, terpisah):** SEC-01 whitelist mentah, SEC-02 data pendaftar (termasuk kode tiket), SEC-03 penyaringan respons per peran → `docs/SECURITY-BACKLOG-SEC-01-03.md`, prioritas tinggi sebelum deployment produksi berikutnya.
+- **Catatan:** pembaruan `docs/REC-02B-PR65-INTEGRATION.md` untuk K2 ditolak oleh kontrol privasi sesi ini dan belum ditulis; isi K2 tercatat di entri ini dan di `docs/rec02b-approvals/README.md`.
+- **Menunggu:** tes terfokus kandidat K2, ukur ulang AP-C, persetujuan dan aktivasi AP-A s.d. AP-D, gate penuh, runner 15 suite, clean checkout, CI hosted, review kontributor, UAT.
+
+## 16 Des 2026 — REC-02B: verifikasi K2 dan aktivasi AP-A s.d. AP-D
+
+**Status:** APPROVALS ACTIVATED IN WORKING TREE — WAITING FOR UNIT TESTS, VALIDATOR, FULL GATE, 15-SUITE RUNNER, CLEAN CHECKOUT, HOSTED CI, REVIEW AND UAT (not committed)
+
+- **Verifikasi terfokus owner (K2):** identitas Fn PASS; build produksi PASS; MCFITUR-56 15/15; MCFITUR-52 10/10; mutan non-strict terdeteksi; validator aktif 42/2 (BINDING + UNREVIEWED), usulan 43/1 (APPROVAL saja); build eksperimental PASS. Node v24.14.0, esbuild 0.28.2, 40 fragmen.
+- **Identitas final K2:** Fn `b13ac06b…` / 1.328.868; produksi `713b1b6b…` / 1.486.762; eksperimental `3ed9e353…` / 1.427.523; fragmen 11/16/33 `0cf5618b…`/`003095cb…`/`3d8c211a…`. Identitas sebelum K2 (`7e750e40…`, `5c1fe3e9…`, `068d4608…`) superseded.
+- **K2:** salin konfigurasi, bukan data pribadi. Penyalinan whitelist tidak lagi didukung; whitelist proyek tujuan dipertahankan; pengelolaan whitelist mandiri tetap ada.
+- **Aktif:** AP-A (`reviewedAssets.Fn` → `b13ac06b…`, approval += REC-02B-AP-A-OWNER-APPROVAL-2026-12-16), AP-B (manifest 46 entri, entri `mc56Open>onsubmit` disetujui REC-02B-AP-B-OWNER-APPROVAL-2026-12-16), AP-C (pin produksi/eksperimental K2), AP-D (runner 15 suite + unit test + komentar workflow). Validator, asersi historis, dan kontrak gate 15 stage tidak diubah.
+- **Dokumen:** `docs/REC-02B-PR65-INTEGRATION.md` §13 dan `docs/MCFITUR-56-SALIN-EVENT.md` sekarang diperbarui (catatan "ditolak kontrol privasi" pada entri sebelumnya sudah teratasi).
+- **Menunggu:** `npm run test:unit`, validator call site (harapan 44/0), `esbuild/verify.mjs`, gate penuh (15 PASS, P1 NOT APPLICABLE), runner 15 suite, clean checkout, CI hosted, review kontributor, UAT. Security backlog SEC-01 s.d. SEC-03 tetap terbuka (`docs/SECURITY-BACKLOG-SEC-01-03.md`).
