@@ -2,7 +2,7 @@
   "about": "MCFITUR-59 AP-B PROPOSAL (NOT ACTIVE). Apply to alat-uji/rec01/proposal-d-callsites.json only after human approval: set candidateFn and append the five entries below (47 -> 52 entries). Identities were derived with --emit from the candidate Fn; entries 1-47 stay byte-identical. The approval fields are filled from the approver's message at activation; Claude does not write them.",
   "candidateFn": {
     "from": "862ae3cab010a8fded85e79d1487c2a6e572d48ea40d5f8cefd363b2688348cd",
-    "to": "26369a9ab4a47b2396e4ca6418cf203426bbcb36e8418f2b1e94667b5a82b6a1"
+    "to": "a6c8da5b2252c6ab90368ed9f07767cc42aa6ce9ddde792c7f5b1918caa57bad"
   },
   "validatorBeforeActivation": "42 PASS / 2 FAIL (BINDING candidateFn; UNREVIEWED x5) — no STALE entry",
   "entries": [

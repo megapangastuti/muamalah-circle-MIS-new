@@ -2292,3 +2292,11 @@ Status: **Ready for Review**. Branch `fix/sec-04-stale-session-identity` dari `d
   - Perbaikan: penanda diteruskan hanya bila baris asli terverifikasi. Penulisan tetap butuh `X-View-As-Edit`.
   - Tes dijalankan ulang di sesi ini: mcfitur59 23/23, mcfitur58 38/38.
   - Kandidat gabungan `worker-kandidat-MCFITUR-59+SEC-04-hapus-viewas.js`: sha256 `b1e8b42c…89eb5e976`, 1.475.921 byte. Kandidat sebelumnya dihapus. Belum ada commit.
+
+## 16 Des 2026 — MCFITUR-59 R-1: teks "Yang baru" v59 disesuaikan dengan D5
+
+- Keputusan pemilik (16 Des 2026, "Ya, ubah teksnya"): "(Hapus khusus Koordinator)" → "(Hapus untuk Koordinator, PIC Media, dan Staff Media)". Hanya teks; perilaku dan call site tidak berubah.
+- Fn `26369a9a…` → `a6c8da5b…`/1.309.343; `dist/worker.js` `b1e8b42c…` → `db086ae0…`/1.475.929. Pin esbuild (AP-C) dan paket AP-A/AP-B diukur ulang; rincian di `docs/mcfitur59-approvals/README.md` ("Bukti sesudah R-1").
+- Tes: mcfitur59 23/23, mcfitur58 38/38, unit 16/16, A3 31/0/0, validator AP-B usulan 43/1 (hanya referensi persetujuan), CI eksperimen lokal 6/6 (ditolak hanya platform).
+- Penyebab CI `verify-all` PR #83 gagal (A4, A9 T3.6e): AP-A dan AP-B belum diaktifkan. Butuh referensi persetujuan yang ditulis manusia; Claude tidak menulisnya.
+- Belum: commit/push, CI hosted pada commit baru, aktivasi AP-A/AP-B, review kontributor lain. **Deployment HOLD.**
