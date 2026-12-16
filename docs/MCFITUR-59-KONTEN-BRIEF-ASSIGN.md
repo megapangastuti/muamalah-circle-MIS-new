@@ -1,6 +1,6 @@
 # MCFITUR-59 — Kalender & Konten Sosmed: Caption/Brief, penugasan, dokumen & link tugas, tombol kartu, hapus Template & Repliz [MC-U07]
 
-Status teknis: **Ready for Testing** di repository (belum di-commit, belum di-push). Persetujuan aset frontend (AE-ASSET-Fn) dan review call site **belum** diberikan.
+Status teknis **Waiting for Approval**. Kandidat lokal telah direkonsiliasi di `9c7e070` dan belum di-push. AP-A, AP-B, AP-C, dan AP-E2 menunggu persetujuan final. Deployment **HOLD**.
 
 > **Addendum produksi (16 Des 2026, dilaporkan pemilik lewat sesi Claude lain; belum diverifikasi di sesi ini):**
 > - Pemilik men-deploy build gabungan **MCFITUR-59 + SEC-04** ke produksi:
@@ -8,7 +8,7 @@ Status teknis: **Ready for Testing** di repository (belum di-commit, belum di-pu
 >   - dibangun di salinan terpisah dari source MCFITUR-59 yang belum di-commit, ditambah perbaikan SEC-04 `Ei()` (2 baris di `src/legacy/26-legacy-Ss.js`, PR #81, branch `fix/sec-04-stale-session-identity`);
 >   - menurut laporan itu, suite SEC-04, MCFITUR-59, MCFITUR-58 dan MCFITUR-57 lulus pada artifact tersebut. MCFITUR-57 lulus 35/35 dengan versi tes yang sudah disesuaikan untuk SEC-04;
 >   - version ID Cloudflare **tidak dicatat**.
-> - **Kandidat terbaru (D5 final + perbaikan Lihat sebagai):**
+> - **Kandidat historis dengan D5 dan perbaikan Lihat sebagai:**
 >   - file `dist/siap-deploy/worker-kandidat-MCFITUR-59+SEC-04-hapus-viewas.js`, 1.475.921 byte, sha256 `b1e8b42c684d1b1c6fc10daaff219f09684f106fc3d85d50a2f8b1c89eb5e976`;
 >   - menurut sesi lain, semua suite lulus;
 >   - kandidat sebelumnya sudah dihapus; status deploy kandidat ini belum dilaporkan.
@@ -20,7 +20,9 @@ Status teknis: **Ready for Testing** di repository (belum di-commit, belum di-pu
 - Halaman: `#/konten` (**Kalender & Konten Sosmed**, [MC-U07]).
 - Branch: `feature/mcfitur-59-konten-brief-assign`, dibuat dari `development` `7f1b16a`. `development` di remote sekarang `59eee9c` (PR #79, hanya dokumentasi). Sinkronisasi ke branch ini dilakukan dengan merge, setelah ada persetujuan.
 
-## Permintaan dan keputusan pemilik (16 Des 2026)
+## Riwayat permintaan dan keputusan awal (16 Des 2026)
+
+Keputusan D2 dan D5 di bawah merupakan riwayat. Kebijakan kandidat saat ini tercatat pada [Final correction batch PR #83](#final-correction-batch-pr-83-16-des-2026--keputusan-pemilik-diterapkan).
 
 Permintaan:
 - tambah brief (Caption diganti nama menjadi Caption/Brief);
@@ -219,17 +221,27 @@ Menurut addendum di atas, produksi mungkin menjalankan `111ecc10…`, `be7f3cf7�
 
 ## Final correction batch PR #83 (16 Des 2026) — keputusan pemilik diterapkan
 
-Bagian ini **menggantikan** "Keputusan terbuka" di bagian sebelumnya. Belum ada commit. AP-A, AP-B, AP-C dan AP-E2 masih menunggu persetujuan (`docs/mcfitur59-approvals/README.md`).
+Bagian ini mencatat kebijakan kandidat yang dipertahankan pada rekonsiliasi lokal `9c7e070`. AP-A, AP-B, AP-C, dan AP-E2 masih menunggu persetujuan. [Paket usulan](mcfitur59-approvals/README.md)
 
 ### Keputusan pemilik yang diterapkan
-- Penugas: hanya **Koordinator terverifikasi** dan **PIC Media terverifikasi** (`mcAclOk`, PF-3). Admin yang hanya ada di `ADMIN_EMAILS` tidak bisa menugaskan.
-- Target: hanya PIC/Staff **aktif divisi Media** (`mc59Targets`, `Xe(divisi).key === "media"`). Penugasan lintas divisi ditolak (400).
+- Alur penugasan khusus mengizinkan **Koordinator terverifikasi** dan **PIC Media terverifikasi** (`mcAclOk`, PF-3). Admin yang hanya ada di `ADMIN_EMAILS` tidak memiliki izin pada alur ini.
+- Picker dan endpoint penugasan khusus membatasi target ke PIC/Staff **aktif divisi Media** (`mc59Targets`, `Xe(divisi).key === "media"`). Target lintas divisi ditolak dengan HTTP 400.
 - Staff, Pembina dan Volunteer tidak bisa menugaskan atau membaca daftar kandidat (403).
 - Hapus/pulihkan hanya oleh Koordinator (`qi()` sama persis dengan development). Topics tetap ditangguhkan.
-- Notifikasi:
-  - hanya untuk penerima baru, dan hanya setelah penulisan Assignee berhasil;
-  - kegagalan tidak membatalkan penugasan dan tidak di-retry;
-  - kegagalan dapat diamati tanpa PII: respons `notifyFailed` (jumlah), pesan di UI, log hitungan `Q()`/`mc35Report` (dan log `MCFITUR-59 notifikasi penugasan gagal` berisi jumlah penerima saja).
+- Percobaan notifikasi dilakukan setelah penulisan Assignee berhasil, untuk penerima baru dengan penugas dikecualikan. Kegagalan tidak membatalkan penugasan dan percobaan yang hasilnya ambigu tidak diulang.
+- `notifyFailed` menghitung penerima yang tidak tercatat berhasil pada riwayat **in-app**, yaitu jumlah penerima setelah mengecualikan penugas dikurangi nilai `Q().ok`, dengan hasil minimum nol. Jika ringkasan sukses tidak tersedia, termasuk saat KV absen atau `Q()` melempar error, nilai sukses dianggap nol. Hitungan ini tidak mengukur status push, digest/email, atau apakah pengguna menerima atau membaca notifikasi. Respons, pesan UI, dan log hitungan memberi informasi kegagalan tanpa PII.
+
+### Batas otorisasi penugasan (M-1)
+
+Kebijakan Media-only, verifikasi `mcAclOk`, pemeriksaan `base`, dan notifikasi penugasan berlaku pada `POST /api/konten/<id>/assign`. `GET /api/konten/kandidat` memakai otorisasi yang sama dan hanya mengembalikan kandidat yang memenuhi syarat. Rute generik mengikuti izin dan serialisasi REC-02D yang sudah ada.
+
+| Rute generik | Perilaku yang dipertahankan |
+|---|---|
+| `PATCH /api/rows/<id>` | Koordinator/PIC yang lolos pemeriksaan izin generik dapat mengubah `Assignee`. Jalur ini tidak memakai syarat `mcAclOk` khusus penugasan. Allowlist REC-02D tetap mencegah Staff Media mengubah `Assignee`. |
+| `POST /api/db/<Content>/rows` | Create memakai `ya()` dan mempertahankan create dengan `Assignee` untuk level Media yang diizinkan oleh REC-02D. |
+| `POST /api/db/<Content>/import` | Impor memakai izin tulis generik untuk Koordinator/PIC dan serializer properti Notion. |
+
+Ketiga rute menggunakan serializer `people` generik dan tidak menerapkan filter target Media, pemeriksaan `base`, atau notifikasi penugasan khusus. Menjadikan batas Media-only sebagai aturan global memerlukan keputusan keamanan dan desain terpisah dari pemilik karena mengubah kontrak REC-02D. [Kode rute generik](../src/legacy/31-legacy-Zo.js#L275) · [Cakupan REC-02D](REC-02D-PR68-INTEGRATION.md)
 
 ### Perubahan produksi batch ini
 - `28-legacy-zs.js`:
@@ -268,13 +280,12 @@ Itu desain ulang REC-02D, sehingga **tidak diterapkan**. Staff tetap hanya melih
 
 **Usulan mitigasi file yatim (belum diterapkan):** laporan berkala hanya-baca (mis. di Pusat Kendali), berisi file di folder Drive media yang tidak dirujuk oleh kolom `Dokumen & Link Tugas` mana pun dan lebih tua dari N hari. Laporan ini ditinjau manusia; tanpa penghapusan otomatis.
 
-### Konkurensi penugasan
+### Form basi dan konkurensi penugasan
 - Semantik penggantian penuh dinyatakan di UI.
-- Pemeriksaan `base` menolak form basi (409) dan penyimpanan kedua dari dua form yang dibuka bersamaan (diuji).
-- **Risiko sisa:** Notion tidak punya update bersyarat. Perubahan Assignee di antara `getPage` dan `updatePage` dalam satu request (jendela milidetik), atau edit langsung di Notion pada saat itu, tetap bisa tertimpa.
-- Tidak ada lock, retry, atau infrastruktur baru.
+- Pemeriksaan `base` mengembalikan HTTP 409 tanpa penulisan saat nilai `Assignee` yang dibaca sudah berbeda. Tes `staleBase` dan `raceSecond` menyimpan secara **berurutan**. Penyimpanan kedua membaca hasil penyimpanan pertama dan ditolak. Tes tersebut tidak menjalankan dua request bersamaan. [Tes penolakan form basi](../alat-uji/mcfitur59/test-konten-assign.mjs#L260)
+- Pembacaan `getPage` dan penulisan `updatePage` merupakan operasi terpisah. Dua request dapat membaca nilai `base` yang sama sebelum salah satunya menulis, sehingga keduanya dapat berhasil dan mengirim notifikasi berdasarkan bacaan masing-masing. Penulisan terakhir menentukan isi akhir. Perubahan langsung di Notion pada jendela yang sama juga dapat tertimpa. [Kode penugasan](../src/legacy/28-legacy-zs.js#L1218)
 
-### Pengujian (Windows, Node v24.14.0, mock saja)
+### Riwayat pengujian sebelum koreksi M-2 (Windows, Node v24.14.0, mock saja)
 | Uji | Hasil |
 |---|---|
 | mcfitur59 | **37/37 PASS**: 14 skenario server, frontend 22 cek, docs-url-security 12 cek, versi, 21 mutan semua terdeteksi (termasuk `docs-url-unsanitised`, `cross-division-pickable`, `candidates-without-auth`, `no-base-check`, `notify-failure-hidden`) |
@@ -292,7 +303,21 @@ Full verify-all belum dijalankan; menunggu AP-A/B/C/E2.
 ### Identitas kandidat final
 - Fn `650ba25d1e85f8e4b799cf5e842726ad0c2e50a798c2c892a9191cdf174c62f6` (1.309.556 byte)
 - Worker `3c1c5cc80265d61ee12e5e21b6e8d2148c6b83f8636bc5d947d74e7ad39b557c` (1.478.405 byte)
-- esbuild `67b2c126d10bf60ddc74e3e5d59cfa4bdc7a8e64e750329dfac2c6e4c86320c7` (1.413.832 byte)
+- Bundle eksperimental Windows `67b2c126d10bf60ddc74e3e5d59cfa4bdc7a8e64e750329dfac2c6e4c86320c7` (1.413.832 byte). Otorisasi pin AP-C dan bukti build hosted Linux/Windows beserta tahap compare masih tertunda.
+
+### Risiko sisa dan keputusan lanjutan
+
+- **Izin dan konkurensi.** Jalur generik tetap memiliki aturan REC-02D sendiri. Pemeriksaan form basi pada alur khusus hanya menolak perubahan yang sudah terlihat saat membaca. Setiap usulan pengetatan global atau koordinasi penulisan perlu ditinjau terpisah.
+- **Dokumen dan privasi.** Unggahan tetap memakai izin divisi dengan batas 25 MB dan tanpa filter jenis file. Simpan yang gagal atau dibatalkan dapat meninggalkan file yatim. Pemilik dapat meninjau usulan laporan file yatim baca-saja. Minimisasi data pada picker khusus tidak mengubah `/api/members`, yang masih mengembalikan nomor WhatsApp untuk konsumen lain. Tautan relatif terhadap protokol (`//host`) masih diizinkan oleh sanitizer lama.
+- **Backlog keamanan.** PF-3 melindungi alur khusus dan REC-02D membatasi izin Staff terverifikasi. Status SEC-01 sampai SEC-06 tetap mengikuti backlog, termasuk risiko di jalur lain dan cache otorisasi. [Backlog keamanan](SECURITY-BACKLOG-SEC-01-03.md)
 
 ### Produksi
-Version ID aktif belum dikonfirmasi pemilik. Bila build `be7f3cf7…` atau `b1e8b42c…` aktif, perluasan D5 (PIC/Staff Media bisa menghapus/memulihkan) sedang berlaku di produksi. Deployment tetap HOLD.
+Version ID Cloudflare aktif belum dikonfirmasi. Build historis `be7f3cf7…` dan `b1e8b42c…` memuat perluasan D5. Kebijakan izin pada deployment aktif menunggu verifikasi identitas versinya. Deployment tetap **HOLD**.
+
+### Review terarah AP-E2 dan kebijakan validasi (16 Des 2026, Batch C ditutup)
+- Review teknis terarah atas koreksi AP-E2 memberi verdict **APPROVE WITH NON-BLOCKING NOTES**. Temuan teknis M-2 (kredit penghapusan baca diberikan karena string deklarasi `nr` tidak ada) dinyatakan **selesai secara teknis**. Verdict ini bukan persetujuan final pemilik; AP-A, AP-B, AP-C, dan AP-E2 tetap menunggu otorisasi.
+- **C-1, diakui pemilik (opsi A):** atribusi situs baca KV berlaku untuk semua kandidat, termasuk yang tidak mengklaim kredit. Perubahan format, nama, atau letak pada situs baca yang dilindungi dapat menggagalkan A4/A9 walaupun perilaku runtime setara, dan memerlukan pembaruan validator atau kebijakan atribusi yang direview secara eksplisit. Ini kebijakan validasi legacy yang disengaja untuk rilis ini, bukan penghalang modernisasi. Strategi validasi yang sadar refactoring akan dievaluasi terpisah saat perencanaan modernisasi; tidak ada milestone baru yang dimulai.
+- **C-2 dan C-3** dicatat sebagai keterbatasan analisis statis yang diketahui, bukan jaminan baru dan bukan kerentanan yang sudah diselesaikan. C-2: akses KV tersembunyi (template literal, `Reflect.get`, konkatenasi kunci, helper cache) tidak terlihat oleh validator sumber, sama seperti sebelum koreksi. C-3: perpindahan baca di dalam fungsi yang sama dengan baris dan kolom identik tidak terdeteksi. Tidak ada perbaikan opsional yang diterapkan.
+- Risiko sisa di atas (rute generik REC-02D, konkurensi non-atomik, cakupan `notifyFailed`, unggahan dan file yatim, backlog SEC, identitas Cloudflare aktif) tetap berlaku.
+- Paket persetujuan final dan perintah verifikasi manual: [Batch D](mcfitur59-approvals/BATCH-D-FINAL-APPROVAL.md).
+- **Batch D (16 Des 2026):** pemilik menyetujui AP-A, AP-B, AP-E1, dan AP-E2, serta mengotorisasi pembaruan pin AP-C. Semuanya diterapkan di working tree dan belum di-commit. Verifikasi hosted AP-C, verifikasi lokal penuh, dan otorisasi rilis masih tertunda. Rincian dan referensi ada di [Batch D](mcfitur59-approvals/BATCH-D-FINAL-APPROVAL.md).

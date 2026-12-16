@@ -2320,3 +2320,40 @@ Status: **Ready for Review**. Branch `fix/sec-04-stale-session-identity` dari `d
 
 - Riwayat R-1 tetap dicatat. Keputusan R-1 mengenai D5 telah digantikan setelah pemilik mengonfirmasi penolakan D5 bersama kontributor lain. Hapus dan pulihkan konten tetap khusus Koordinator.
 - Kandidat yang dipertahankan berasal dari checkpoint `9fcddbb` dengan Fn `650ba25d…` dan Worker `3c1c5cc8…`. Paket persetujuan R-1 diarsipkan. AP-A, AP-B, AP-C, dan AP-E2 masih menunggu persetujuan final. Deployment tetap **HOLD**.
+
+## 16 Des 2026 — MCFITUR-59 Batch B/C (PR #83)
+
+- Baseline rekonsiliasi lokal `9c7e070`. Koreksi usulan AP-E2 mengatribusikan baca langsung berdasarkan fungsi, baris, kolom, dan jumlah kemunculan. Kredit `nr` mensyaratkan hilangnya situs referensi yang tepat. Baca lain, penggunaan binding baru yang tidak teratribusi, atau hasil scan yang ambigu menolak kredit. Pemeriksaan Qn, strict-key, dan anggaran baca tetap berlaku.
+- Dokumentasi membatasi aturan Media-only ke endpoint penugasan khusus, membedakan tes form basi berurutan dari konkurensi, dan mencatat bahwa `notifyFailed` hanya menghitung riwayat in-app. Paket R-1 tetap superseded, keenam arsip tetap utuh, dan penomoran AP-E1/AP-E2 tercatat. Kontrak generik REC-02D, PF-1 sampai PF-4, dan hapus/pulihkan khusus Koordinator tetap berlaku pada kandidat.
+- Build menghasilkan Fn `650ba25d…` dan Worker `3c1c5cc8…`. Bundle eksperimental Windows direproduksi sebagai `67b2c126…` tanpa mengubah pin. A6 lulus 101 assertion tanpa perubahan baseline. A10 lulus 137/137 skenario, 571/571 cek, dan 63/63 assertion sumber daya. Legacy `test` 172 lulus, satu gagal (HC02/AP-A), sembilan dilewati. Equivalent call site masih menunggu AP-B.
+- Transition versi akhir mencatat 55 lulus dan satu gagal (T3.6e menunggu AP-B). T3.16 menolak 29/29 mutan dengan alasannya, menerima tiga kontrol sumber, dan lulus 19/19 cek runtime pada kandidat. Hasil dan batas atribusi didokumentasikan di `docs/mcfitur59-approvals/README.md`.
+- Sumber produksi, registri persetujuan, pin, arsip, dan backup dipertahankan. AP-A, AP-B, AP-C, dan AP-E2 menunggu persetujuan final. AP-C juga menunggu bukti hosted Linux/Windows beserta tahap compare. Identitas deployment Cloudflare aktif belum diverifikasi. Deployment tetap **HOLD**.
+
+## 16 Des 2026 — MCFITUR-59 Batch C ditutup, Batch D disiapkan (PR #83)
+
+- Review teknis terarah AP-E2: **APPROVE WITH NON-BLOCKING NOTES**. M-2 selesai secara teknis. Verdict review bukan persetujuan pemilik.
+- Pemilik mengakui C-1 (opsi A): atribusi situs baca KV yang lebih ketat berlaku untuk semua kandidat, dan perubahan pada situs baca yang dilindungi butuh pembaruan validator yang direview. Validasi yang sadar refactoring dievaluasi terpisah saat perencanaan modernisasi. C-2 dan C-3 dicatat sebagai keterbatasan analisis statis; tidak ada perbaikan opsional.
+- Paket persetujuan final gabungan AP-A sampai AP-E2, keputusan pemilik yang tersisa, perintah verifikasi PowerShell, dan blocker rilis: `docs/mcfitur59-approvals/BATCH-D-FINAL-APPROVAL.md`. README paket persetujuan diperbarui: konfirmasi D5 dari kontributor lain dicatat sebagai belum tercatat, bukan terkonfirmasi.
+- Identitas diverifikasi tanpa perubahan sumber: Fn `650ba25d1e85f8e4b799cf5e842726ad0c2e50a798c2c892a9191cdf174c62f6`, Worker `3c1c5cc80265d61ee12e5e21b6e8d2148c6b83f8636bc5d947d74e7ad39b557c`, bundle eksperimental Windows lokal `67b2c126d10bf60ddc74e3e5d59cfa4bdc7a8e64e750329dfac2c6e4c86320c7`.
+- Tidak diubah: sumber produksi, validator AP-E2, mutan, dependensi, registri persetujuan, pin bukti, arsip R-1. Belum commit atau push; regresi penuh belum dijalankan. Deployment **HOLD**.
+
+## 16 Des 2026 — MCFITUR-59 Batch D: persetujuan pemilik diterapkan (PR #83)
+
+- Persetujuan pemilik diterapkan di working tree (belum di-commit):
+  - AP-A `MCFITUR-59-AP-A-OWNER-APPROVAL-2026-12-16`: hanya deklarasi HC02 di `historical-only.json`, `reviewedAssets.Fn` → `650ba25d…`;
+  - AP-B `MCFITUR-59-AP-B-OWNER-APPROVAL-2026-12-16`: entri 48–52 dan `candidateFn` → `650ba25d…`, entri 1–47 tetap;
+  - AP-C `MCFITUR-59-AP-C-PIN-AUTHORIZATION-2026-12-16`: pin `EXPECTED` → `3c1c5cc8…`/1.478.405 dan `67b2c126…`/1.413.832, verifikasi hosted tertunda;
+  - AP-E1 `MCFITUR-59-AP-E1-OWNER-APPROVAL-2026-12-16`: menggantikan referensi lama buatan Claude di komentar tes;
+  - AP-E2 `MCFITUR-59-AP-E2-OWNER-APPROVAL-2026-12-16`: komentar referensi saja, logika validator dan mutan tidak berubah.
+- AP-D tetap 19 suite, tidak diubah. Arsip R-1 tetap byte demi byte. D5 dan freeze kolaborasi belum terkonfirmasi oleh kontributor lain.
+- Hanya pemeriksaan integritas terarah yang dijalankan. Build penuh, unit test, `verify-all`, 19 suite, `run-ci.mjs`, dan CI hosted belum dijalankan. Commit, push, dan deployment belum diotorisasi (HOLD).
+
+## 16 Des 2026 — MCFITUR-59 verifikasi lokal final dan commit lokal (PR #83)
+
+- Verifikasi lokal pada HEAD `9c7e070` + 11 perubahan persetujuan (Windows, Node v24.14.0):
+  - `verify-all` run `2026-12-16T105832061Z-18984`: 15 PASS, 0 FAIL, 0 NOT RUN, P1 NOT APPLICABLE. A4 548 + 19 divergensi terdeklarasi / 0 gagal, equivalents 11/11; A6 101 assertion; A9 56/56; A10 137/137. Bukti: `alat-uji/mcfitur34/work/verify-all.json`.
+  - Unit test 16/16 dan 19/19 feature suite, dijalankan ulang oleh Claude karena runner tidak menyimpan laporan. Log disimpan di `E:\project\backup-mcfitur59-20261216\evidence-20261216\`.
+  - Bukti esbuild lokal Windows `run-ci.mjs` run `local-c976fcdbf6a4fc94877a89b2a0af7e9b`: 6 langkah PASS (`tmp/esbuild-poc/mc42a-evidence.json`).
+  - Identitas: Fn `650ba25d1e85f8e4b799cf5e842726ad0c2e50a798c2c892a9191cdf174c62f6` (1.309.556), Worker `3c1c5cc80265d61ee12e5e21b6e8d2148c6b83f8636bc5d947d74e7ad39b557c` (1.478.405), eksperimental `67b2c126d10bf60ddc74e3e5d59cfa4bdc7a8e64e750329dfac2c6e4c86320c7` (1.413.832).
+- Pemilik meminta kontributor lain membekukan pengembangan sampai pemilik mengumumkan integrasi MCFITUR-59 selesai. Pengakuan kontributor belum tercatat. Persetujuan D5 oleh kontributor tetap keputusan terpisah dan belum tercatat.
+- Commit lokal diizinkan pemilik. Push, CI hosted (termasuk AP-C Linux/Windows/compare), review PR manusia, dan identitas deployment Cloudflare masih tertunda. Deployment **HOLD**.

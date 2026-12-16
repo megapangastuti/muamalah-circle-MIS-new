@@ -394,7 +394,7 @@ function frontendChecks(app) {
     [has('Pe(c("#rf"),$.me.user.divKey||""),mc58Lock(c("#rf"),a,e),mc58Links(c("#rf"),a),') && fn("mc58Lock").includes("if(!f||!row||!db||!Array.isArray(db.mc58Lock)") && fn("mc58Lock").includes("i.disabled=!0"), FE.lockCall],
     [fn("mc58Links").includes("if(!w||!hc||hc.disabled)return;"), "extra-links editor not offered for a locked (lainnya) field"],
     [has("mc58Show(e,I,v)") && has("data-sh58") && has("#/konten?id="), "detail: copy-link button with #/konten?id= deep link"],
-    // MCFITUR-59 AP-E1 (owner approval 16-12-2026, PR #83 final correction batch): the Repliz scheduling button (gs) was
+    // MCFITUR-59 AP-E1 (MCFITUR-59-AP-E1-OWNER-APPROVAL-2026-12-16): the Repliz scheduling button (gs) was
     // removed with the whole Repliz integration (owner decision D4), so "Repliz scheduling takes the extra final links"
     // can no longer hold; this replacement requires that no Repliz scheduling path is left.
     [!has("Jadwalkan via Repliz") && !has("repliz/call") && !has("async function gs("), "Repliz scheduling removed (MCFITUR-59)"],

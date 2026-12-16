@@ -1,14 +1,25 @@
-# MCFITUR-59 (PR #83) — usulan persetujuan untuk kandidat FINAL
+# MCFITUR-59 (PR #83) — persetujuan untuk kandidat FINAL
 
-Status: **USULAN — AP-A, AP-B, AP-C dan AP-E2 BELUM DITERAPKAN.**
-- Registri, digest, manifest dan pin yang menjadi objek AP-A/B/C/E2 tidak diubah oleh batch ini. Kode validator E2 sudah ada di branch sejak commit `91da269`; batch ini hanya menambah mutan relokasinya.
-- AP-D dan AP-E1 sudah disetujui pemilik dan diterapkan.
+Status (16 Des 2026): **persetujuan pemilik diterapkan dan verifikasi lokal penuh lulus** (`verify-all` run `2026-12-16T105832061Z-18984`: 15 PASS, P1 NOT APPLICABLE; unit test 16/16; 19/19 feature suite; bukti esbuild lokal Windows `local-c976fcdbf6a4fc94877a89b2a0af7e9b`). Rincian bukti ada di [Batch D](BATCH-D-FINAL-APPROVAL.md). CI hosted (termasuk AP-C Linux/Windows/compare) belum dijalankan. Freeze pengembangan diminta pemilik; pengakuan kontributor dan konfirmasi D5 belum tercatat. Push, rilis, dan deployment **belum diotorisasi** (HOLD).
+
+| AP | Keputusan pemilik | Referensi pemilik | Diterapkan di |
+|---|---|---|---|
+| AP-A | Disetujui | `MCFITUR-59-AP-A-OWNER-APPROVAL-2026-12-16` | `alat-uji/mcfitur34/historical-only.json` (deklarasi HC02 saja) |
+| AP-B | Disetujui | `MCFITUR-59-AP-B-OWNER-APPROVAL-2026-12-16` | `alat-uji/rec01/proposal-d-callsites.json` (entri 48–52, `candidateFn`, `note`) |
+| AP-C | Pembaruan pin diotorisasi; **verifikasi hosted tertunda** | `MCFITUR-59-AP-C-PIN-AUTHORIZATION-2026-12-16` | `scripts/experiments/esbuild/evidence.mjs` (`EXPECTED`) |
+| AP-D | Disetujui sebelumnya, tidak berubah | — | 19 suite di `scripts/run-feature-suites.mjs` |
+| AP-E1 | Disetujui | `MCFITUR-59-AP-E1-OWNER-APPROVAL-2026-12-16` | komentar `alat-uji/mcfitur58/test-kalender-konten.mjs:397` |
+| AP-E2 | Disetujui | `MCFITUR-59-AP-E2-OWNER-APPROVAL-2026-12-16` | komentar `alat-uji/mcfitur34/active-equivalents.mjs:224` |
+
+- Batch D (16 Des 2026): paket persetujuan final gabungan, keputusan pemilik yang masih diperlukan, perintah verifikasi manual, dan blocker rilis ada di [BATCH-D-FINAL-APPROVAL.md](BATCH-D-FINAL-APPROVAL.md). Review teknis terarah AP-E2 memberi verdict **APPROVE WITH NON-BLOCKING NOTES**. Verdict review teknis bukan persetujuan pemilik.
+- Batch B/C memperbarui rancangan validator AP-E2 dan uji mutasinya. Registri final, digest, manifest call site, dan pin eksperimental baru diubah pada penerapan persetujuan Batch D di atas.
+- AP-D tetap diterapkan. Pensiun assertion AP-E1 tetap sempit; referensi yang sebelumnya ditulis Claude di komentar tes sudah diganti dengan referensi pemilik.
 - Claude tidak menyetujui usulan sendiri; setiap `approval` diisi oleh pemilik / reviewer manusia.
 - Versi sebelumnya dari dokumen ini (Fn `26369a9a…`, pin `9c5583d3…`/`1f63a56e…`) **usang**, karena PF-4, endpoint kandidat dan base konkurensi mengubah Fn dan Worker.
 
 ## Arsip paket persetujuan R-1
 
-Paket persetujuan R-1 dari `1c789a2` dan `922a01d` telah digantikan oleh usulan untuk kandidat Fn `650ba25d…`. Pemilik mengonfirmasi penolakan D5 bersama kontributor lain. Hapus dan pulihkan konten tetap khusus Koordinator.
+Paket persetujuan R-1 dari `1c789a2` dan `922a01d` telah digantikan oleh usulan untuk kandidat Fn `650ba25d…`. Pemilik menyatakan D5 ditolak, sehingga hapus dan pulihkan konten tetap khusus Koordinator. Konfirmasi keputusan itu dari kontributor lain belum tercatat di repository atau di PR #83 (belum ada komentar atau review per 16 Des 2026), jadi masih menjadi blocker rilis.
 
 Penomoran dalam paket lama terbalik. Pada paket R-1, AP-E1 merujuk ke validator baca KV dan AP-E2 ke assertion MCFITUR-58. Pada paket saat ini, AP-E1 adalah pensiun terbatas assertion lama Repliz, sedangkan AP-E2 adalah perubahan validator baca KV yang masih menunggu persetujuan final.
 
@@ -20,6 +31,8 @@ Keenam berkas berikut dipertahankan tanpa perubahan sebagai arsip. **Usulan dala
 - `AP-D-feature-suites.diff`
 - `AP-E1-notif-reads-validator.diff`
 - `AP-E2-mcfitur58-assertions.diff`
+
+Empat baris konteks patch dengan spasi di ujung dipertahankan byte demi byte sesuai pengecualian arsip yang disetujui pemilik. Cakupannya hanya `AP-C-esbuild-pins.diff:7`, `AP-D-feature-suites.diff:8`, `AP-D-feature-suites.diff:36`, dan `AP-E2-mcfitur58-assertions.diff:15`.
 
 Pin R-1 juga telah digantikan. AP-C menunggu otorisasi pin secara eksplisit dan verifikasi hosted CI Linux dan Windows beserta tahap compare. Mengembalikan pin checkpoint tidak menyelesaikan verifikasi tersebut.
 
@@ -44,7 +57,7 @@ Perubahan sumber apa pun setelah ini membatalkan ketiga identitas tersebut.
 - `T("rows/"+N(e.id),{method:"PATCH",…})` `12e9cf06…` (ke>onsubmit, guard `await `). Direlokasi.
 - `T("db/"+N(a.id)+"/rows",{method:"POST",form:d})` `dfb83c26…` (ke>onsubmit, guard `else await `). Direlokasi.
 
-**Ditambahkan (entri 48–52, belum direview):**
+**Ditambahkan (entri 48–52, disetujui `MCFITUR-59-AP-B-OWNER-APPROVAL-2026-12-16`):**
 
 | # | Identity | Call | Owner | Jenis |
 |---|---|---|---|---|
@@ -54,7 +67,7 @@ Perubahan sumber apa pun setelah ini membatalkan ketiga identitas tersebut.
 | 51 | `245167ef36fbc6736c48aa914043497a7268ea1afab1846c1278be55c8d692d8` | `T("konten/kandidat")` | mc59Pick>onclick (label heuristik; dijalankan saat form dirender) | baru (menggantikan `T("members")` `b414b21e…` di kandidat 91da269) |
 | 52 | `26cb4de6fbcf303f7c0ab3896de10e6b95c79370dba7aab77c24ba1c0b302fa7` | ``T(`konten/${N(id)}/assign`,{method:"POST",body:{emails:now,base:st.base}})`` | mc59After | baru (body kini membawa `base`; menggantikan `32b7b2b7…`) |
 
-## AP-A — `reviewedAssets.Fn`
+## AP-A — `reviewedAssets.Fn` (DISETUJUI, diterapkan: `MCFITUR-59-AP-A-OWNER-APPROVAL-2026-12-16`)
 
 File: `alat-uji/mcfitur34/historical-only.json`, deklarasi suite `test`, pola HC02.
 
@@ -72,7 +85,7 @@ File: `alat-uji/mcfitur34/historical-only.json`, deklarasi suite `test`, pola HC
   - modul, menu, label dan Panduan Repliz dihapus; `#/repliz` → `mc23Moved`.
   - Tidak ada perubahan statement lain.
 
-## AP-B — manifest call site
+## AP-B — manifest call site (DISETUJUI, diterapkan: `MCFITUR-59-AP-B-OWNER-APPROVAL-2026-12-16`)
 
 File: `alat-uji/rec01/proposal-d-callsites.json`. Entri persis (lengkap dengan metadata) ada di `AP-B-callsite-proposal.json`.
 
@@ -91,7 +104,7 @@ Bukti (simulasi pada Fn final):
 - 7 mutan semantik T3.6e → semuanya ditolak karena alasan spesifik masing-masing, tanpa BINDING;
 - tidak ada ekstraksi yang gagal.
 
-## AP-C — pin esbuild (`scripts/experiments/esbuild/evidence.mjs`, `EXPECTED`)
+## AP-C — pin esbuild (`scripts/experiments/esbuild/evidence.mjs`, `EXPECTED`) (pin DIOTORISASI dan diterapkan: `MCFITUR-59-AP-C-PIN-AUTHORIZATION-2026-12-16`; verifikasi hosted Linux/Windows/compare TERTUNDA)
 
 ```diff
 - production: { sha256: 'b1e8b42c684d1b1c6fc10daaff219f09684f106fc3d85d50a2f8b1c89eb5e976', bytes: 1475921 },
@@ -100,8 +113,8 @@ Bukti (simulasi pada Fn final):
 + experimental: { sha256: '67b2c126d10bf60ddc74e3e5d59cfa4bdc7a8e64e750329dfac2c6e4c86320c7', bytes: 1413832 }
 ```
 
-- Diukur lokal di Windows, Node v24.14.0 (sama dengan pin `node`).
-- Bukti yang masih dibutuhkan: workflow `esbuild experimental` hijau di Linux dan Windows (beserta compare) pada commit yang memuat pin ini.
+- Identitas calon bundle diukur lokal di Windows dengan Node v24.14.0 dan esbuild 0.28.2. Otorisasi pemilik untuk mengganti pin AP-C tetap tertunda.
+- Verifikasi AP-C memerlukan build hosted Linux dan Windows serta tahap compare pada commit yang memuat pin yang diotorisasi. Status CI R-1 merujuk pada kandidat yang sudah digantikan.
 
 ## AP-D — suite wajib MCFITUR-59 (DISETUJUI, diterapkan)
 
@@ -109,7 +122,7 @@ Bukti (simulasi pada Fn final):
 - Unit test inventory diperbarui.
 - Komentar workflow diperbarui.
 
-## AP-E1 — pensiun assertion Repliz (DISETUJUI, diterapkan)
+## AP-E1 — pensiun assertion Repliz (DISETUJUI, diterapkan: `MCFITUR-59-AP-E1-OWNER-APPROVAL-2026-12-16`)
 
 Yang dipensiunkan hanya assertion "Repliz scheduling takes the extra final links" (`alat-uji/mcfitur58/test-kalender-konten.mjs`). Penggantinya menuntut tidak ada jalur penjadwalan Repliz.
 
@@ -119,58 +132,75 @@ Pemeriksaan sisa Repliz:
 
 Assertion keamanan REC-02D tetap persis seperti di development.
 
-## AP-E2 — `REMOVED_READ_FNS`: paket review independen (BELUM disetujui)
+Catatan review independen L-3 meminta pemilik mengonfirmasi referensi AP-E1 di komentar tes. Pemilik menyetujui pensiun assertion ini dengan referensi `MCFITUR-59-AP-E1-OWNER-APPROVAL-2026-12-16`, yang menggantikan teks referensi lama buatan Claude. Persetujuan ini tidak mengizinkan D5, penghapusan assertion historis lain, atau perubahan izin hapus/pulihkan.
 
-**Status uji:** T3.16 PASS. Ini lulus **di bawah validator usulan**, bukan validator yang sudah disetujui. Bila E2 ditolak, A4 AE-NOTIF-READS dan A9 T3.16 akan gagal pada kandidat ini.
+## AP-E2 — `REMOVED_READ_FNS` (DISETUJUI pemilik: `MCFITUR-59-AP-E2-OWNER-APPROVAL-2026-12-16`; review teknis APPROVE WITH NON-BLOCKING NOTES)
 
-**Diff validator** (sudah di branch sejak `91da269`; file `alat-uji/mcfitur34/active-equivalents.mjs`):
+Prototipe handoff mencari deklarasi terdekat dengan regex, menyeimbangkan tanda kurung secara tekstual, dan menghapus seluruh spasi pada argumen. Deklarasi palsu di komentar, tanda kurung di literal, dan perubahan isi string dapat mengaburkan identitas baca. Kunci sama juga dapat muncul berkali-kali pada satu fungsi.
 
-```js
-export const REMOVED_READ_FNS = Object.freeze([
-  {
-    decl: "async function nr(a, e) {",
-    line: 'let i = (a.MC_KV && JSON.parse((await a.MC_KV.get("access_cfg")) || "null")) || {},',
-    reason: "MCFITUR-59: Repliz removed (nr() was the /api/me Repliz menu flag)",
-  },
-]);
-export function removedReadCredit(artText, refText) { … }   // +1 credit only if all conditions below hold
-// in notifReadsSource():
-//   const rm = removedReadCredit(artText, refText); info.push(...rm.info); errs.push(...rm.errs);
-//   … rawA - inBody - inQn === rawR - rm.credit   (was: === rawR)
-//   … rawA !== rawR - rm.credit                    (was: rawA !== rawR)
-```
+Usulan koreksi memakai pemindai yang sudah dipakai untuk review call site. Pemindai mengenali batas fungsi dan token kode di luar isi komentar dan literal. Inventaris memakai nama fungsi, baris sumber persis, kolom, dan jumlah kemunculan. Kredit satu baca diberikan jika situs `nr` cocok dengan referensi, fungsi itu telah hilang, situs referensi lain dipertahankan, dan tidak ada baca atau penggunaan binding baru yang tidak teratribusi. Deklarasi `nr` yang diformat ulang tetap terdeteksi sebagai fungsi yang masih ada. Ketidaksesuaian hasil scan dan hitungan literal menolak atribusi.
 
-**Mengapa atribusi baca berubah.**
-- `notifReadsSource` menuntut jumlah `.MC_KV.get(` raw di artefak = referensi MCFITUR-31 (32) + 1 (`mc35ReadList`) + 1 (Qn MCFITUR-37A).
-- `nr()` adalah flag menu Repliz untuk `/api/me`, dan berisi tepat satu baca raw `access_cfg` di referensi.
-- MCFITUR-59 menghapus `nr()`, sehingga artefak punya 33 baca, bukan 34. Ini pengurangan baca.
-- PF-1 mempertahankan field `repliz` sebagai konstanta tanpa baca KV.
+Hitungan literal tetap 32 pada referensi, ditambah satu baca `mc35ReadList` dan satu baca profil Qn, dikurangi satu baca `nr` pada kandidat sehingga totalnya 33. Baca dinamis `mc35ReadList` dan profil Qn tetap tunduk pada pemeriksaan tersendiri. Pengecekan retry, delay, strict keys, dan biaya runtime tetap berlaku. [Validator dan hitungan](../../alat-uji/mcfitur34/active-equivalents.mjs) · [Pemindai](../../alat-uji/rec01/proposal-d-callsites.mjs)
 
-**Mengapa sempit.** Kredit −1 hanya diberikan bila tiga syarat terpenuhi bersamaan:
-1. deklarasi persis `async function nr(a, e) {` tidak ada di artefak;
-2. badan fungsi itu di referensi memuat baris baca persis tersebut;
-3. badan itu memuat tepat satu baca raw.
+Pendekatan ini konservatif untuk format fragmen Worker yang sekarang. Perubahan format pada baris baca yang sudah direview dapat memicu penolakan. Pemindai memakai heuristik regex JavaScript yang sudah ada dan menginventaris penggunaan binding yang terlihat pada kode. Situs dengan fungsi, baris, dan kolom yang sama dibedakan melalui jumlah kemunculan. Identitas tersebut tidak membuktikan letak blok atau urutan eksekusi di dalam fungsi. Analisis aliran data lintas fungsi, computed property dinamis, dan ekuivalensi program JavaScript berada di luar cakupannya. Pemeriksaan runtime tetap diperlukan.
 
-Bila entri tidak cocok dengan referensi, hasilnya error, bukan kredit. Di luar itu, hitungan tetap harus persis.
+T3.16 memeriksa kandidat, artefak kanonik, serta kontrol literal/komentar yang tidak menambah baca. Mutan AP-E2 harus ditolak oleh pemeriksaan sumber, dengan alasan spesifik dan tanpa kredit penghapusan. Mutan duplikasi yang hanya terlihat saat runtime tetap harus lolos pemeriksaan sumber dan gagal di runtime. [Kontrol dan uji mutasi](../../scripts/tests/transition.test.mjs)
 
-**Bukti absen:** `async function nr(` tidak ditemukan di `src/legacy/` (Grep, 16 Des 2026). Info AE pada kandidat final: `approved removal: MCFITUR-59: Repliz removed … (-1 raw KV get); raw KV get 33 (reference 32, in mc35ReadList 1, approved in MCFITUR-37A Qn 1)`.
+| Mutan AP-E2 | Alasan yang diwajibkan oleh tes |
+|---|---|
+| `renamedNrRetained`, `relocatedRemovedRead` | Baca tambahan di `nrRenamed` atau `nrRelocated`. |
+| `reformattedNrRetained` | Deklarasi berubah pada fungsi referensi `nr` yang masih ada. |
+| `renamedNrPlusUnrelatedRemoval` | Baca `seen:` di `Fo` hilang dan baca baru muncul di `nrRenamed`. |
+| `reformattedNrPlusUnrelatedRemoval` | Baca `seen:` di `Fo` hilang dan deklarasi `nr` berubah. |
+| `sameCountRewrittenRead` | Baca `seen:` hilang dan ekspresi bersarang muncul sebagai baca baru di `nrRewritten`, walaupun jumlah total tetap. |
+| `otherAccessCfgReadRemoved` | Situs `access_cfg` lain di `Fo` hilang dan muncul baca baru di `nrReplacement`. |
+| `unattributedReadRemoved` | Baca referensi `seen:` di `Fo` hilang. |
+| `duplicateExistingRead`, `whitespaceInKeyChanged` | Duplikasi situs `seen:` ditolak. Perubahan isi string terdeteksi sebagai situs lama yang hilang dan situs baru yang muncul. |
+| `commentReadDecoy`, `stringReadDecoy`, `fakeDeclarationInComment` | Hitungan literal melebihi jumlah situs kode, atau baca baru teratribusi ke `nrComment` meski ada deklarasi palsu. |
+| `spacedGet`, `optionalGet`, `computedGet` | Baca langsung nonkanonik, baca opsional baru, atau akses properti computed pada binding KV. |
+| `aliasedGet`, `destructuredGet`, `readerReadSubstitution` | Penggunaan binding baru yang tidak teratribusi, atau penggantian argumen di situs baca `mc35ReadList`. |
 
-**Cakupan negatif T3.16** (run 16 Des 2026 pada kandidat final `3c1c5cc8…`): **12/12 mutan ditolak.**
+Empat mutan Qn tetap menguji pembacaan ulang ketiga, baca raw kedua, delay/retry, dan akses `.raw` di luar Qn. Perlindungan lain mencakup baca ekstra di luar reader, delay reader, retry yang menambah baca kedua di reader, duplikasi runtime, perubahan strict-key, dan hilangnya delegasi strict-key. [Alasan yang ditegakkan oleh T3.16](../../scripts/tests/transition.test.mjs#L446)
 
-| Skenario | Mutan | Hasil |
-|---|---|---|
-| Penghapusan sah | (artefak aktif) | diterima |
-| Baca lain dihapus (tak teratribusi) | `unattributedReadRemoved` (`seen:`) | ditolak |
-| Baca yang dihapus direlokasi / fungsi diganti nama | `relocatedRemovedRead` (**baru, batch ini**) | ditolak |
-| Baca raw tambahan tak teratribusi | `extraRawRead` | ditolak |
-| Delay / retry di reader | `delayInReader`, `retryInReader` | ditolak |
-| Duplikasi baca per penerima (runtime) | `duplicateReadInQ` | ditolak |
-| Aturan strict-key / delegasi | `strictRuleChanged`, `noStrictDelegation` | ditolak |
-| Qn MCFITUR-37A | 3 mutan Qn + `rawReadOutsideQn` | ditolak |
+### Bukti pemeriksaan terarah
 
-**Jaminan sumber daya lain tetap ditegakkan:**
-- A6 `test-resources.mjs`: 101 assertion (14 exact, 58 budget, 29 characterized), FAIL 0, baseline tidak berubah.
-- A10 `test-notif-integrity.mjs`: 137/137 skenario, 571/571 cek.
-- T3.8 (semua equivalent pada artefak kanonik) tetap ada di transition test.
+- Build Worker cocok dengan sumber dan hash kandidat. Kontrol kanonik T3.8 lulus 11/11 equivalent.
+- `node scripts/tests/transition.test.mjs` versi final keluar dengan kode 1, dengan 55 lulus dan satu gagal karena T3.6e menunggu AP-B. T3.16 juga lulus dalam pengujian tersendiri dengan validator sumber dan mock runtime yang sama. Sebanyak 29/29 mutan ditolak dengan alasan yang diperiksa, tiga kontrol sumber lulus, dan kandidat lulus 19/19 cek runtime.
+- A6 lulus 101 assertion pada 31 skenario (14 exact, 58 budget, dan 29 characterized), tanpa perubahan baseline. A10 lulus 137/137 skenario, 571/571 cek, dan 63/63 assertion sumber daya pada sembilan workload.
+- Suite legacy `test` melaporkan 172 lulus, satu gagal, dan sembilan dilewati. HC02 dan AE-ASSET-Fn menunggu AP-A. AE-CLIENT-CALLSITES dan T3.6e menunggu AP-B karena manifest yang disetujui masih terikat ke Fn `862ae3ca…`.
+- Bundle Windows berhasil direproduksi dalam memori dengan esbuild 0.28.2 dan hash `67b2c126d10bf60ddc74e3e5d59cfa4bdc7a8e64e750329dfac2c6e4c86320c7`. Pin AP-C tetap menunggu otorisasi pemilik dan verifikasi hosted lintas platform.
 
-**Alternatif bila E2 ditolak:** mempertahankan satu baca `access_cfg` mati di `/api/me`. Tidak dianjurkan, karena menambah 1 baca KV per `/api/me` tanpa manfaat.
+### Batas kesimpulan untuk kandidat ini
+
+- Media-only dan `mcAclOk` berlaku di penugasan khusus. Rute generik PATCH, create, dan impor mengikuti REC-02D. Kebijakan global memerlukan keputusan terpisah.
+- HTTP 409 melindungi form yang sudah terdeteksi basi. Dua request yang membaca `base` yang sama masih dapat saling menimpa. Tes yang ada menyimpan form secara berurutan.
+- `notifyFailed` menghitung kegagalan yang teramati pada riwayat in-app. Push dan email/digest tidak dihitung. Percobaan dengan hasil ambigu tidak diulang.
+- Minimisasi data picker khusus tidak mengubah konsumen `/api/members`. Izin unggah per divisi, potensi file yatim, backlog SEC, dan identitas Cloudflare aktif tetap perlu ditinjau sesuai cakupannya. [Rincian MCFITUR-59](../MCFITUR-59-KONTEN-BRIEF-ASSIGN.md)
+
+### Review teknis terarah, keputusan C-1, dan kebijakan validasi (16 Des 2026)
+
+**Verdict review teknis terarah:** **APPROVE WITH NON-BLOCKING NOTES** untuk koreksi AP-E2 di working tree `9c7e070`. Temuan teknis **M-2** (kredit diberikan karena string deklarasi `nr` tidak ada) dinyatakan **selesai secara teknis**. Rename, format ulang, relokasi, penghapusan baca lain, dan pengganti dengan jumlah sama ditolak dengan alasan spesifik, sedangkan kandidat yang sah tetap mendapat kredit tepat satu. Verdict ini adalah hasil review teknis, **bukan** persetujuan final pemilik atas AP-E2.
+
+**C-1 — kebijakan atribusi situs baca yang lebih ketat (diakui pemilik, opsi A, 16 Des 2026).** Pemilik memilih mempertahankan implementasi validator yang sudah direview, tanpa membatasi pemeriksaan atribusi hanya pada kandidat yang mengklaim kredit. Ini kebijakan validasi legacy yang disengaja untuk rilis ini. Pengakuan C-1 **tidak** dengan sendirinya mengizinkan penerapan registri persetujuan final.
+
+- Atribusi situs baca berlaku untuk **semua** artefak kandidat, termasuk kandidat yang tidak mengklaim kredit penghapusan. Inventaris situs (fungsi top-level, baris, kolom, jumlah kemunculan) dibandingkan dengan referensi MCFITUR-31 pada setiap evaluasi AE-NOTIF-READS (A4) dan T3.16 (A9).
+- Perubahan format, penggantian nama, relokasi, atau perubahan lain pada identitas situs baca yang dilindungi dapat menggagalkan validasi **walaupun perilaku runtime tetap setara**. Contoh terukur: mengganti nama variabel atau memecah baris pada baris baca `seen:` di `Fo` ditolak, padahal validator berbasis hitungan sebelumnya meloloskannya.
+- Perubahan semacam itu memerlukan pembaruan validator atau kebijakan atribusi yang direview secara eksplisit. Tidak ada jalur deklarasi divergensi otomatis untuk situs baca.
+- Kebijakan ini tidak dimaksudkan menghalangi modernisasi arsitektur. Strategi validasi yang sadar refactoring perlu dievaluasi terpisah saat perencanaan modernisasi. Batch ini tidak memulai milestone tersebut.
+
+**Keterbatasan analisis statis yang diketahui** (bukan jaminan baru, bukan kerentanan yang diselesaikan, tidak diperbaiki dalam rilis ini):
+
+- **C-2:** akses KV tersembunyi tidak terlihat oleh validator sumber, misalnya ``a[`MC_KV`].get``, `Reflect.get(a, "MC_KV")`, `a["MC" + "_KV"]`, atau baca lewat helper cache `M(a, "access_cfg")`. Saluran ini sudah ada sebelum koreksi: varian yang sama juga lolos di development tanpa kredit, jadi kredit AP-E2 tidak membukanya. Pemeriksaan computed access hanya menangkap `["MC_KV"]` atau `['MC_KV']` dengan literal kutip.
+- **C-3:** perpindahan baca di dalam fungsi yang sama dengan teks baris dan kolom identik tidak terdeteksi, karena identitas situs tidak membuktikan letak blok atau urutan eksekusi.
+
+Analisis aliran data, computed property dinamis, dan ekuivalensi program JavaScript tetap di luar cakupan. Pemeriksaan runtime, A6, dan A10 tetap diperlukan. Risiko sisa lain di bagian "Batas kesimpulan" di atas tetap berlaku.
+
+**Persetujuan final AP-E2 (pemilik, `MCFITUR-59-AP-E2-OWNER-APPROVAL-2026-12-16`).** Yang disetujui hanya kebijakan kredit penghapusan untuk baca referensi `nr` / `access_cfg`, dengan kredit maksimal satu baca KV raw. Tidak ada entri `REMOVED_READ_FNS` tambahan. Implementasi validator dan cakupan mutasi tetap persis seperti hasil review Batch B/C; satu-satunya perubahan adalah komentar referensi di `active-equivalents.mjs:224`. Yang tercatat bersama persetujuan ini:
+- temuan M-2 selesai secara teknis;
+- review teknis terarah: APPROVE WITH NON-BLOCKING NOTES;
+- T3.16 menolak 29/29 mutan dengan alasan yang diperiksa, dan tiga kontrol sumber positif lulus;
+- jaminan Qn MCFITUR-37A, akuntansi baca raw, cek runtime, dan anggaran sumber daya A6/A10 tetap berlaku;
+- pengakuan pemilik atas C-1 (atribusi ketat untuk semua kandidat);
+- keterbatasan analisis statis C-2 dan C-3.
+
+Hasil ini berasal dari run Batch B/C dan review terarah. Verifikasi lokal penuh setelah persetujuan diterapkan, serta CI hosted, belum dijalankan.
