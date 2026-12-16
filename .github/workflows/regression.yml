@@ -57,8 +57,8 @@ jobs:
       - name: Verify (Track H historical + Track A active + release policy)
         run: node scripts/verify-all.mjs --track all
 
-      # REC-02A (owner decision 2026-12-15): mandatory feature regression suites (explicit inventory; 15 suites since
-      # REC-02B AP-D, 2026-12-16, which added MCFITUR-56; 14 before) against the
+      # REC-02A (owner decision 2026-12-15): mandatory feature regression suites (explicit inventory; 16 suites since
+      # REC-02C AP-D, which added MCFITUR-57; 15 since REC-02B AP-D, 2026-12-16; 14 before) against the
       # artifact verified by the step above; never rebuilds, fails closed on a missing / stale artifact or any failing
       # suite. Runs only after verify-all succeeded (default step behaviour); not part of the 15-stage gate contract.
       - name: Feature regression suites

@@ -38,6 +38,7 @@ export const SUITES = Object.freeze([
   "alat-uji/mcfitur51/test-tab-event.mjs",
   "alat-uji/mcfitur52/test-tiket-aturan.mjs",
   "alat-uji/mcfitur56/test-salin-event.mjs",
+  "alat-uji/mcfitur57/test-auto-akun-notion.mjs",
   "alat-uji/rec01/test-sppa-submit.mjs",
   "alat-uji/rec01/test-sppa-backend.mjs",
   "alat-uji/rec01/test-mc52-prerequisite-read.mjs",
