@@ -1,0 +1,112 @@
+diff --git a/alat-uji/rec01/proposal-d-callsites.json b/alat-uji/rec01/proposal-d-callsites.json
+index f8e20c2..76dee49 100644
+--- a/alat-uji/rec01/proposal-d-callsites.json
++++ b/alat-uji/rec01/proposal-d-callsites.json
+@@ -1,8 +1,8 @@
+ {
+- "note": "ACTIVE reviewed call-site manifest (REC-02D, 47 entries). Entries 1–46 are the REC-02B manifest (entries 1–45 = REC-02A manifest: entries 1–44 = REC-01 manifest, owner authorization REC-01 AP-02, 2026-12-15; entry 45 = REC-02A AP-B, 2026-12-15; entry 46 = REC-02B AP-B, 2026-12-16), unchanged byte for byte. Entry 47 (T PATCH rows/:id in mc58Bind>onchange, PR #68 / MCFITUR-58) was added from docs/rec02d-approvals/AP-B-callsite-proposal.json; its identity was re-derived with --emit from the candidate Fn and its approval was filled from owner authorization REC-02D AP-B (2026-12-16). Bound to candidate Fn 862ae3ca… (REC-02D): any Fn change requires a re-reviewed manifest.",
++ "note": "ACTIVE reviewed call-site manifest (MCFITUR-59, 52 entries). Entries 1–47 are the REC-02D manifest, unchanged byte for byte; entries 48–52 (PR #83 / MCFITUR-59: two pre-existing save calls in ke>onsubmit whose result is now captured, POST upload in mc59Docs, GET members in mc59Pick, POST konten/:id/assign in mc59After) were added from docs/mcfitur59-approvals/AP-B-callsite-proposal.json with identities re-derived by --emit; approval PENDING HUMAN APPROVAL (MCFITUR-59 AP-B). Bound to candidate Fn 26369a9a… (MCFITUR-59). Previous note (REC-02D, 47 entries): Entries 1–46 are the REC-02B manifest (entries 1–45 = REC-02A manifest: entries 1–44 = REC-01 manifest, owner authorization REC-01 AP-02, 2026-12-15; entry 45 = REC-02A AP-B, 2026-12-15; entry 46 = REC-02B AP-B, 2026-12-16), unchanged byte for byte. Entry 47 (T PATCH rows/:id in mc58Bind>onchange, PR #68 / MCFITUR-58) was added from docs/rec02d-approvals/AP-B-callsite-proposal.json; its identity was re-derived with --emit from the candidate Fn and its approval was filled from owner authorization REC-02D AP-B (2026-12-16). Was bound to candidate Fn 862ae3ca… (REC-02D): any Fn change requires a re-reviewed manifest.",
+  "reference": "d8b59708417d5a96c2929a80ebd82c4c11c2b489",
+  "referenceFn": "1dfa6e814bcac0cfd9488f1bb24a96fe1ac09de14c68ff745c2a65cccfc0581a",
+- "candidateFn": "862ae3cab010a8fded85e79d1487c2a6e572d48ea40d5f8cefd363b2688348cd",
++ "candidateFn": "26369a9ab4a47b2396e4ca6418cf203426bbcb36e8418f2b1e94667b5a82b6a1",
+  "sites": [
+   {
+    "kind": "setTimeout",
+@@ -848,6 +848,96 @@
+    "resources": "1 Worker request; Notion: 1 getPage + 1 getDataSource + 1 updatePage (0 updatePage bila status sama); lalu reload papan (GET db yang sudah ada). Perkiraan, tidak diukur.",
+    "securityNote": "otorisasi di server (PATCH /api/rows: Koordinator/PIC aturan lama; Staff Media hanya kolom allowlist + penanda verifikasi daftar akses)",
+    "approval": "REC-02D-AP-B-OWNER-APPROVAL-2026-12-16"
++  },
++  {
++   "kind": "T",
++   "sha256": "b3afcc55bd478eaff27b88d4f91541b5161a6ffde9d83d662becaa4f3391fde8",
++   "owner": "ke>onsubmit",
++   "method": "PATCH",
++   "endpoint": "\"rows/\"+N(e.id)",
++   "guard": "var sv59=await ",
++   "expression": "T(\"rows/\"+N(e.id),{method:\"PATCH\",body:{values:u}})",
++   "feature": "MCFITUR-59 Kalender & Konten Sosmed (Caption/Brief, penugasan, dokumen tugas)",
++   "introducedBy": "f2a824f (#83, MCFITUR-59)",
++   "purpose": "simpan perubahan baris (form ubah) — call site lama; kini hasilnya ditangkap ke sv59 untuk penugasan MCFITUR-59",
++   "trigger": "pengguna menekan Simpan perubahan di form #rf (semua database, bukan hanya Content)",
++   "execution": "dipicu pengguna; tombol dinonaktifkan selama request; tanpa retry otomatis",
++   "timerLifecycle": "tanpa timer; handler properti onsubmit (tidak menumpuk)",
++   "resources": "tidak berubah dari call site lama: 1 Worker request PATCH /api/rows/:id. Perubahan hanya: hasilnya diteruskan ke mc59After (yang tidak membuat request bila penugasan tidak berubah). Perkiraan, tidak diukur.",
++   "securityNote": "otorisasi server tidak berubah (PATCH /api/rows: aturan lama + allowlist Staff Media REC-02D)",
++   "approval": "PENDING HUMAN APPROVAL (MCFITUR-59 AP-B)"
++  },
++  {
++   "kind": "T",
++   "sha256": "d379475a30804c81ab6ba0aaebc33d94fd88cfba8f143021f5b3ed48e8336eb5",
++   "owner": "ke>onsubmit",
++   "method": "POST",
++   "endpoint": "\"db/\"+N(a.id)+\"/rows\"",
++   "guard": "else var sv59=await ",
++   "expression": "T(\"db/\"+N(a.id)+\"/rows\",{method:\"POST\",form:d})",
++   "feature": "MCFITUR-59 Kalender & Konten Sosmed (Caption/Brief, penugasan, dokumen tugas)",
++   "introducedBy": "f2a824f (#83, MCFITUR-59)",
++   "purpose": "buat baris baru (form tambah) — call site lama; kini hasilnya ditangkap ke sv59 untuk penugasan MCFITUR-59",
++   "trigger": "pengguna menekan Simpan di form #rf tambah baris (semua database)",
++   "execution": "dipicu pengguna; tombol dinonaktifkan selama request; tanpa retry otomatis",
++   "timerLifecycle": "tanpa timer; handler properti onsubmit (tidak menumpuk)",
++   "resources": "tidak berubah dari call site lama: 1 Worker request POST /api/db/:id/rows. mc59After memakai sv.row.id dari respons. Perkiraan, tidak diukur.",
++   "securityNote": "otorisasi server tidak berubah (POST /api/db/:id/rows, aturan lama)",
++   "approval": "PENDING HUMAN APPROVAL (MCFITUR-59 AP-B)"
++  },
++  {
++   "kind": "T",
++   "sha256": "39e69381aabb0d7b662e76be34c08e0ec0ffede9c066f065af33af9ebaf9f210",
++   "owner": "mc59Docs>onchange",
++   "method": "POST",
++   "endpoint": "\"upload\"",
++   "guard": "const d=await ",
++   "expression": "T(\"upload\",{method:\"POST\",form:fd})",
++   "feature": "MCFITUR-59 Kalender & Konten Sosmed (Caption/Brief, penugasan, dokumen tugas)",
++   "introducedBy": "f2a824f (#83, MCFITUR-59)",
++   "purpose": "unggah file/foto dokumen tugas konten ke Google Drive divisi Media (MCFITUR-59 Dokumen & Link Tugas)",
++   "trigger": "pengguna memilih file di tombol Unggah file / foto (hanya tampil bila kolom Dokumen & Link Tugas bisa diedit)",
++   "execution": "dipicu pengguna; tombol dinonaktifkan selama unggah; input dikosongkan; tanpa retry otomatis",
++   "timerLifecycle": "tanpa timer; handler properti onchange pada input yang dibuat sekali per form",
++   "resources": "1 Worker request POST /api/upload (multipart); Drive: 1 upload per file (+ pencarian/pembuatan folder bila folder divisi belum diatur); 0 Notion; 0 KV. Link baru disimpan ke Notion hanya saat Simpan. Perkiraan, tidak diukur.",
++   "securityNote": "endpoint lama POST /api/upload, division=\"media\" ditetapkan klien; server menolak non-Koordinator di luar divisi Media (\"Anda hanya bisa mengunggah ke Drive divisi sendiri\"), batas 25 MB per file. Jadi PIC divisi lain yang mengedit konten melihat tombol tetapi unggahan ditolak server (lihat README, catatan R-3).",
++   "approval": "PENDING HUMAN APPROVAL (MCFITUR-59 AP-B)"
++  },
++  {
++   "kind": "T",
++   "sha256": "b414b21e8c8540c11082ce46b8b7eaa5fa83ac06a6101c76d05eb4ef91c362df",
++   "owner": "mc59Pick>onclick",
++   "method": "GET",
++   "endpoint": "\"members\"",
++   "guard": "\n ",
++   "expression": "T(\"members\")",
++   "feature": "MCFITUR-59 Kalender & Konten Sosmed (Caption/Brief, penugasan, dokumen tugas)",
++   "introducedBy": "f2a824f (#83, MCFITUR-59)",
++   "purpose": "muat daftar anggota untuk pemilih penugasan konten (MCFITUR-59)",
++   "trigger": "form tambah/ubah Content dibuka oleh Koordinator atau PIC Media (mc59Can)",
++   "execution": "otomatis sekali saat form dibuka; tanpa retry; error ditampilkan di kotak pemilih",
++   "timerLifecycle": "tanpa timer; satu request per pembukaan form",
++   "resources": "1 Worker request GET /api/members; Notion: daftar akses lewat cache access-list 120 detik (0 query bila cache hangat); 0 KV tulis. Perkiraan, tidak diukur.",
++   "securityNote": "endpoint lama GET /api/members; server menolak Staff (ae()). Respons berisi nama, email, wa, level, divisi seperti sebelumnya (sudah dipakai halaman Rapat untuk non-Staff); klien hanya memakai nama/email/level/divisi.",
++   "approval": "PENDING HUMAN APPROVAL (MCFITUR-59 AP-B)"
++  },
++  {
++   "kind": "T",
++   "sha256": "32b7b2b7f68bdace1c570b770981eab43a175f6d6710cd227e627b97743ee69c",
++   "owner": "mc59After",
++   "method": "POST",
++   "endpoint": "`konten/${N(id)}/assign`",
++   "guard": "const j=await ",
++   "expression": "T(`konten/${N(id)}/assign`,{method:\"POST\",body:{emails:now}})",
++   "feature": "MCFITUR-59 Kalender & Konten Sosmed (Caption/Brief, penugasan, dokumen tugas)",
++   "introducedBy": "f2a824f (#83, MCFITUR-59)",
++   "purpose": "simpan penugasan konten (Assignee) dan beri notifikasi ke anggota yang baru ditugaskan (MCFITUR-59)",
++   "trigger": "setelah simpan konten berhasil, hanya bila pemilih sudah termuat (st.ok) dan pilihan berbeda dari awal",
++   "execution": "dipicu pengguna (rangkaian Simpan); maksimal 1 request per simpan; tanpa retry; gagal → pesan 'Konten tersimpan, tetapi penugasan gagal'",
++   "timerLifecycle": "tanpa timer",
++   "resources": "1 Worker request POST /api/konten/:id/assign; Notion: 1 getPage + 1 updatePage (+ access-list cache, + listUsers hanya bila ada anggota tanpa Akun Notion); KV: 1 baca + 1 tulis notif:<email> per orang yang baru ditugaskan (plus push/digest seperti notifikasi lain). Perkiraan dari kode, tidak diukur.",
++   "securityNote": "route baru mc59Assign: server mewajibkan Koordinator (te) atau PIC divisi Media; halaman harus milik data source Content; hanya PIC/Staff aktif di daftar akses; maks 300 email; notifikasi tidak dikirim ke penugas.",
++   "approval": "PENDING HUMAN APPROVAL (MCFITUR-59 AP-B)"
+   }
+  ]
+ }

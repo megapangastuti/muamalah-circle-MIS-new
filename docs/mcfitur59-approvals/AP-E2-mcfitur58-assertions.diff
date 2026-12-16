@@ -1,0 +1,90 @@
+diff --git a/alat-uji/mcfitur58/test-kalender-konten.mjs b/alat-uji/mcfitur58/test-kalender-konten.mjs
+index 42f87e3..63bd007 100644
+--- a/alat-uji/mcfitur58/test-kalender-konten.mjs
++++ b/alat-uji/mcfitur58/test-kalender-konten.mjs
+@@ -1,7 +1,7 @@
+ // MCFITUR-58 / REC-02D — Kalender & Konten Sosmed (divisi Media): artifact-level tests of the FINAL permission policy.
+ //
+ // Owner decisions REC-02D (16 Des 2026), replacing the broad policy of the original PR #68 suite:
+-//   O-1 Pembina Media: read/create only (unchanged).        O-2 PIC Media: read/create/edit (unchanged), no delete/restore.
++//   O-1 Pembina Media: read/create only (unchanged).        O-2 PIC Media: read/create/edit; delete/restore since MCFITUR-59.
+ //   O-3 Staff Media: read/create (unchanged) + edit of an allowlisted set of Content properties; never Assignee or
+ //       Nama Member; no delete/restore.                      O-4 Volunteer Media: unchanged (no new write, no new route).
+ //   O-5 Topics relation: DEFERRED (not allowlisted, see docs/REC-02D-PR68-INTEGRATION.md).
+@@ -178,8 +178,8 @@ const HANYA = /Hanya Koordinator\/PIC yang bisa mengubah data/;
+ 
+ // Labels referenced by the mutation section (renaming an assertion cannot silently break detection).
+ const L = {
+-  staffNoDelete: "Staff Media cannot delete (trash) a Content row",
+-  staffNoRestore: "Staff Media cannot restore a Content row",
++  staffDelete: "Staff Media trashes a Content row (MCFITUR-59 owner decision 16-12-2026)",
++  staffRestore: "Staff Media restores a Content row (MCFITUR-59 owner decision 16-12-2026)",
+   topicsDenied: "Staff Media cannot edit a Topics row",
+   memberChange: "Staff change of Nama Member is rejected with 403",
+   memberNoWrite: "no Notion write after the rejected Nama Member change",
+@@ -205,8 +205,8 @@ const CASES = {
+     const f = async (who) => { const r = await db(who, DS.content); return { s: r.status, e: r.json?.canEdit, d: r.json?.canDelete, w: r.json?.canWrite, lock: r.json?.mc58Lock }; };
+     const k = await f(KO), p = await f(PIC), s = await f(ST), v = await f(VO), b = await f(PB), o = await f(SP);
+     ck(k.s === 200 && k.w && k.e && k.d && k.lock === undefined, "Koordinator: read/create/edit/delete (unchanged)", JSON.stringify(k));
+-    ck(p.s === 200 && p.w && p.e && p.d === false && p.lock === undefined, "PIC Media: read/create/edit, no delete (unchanged)", JSON.stringify(p));
+-    ck(s.s === 200 && s.w && s.e === true && s.d === false, "Staff Media: canEdit true, canDelete false", JSON.stringify(s));
++    ck(p.s === 200 && p.w && p.e && p.d === true && p.lock === undefined, "PIC Media: read/create/edit/delete (MCFITUR-59 owner decision 16-12-2026)", JSON.stringify(p));
++    ck(s.s === 200 && s.w && s.e === true && s.d === true, "Staff Media: canEdit true, canDelete true (MCFITUR-59)", JSON.stringify(s));
+     ck(JSON.stringify(s.lock) === JSON.stringify(["Topics", "Assignee", "Nama Member"]), "Staff Media: field lock = Topics, Assignee, Nama Member (read-only types excluded)", JSON.stringify(s.lock));
+     ck(v.s === 200 && v.w && v.e === false && v.d === false && v.lock === undefined, L.volunteerFlag, JSON.stringify(v));
+     ck(b.s === 200 && b.w && b.e === false && b.d === false && b.lock === undefined, L.pembinaFlag, JSON.stringify(b));
+@@ -318,15 +318,22 @@ const CASES = {
+   "delete-restore": [{}, async ({ ck, del, restore, reset }) => {
+     reset();
+     const d = await del(ST, ROW.c);
+-    ck(denied(d) && writes().length === 0, L.staffNoDelete, st(d));
++    ck(d.status === 200 && writes().length === 1 && writes()[0].body.in_trash === true, L.staffDelete, st(d));
+     reset();
+     const r = await restore(ST, ROW.c);
+-    ck(denied(r) && writes().length === 0, L.staffNoRestore, st(r));
+-    for (const [who, label] of [[PIC, "PIC Media"], [VO, "Volunteer Media"], [PB, "Pembina Media"], [SP, "non-Media Staff"]]) {
++    ck(r.status === 200 && r.json?.restored === true && writes()[0]?.body?.in_trash === false, L.staffRestore, st(r));
++    for (const [who, label] of [[VO, "Volunteer Media"], [PB, "Pembina Media"], [SP, "non-Media Staff"]]) {
+       reset();
+       const a = await del(who, ROW.c), b = await restore(who, ROW.c);
+       ck(denied(a) && denied(b) && writes().length === 0, `${label}: no delete / restore (unchanged)`, `${st(a)} / ${st(b)}`);
+     }
++    // MCFITUR-59 (owner decision 16-12-2026): PIC Media may trash and restore Content rows
++    reset();
++    const pd = await del(PIC, ROW.c);
++    ck(pd.status === 200 && writes().length === 1 && writes()[0].body.in_trash === true, "PIC Media trashes a Content row (MCFITUR-59)", st(pd));
++    reset();
++    const pr = await restore(PIC, ROW.c);
++    ck(pr.status === 200 && pr.json?.restored === true && writes()[0]?.body?.in_trash === false, "PIC Media restores a Content row (MCFITUR-59)", st(pr));
+     reset();
+     const k = await del(KO, ROW.c);
+     ck(k.status === 200 && writes().length === 1 && writes()[0].body.in_trash === true, "Koordinator trashes (unchanged)", st(k));
+@@ -394,7 +401,9 @@ function frontendChecks(app) {
+     [has('Pe(c("#rf"),$.me.user.divKey||""),mc58Lock(c("#rf"),a,e),mc58Links(c("#rf"),a),') && fn("mc58Lock").includes("if(!f||!row||!db||!Array.isArray(db.mc58Lock)") && fn("mc58Lock").includes("i.disabled=!0"), FE.lockCall],
+     [fn("mc58Links").includes("if(!w||!hc||hc.disabled)return;"), "extra-links editor not offered for a locked (lainnya) field"],
+     [has("mc58Show(e,I,v)") && has("data-sh58") && has("#/konten?id="), "detail: copy-link button with #/konten?id= deep link"],
+-    [has('...mc58Split(a.props["Link Content Final (lainnya)"])'), "Repliz scheduling takes the extra final links"],
++    // MCFITUR-59 (owner decision 16-12-2026, Repliz removed from the code): replaces "Repliz scheduling takes the extra final
++    // links" — that feature no longer exists; this assertion now requires that no Repliz scheduling path is left. NEEDS HUMAN REVIEW.
++    [!has("Jadwalkan via Repliz") && !has("repliz/call") && !has("async function gs("), "Repliz scheduling removed (MCFITUR-59)"],
+     [block.length > 0 && !/setInterval|setTimeout|requestAnimationFrame|localStorage|addEventListener/.test(block), "no timers, polling, storage or addEventListener in the MCFITUR-58 block"],
+     [(block.match(/\bT\(/g) || []).length === 1, "exactly one request call site in the MCFITUR-58 block (status PATCH)", (block.match(/\bT\(/g) || []).length],
+     [/\{v:"58",date:"13 Des 2026",items:\[[^]*?Kalender & Konten Sosmed[^]*?Assignee<\/b> dan <b>Nama Member<\/b> diubah oleh Koordinator\/PIC; menghapus konten tetap oleh Koordinator/.test(app) && app.indexOf('{v:"58"') > app.indexOf('{v:"56"'), "\"Yang baru\" v58 after v56 describes the final permissions"],
+@@ -424,7 +433,7 @@ report({ id: "frontend", checks: feControl });
+ // ---------------------------------------------------------------- mutants
+ // [name, anchor, replacement, [[case, label, alsoAllowedLabels[]]]] — runtime mutants patch a temporary copy of dist/worker.js.
+ const MUTANTS = [
+-  ["qi-grants-media-delete", "    : te(a)\n      ? !0\n      : a.level !== \"PIC\"", "    : te(a) || (a.divKey === \"media\" && i === x(mcMedC))\n      ? !0\n      : a.level !== \"PIC\"", [["delete-restore", L.staffNoDelete, [L.staffNoRestore, "PIC Media: no delete / restore (unchanged)", "Volunteer Media: no delete / restore (unchanged)", "Pembina Media: no delete / restore (unchanged)"]]]],
++  ["qi-grants-media-delete", "    : te(a) || mc58Staff(a, i) //", "    : te(a) || (a.divKey === \"media\" && i === x(mcMedC)) //", [["delete-restore", "Volunteer Media: no delete / restore (unchanged)", ["Pembina Media: no delete / restore (unchanged)"]]]],
+   ["content-check-accepts-topics", "mcAclOk.has(a) && !!e && x(e) === x(mcMedC);", "mcAclOk.has(a) && !!e && [mcMedC, mcMedT].map(x).includes(x(e));", [["other-databases", L.topicsDenied, []]]],
+   ["allowlist-filter-bypassed", "(b = mc58Filter(c.properties, J(mcPg).props, b))", "(b = b)", [["staff-restricted-change", L.memberChange, [L.memberNoWrite, "Staff change of Assignee is rejected with 403, no write", "Topics relation change is rejected (O-5 deferred), no write", "unchanged Assignee / Topics are dropped, never forwarded"]], ["staff-mixed-atomic", L.mixedAtomic, []]]],
+   ["type-check-removed", "    if (Object.prototype.hasOwnProperty.call(mc58Allow, n) && mc58Allow[n] !== u.type) ae(\"Jenis kolom tidak sesuai\");\n", "", [["schema-drift", L.typeMismatch, []]]],
+@@ -439,7 +448,7 @@ const MUTANTS = [
+   ["marker-on-fallback", "  } catch {\n    return a;\n  }\n  let u = s.find((o) => o.email === a.email && o.active);", "  } catch {\n    return (mcAclOk.add(a), a);\n  }\n  let u = s.find((o) => o.email === a.email && o.active);", [["stale-session-fallback", L.stalePatch, [L.staleNoRead, L.staleFlag, L.claimedMarker]]]],
+   ["patch-guard-without-marker", "t.divKey === \"media\" && mcAclOk.has(t) ? await n.getPage(m) : null,", "t.divKey === \"media\" ? await n.getPage(m) : null,", [["stale-session-fallback", L.staleNoRead, []]]],
+   ["staff-check-without-marker", "a.divKey === \"media\" && mcAclOk.has(a) && !!e", "a.divKey === \"media\" && !!e", [["stale-session-fallback", L.staleFlag, []]]],
+-  ["restore-bypasses-qi", "(!g || !qi(t, g)) && ae(\"Anda tidak punya izin menghapus data ini\")", "!g && ae(\"Anda tidak punya izin menghapus data ini\")", [["delete-restore", L.staffNoDelete, [L.staffNoRestore, "PIC Media: no delete / restore (unchanged)", "Volunteer Media: no delete / restore (unchanged)", "Pembina Media: no delete / restore (unchanged)", "non-Media Staff: no delete / restore (unchanged)"]]]],
++  ["restore-bypasses-qi", "(!g || !qi(t, g)) && ae(\"Anda tidak punya izin menghapus data ini\")", "!g && ae(\"Anda tidak punya izin menghapus data ini\")", [["delete-restore", "non-Media Staff: no delete / restore (unchanged)", ["Volunteer Media: no delete / restore (unchanged)", "Pembina Media: no delete / restore (unchanged)"]]]],
+ ];
+ // frontend mutants: applied to a copy of the decoded Fn text; same detection rule on frontendChecks()
+ const FE_MUTANTS = [
