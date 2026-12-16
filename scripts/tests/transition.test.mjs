@@ -376,6 +376,9 @@ try {
       noStrictDelegation: (s) => replaceOnce(s, "if (mc31IsStrictKey(e)) return (await U(a, e, i, t), !0);", "if (!1) return (await U(a, e, i, t), !0);"),
       // MCFITUR-59 proposal: only the listed reference function may take its raw read with it; any other removal still fails
       unattributedReadRemoved: (s) => replaceOnce(s, 'let j = await e.MC_KV.get("seen:" + f.email);', "let j = null;"),
+      // MCFITUR-59 AP-E2 proposal (independent review): the removed function is gone but its exact read line survives in
+      // another (renamed / relocated) function — the read did not disappear, so the -1 credit must not make it pass
+      relocatedRemovedRead: (s) => replaceOnce(s, "\nexport { Hc as default", '\nasync function nrRelocated(a, e) {\n  let i = (a.MC_KV && JSON.parse((await a.MC_KV.get("access_cfg")) || "null")) || {};\n  return i;\n}\nexport { Hc as default'),
     };
     // MCFITUR-37A (MCFITUR-37A-PHASE-3-OWNER-APPROVAL): mutants of the approved Qn (only when the active artifact has it)
     const QN_REREAD = '      r = (await k.get("digest:" + n)) ?? null;\n';

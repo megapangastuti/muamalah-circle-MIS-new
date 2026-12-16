@@ -170,3 +170,129 @@ Belum diperbarui. Usulan isi:
   - Menu Terkait: **To Do / Jobdesk / Report** (opsi Media tidak ada; opsi baru tidak ditambahkan otomatis);
   - ID Fitur: `MC-U07`;
   - Versi Rilis: MCFITUR-59.
+
+
+## Correction batch PR #83 (16 Des 2026, setelah CI A4/A9 FAIL)
+
+Diizinkan pemilik: PF-1, PF-2, PF-3, pemulihan assertion keamanan, AP-D. **D5 tidak disetujui.** D1, D2 dan aturan notifikasi **belum** disetujui secara eksplisit (lihat "Keputusan terbuka" di bawah). Belum ada commit.
+
+- **PF-1** (`29-default-handler-Hc.js`): `/api/me` kembali memuat `repliz: !1`. Field konstan, tanpa baca KV, dan Repliz tetap dihapus. Ini memperbaiki assertion historis F15 "valid session + healthy KV → 200, identical response fields" (sebelumnya: unregistered assertion failed).
+- **PF-2** (`28-legacy-zs.js`): `qi()` dikembalikan **persis** ke teks REC-02D (development `7ecdc19`). PIC Media dan Staff Media **tidak** boleh menghapus atau memulihkan Content. Hanya Koordinator yang boleh, seperti sebelumnya.
+  - `canDelete`, tombol Hapus di kartu (`mc59Acts`) dan teks "Yang baru" v59 ("Hapus khusus Koordinator") kini konsisten.
+  - Assertion dan mutan REC-02D di `alat-uji/mcfitur58/test-kalender-konten.mjs` dikembalikan seperti development. Satu-satunya pengecualian adalah usulan pensiun assertion Repliz (AP-E1).
+- **PF-3** (`28-legacy-zs.js`): `mc59CanAssign` mensyaratkan `mcAclOk.has(a)` untuk **Koordinator dan PIC Media**. Sesi basi (daftar akses gagal dibaca) dan fallback `ADMIN_EMAILS` ditolak (403) sebelum ada baca halaman atau tulis.
+  - Konsekuensi: admin yang hanya terdaftar di `ADMIN_EMAILS` (tidak ada di daftar akses) tidak bisa menugaskan. Ini butuh keputusan pemilik bila ingin dibuka.
+  - Lingkup SEC-05/SEC-06 tidak diubah.
+- **Lihat-sebagai:** penanda `mcAclOk` yang diteruskan di `Os()` tetap ada. Dalam mode lihat-sebagai Staff Media, Kelola tampil dan Hapus tidak tampil. Penghapusan dengan `X-View-As-Edit` ditolak (403).
+- **AP-D:** `alat-uji/mcfitur59/test-konten-assign.mjs` didaftarkan sebagai suite wajib ke-19.
+- Usulan AP-A/AP-B/AP-C/AP-E1/AP-E2 dan PF-4: `docs/mcfitur59-approvals/README.md`. **Belum diterapkan.**
+
+### Tinjauan dokumen tugas
+- Unggah memakai endpoint `upload` lama. Otorisasinya per **divisi** (Drive divisi media), bukan per konten. File mewarisi izin folder Drive divisi; tidak ada perubahan sharing.
+- **Orphan:** file terunggah sebelum Simpan. Bila form dibatalkan, atau simpan gagal setelah unggah, file tetap ada di Drive tanpa tautan. Tidak ada pembersihan otomatis.
+- **Validasi file:** hanya batas 25 MB (aturan lama); tidak ada filter jenis.
+- **Link tersimpan:** `mc59DocsHtml` tidak memakai `Z()` (usulan PF-4).
+- Kolom `Dokumen & Link Tugas` tidak masuk allowlist Staff, jadi Staff hanya bisa melihat. Hak baca mengikuti hak baca database Content.
+
+### Keputusan terbuka (pemilik)
+1. D1: siapa yang boleh menugaskan. Implementasi sekarang: Koordinator dan PIC Media, keduanya terverifikasi.
+2. D2: target penugasan. Implementasi sekarang: PIC/Staff aktif **semua divisi**, tanpa relawan, Pembina, atau baris Koordinator. Penugasan menimpa seluruh Assignee; nama di luar daftar dilepas dengan peringatan.
+3. Notifikasi penugasan: in-app + push hanya ke penerima baru, bukan penugas. Kegagalan notifikasi diabaikan diam-diam (penugasan tetap tersimpan, tanpa retry).
+4. Apakah Staff Media boleh mengisi `Dokumen & Link Tugas`.
+5. Apakah admin `ADMIN_EMAILS` tanpa baris akses boleh menugaskan (PF-3 menolak).
+6. PF-4 (sanitasi URL dokumen).
+
+### Pengujian correction batch (Windows, Node v24.14.0, mock saja)
+- `node scripts/build.mjs` → 1.476.009 byte, sha `9c5583d3…`.
+- mcfitur59 **29/29 PASS**: 14 skenario + frontend + versi, dan 17 mutan semua terdeteksi, termasuk mutan PF-2 (delete) dan PF-3 (marker).
+- mcfitur58 **38/38**, SEC-04 **7/7**, MCFITUR-57 **35/35**.
+- `run-legacy --mode dist --suites test`:
+  - sebelum: 171/2 (HC02 + F15);
+  - sesudah: 172/1 (hanya HC02, menunggu AP-A).
+- `transition.test.mjs`: 55/1. Hanya T3.6e (menunggu AP-B). T3.16 PASS, tetapi bergantung pada AP-E2 yang belum disetujui.
+- Unit inventory suite 12/12.
+- Full verify-all **tidak** dijalankan (menunggu AP-A/AP-B/AP-C).
+
+### Produksi (belum diverifikasi)
+Menurut addendum di atas, produksi mungkin menjalankan `111ecc10…`, `be7f3cf7…` atau `b1e8b42c…`. Dua yang terakhir memuat D5. **Bila salah satunya aktif, PIC Media dan Staff Media saat ini bisa menghapus/memulihkan Content di produksi**, padahal D5 tidak disetujui. Version ID Cloudflare yang aktif harus dikonfirmasi pemilik. Tidak ada deploy atau rollback yang dilakukan.
+
+
+## Final correction batch PR #83 (16 Des 2026) — keputusan pemilik diterapkan
+
+Bagian ini **menggantikan** "Keputusan terbuka" di bagian sebelumnya. Belum ada commit. AP-A, AP-B, AP-C dan AP-E2 masih menunggu persetujuan (`docs/mcfitur59-approvals/README.md`).
+
+### Keputusan pemilik yang diterapkan
+- Penugas: hanya **Koordinator terverifikasi** dan **PIC Media terverifikasi** (`mcAclOk`, PF-3). Admin yang hanya ada di `ADMIN_EMAILS` tidak bisa menugaskan.
+- Target: hanya PIC/Staff **aktif divisi Media** (`mc59Targets`, `Xe(divisi).key === "media"`). Penugasan lintas divisi ditolak (400).
+- Staff, Pembina dan Volunteer tidak bisa menugaskan atau membaca daftar kandidat (403).
+- Hapus/pulihkan hanya oleh Koordinator (`qi()` sama persis dengan development). Topics tetap ditangguhkan.
+- Notifikasi:
+  - hanya untuk penerima baru, dan hanya setelah penulisan Assignee berhasil;
+  - kegagalan tidak membatalkan penugasan dan tidak di-retry;
+  - kegagalan dapat diamati tanpa PII: respons `notifyFailed` (jumlah), pesan di UI, log hitungan `Q()`/`mc35Report` (dan log `MCFITUR-59 notifikasi penugasan gagal` berisi jumlah penerima saja).
+
+### Perubahan produksi batch ini
+- `28-legacy-zs.js`:
+  - `mc59Targets()` (aturan target bersama);
+  - `mc59Candidates()`: `GET /api/konten/kandidat` hanya mengembalikan `name`, `email`, `level`, `divisi` (tanpa WA, tanpa divisi lain), dengan otorisasi sama seperti penugasan;
+  - `mc59Assign()` mewajibkan `base` (id Assignee yang ditampilkan form): Assignee yang sudah berubah → 409 tanpa tulis, `base` hilang → 400;
+  - ringkasan notifikasi dibaca dari `Q()`.
+- `31-legacy-Zo.js`: rute `konten/kandidat` (GET).
+- Fn (`11-asset-Fn-app-js.js`, lewat `scripts/asset-fn.mjs`):
+  - **PF-4** `mc59DocsHtml` → `href="${k(Z(l.url))}"`;
+  - picker memakai `konten/kandidat` dan menyimpan `base`;
+  - hint "Pilihan ini **menggantikan** seluruh daftar penugasan";
+  - `mc59After` mengirim `base` dan menampilkan `notifyFailed`;
+  - "Yang baru" v59: "ke PIC dan Staff divisi Media".
+- `/api/members` **tidak diubah** (konsumen lain tetap sama).
+
+### Staff Media mengedit dokumen — tetap baca-saja (blocker)
+Model izin REC-02D mengunci kolom per **database** (`mc58Lock` dihitung per tabel, `mc58Filter` memakai allowlist statis). Membuka `Dokumen & Link Tugas` hanya untuk Staff yang ditugaskan di konten tertentu butuh:
+- kunci per baris di frontend;
+- allowlist kondisional per baris di `mc58Filter` (cek `Assignee` ∋ `notionId` terverifikasi);
+- otorisasi unggah per konten (endpoint `upload` saat ini hanya per divisi).
+
+Itu desain ulang REC-02D, sehingga **tidak diterapkan**. Staff tetap hanya melihat dokumen sebagai link.
+
+### Tinjauan otorisasi dokumen tugas
+| Aspek | Temuan |
+|---|---|
+| Ubah link/dokumen | Lewat PATCH /api/rows yang sudah ada: Koordinator/PIC sesuai aturan lama. Staff Media ditolak (kolom tidak ada di allowlist, 403). Pembina/Volunteer ditolak. Tidak ada bypass baru. |
+| Lihat | Mengikuti hak baca database Content. Link hanya teks; akses file mengikuti izin Drive. |
+| Unggah | Endpoint `upload` lama, otorisasi per **divisi** (Drive media), bukan per konten. MCFITUR-59 tidak mengubah endpoint ini. UI hanya menampilkannya bagi pengguna yang kolomnya tidak terkunci. Anggota divisi Media mana pun sudah bisa mengunggah ke Drive media sebelum MCFITUR-59 (perilaku lama). |
+| Referensi lintas konten | Kolom hanya menyimpan URL. Tidak ada izin server yang diberikan berdasarkan URL, jadi tidak ada eskalasi. |
+| Kepemilikan / izin Drive | File dibuat oleh akun Google aplikasi di folder divisi; izin diwarisi dari folder, sharing tidak diubah. |
+| Validasi file | Hanya batas 25 MB (aturan lama), tanpa filter jenis. |
+| Gagal sebagian | Unggah berhasil tetapi Simpan dibatalkan atau gagal → file yatim di Drive media. Tidak ada penghapusan otomatis (sengaja). |
+| URL | PF-4: skema berbahaya (`javascript:`, `data:`, `vbscript:`, kontrol/whitespace di depan, malformed) menjadi `#`; atribut di-escape. Catatan: `Z()` mengizinkan `/…` dan `//host` (link relatif/protokol-relatif; bukan skrip, aturan lama). |
+
+**Usulan mitigasi file yatim (belum diterapkan):** laporan berkala hanya-baca (mis. di Pusat Kendali), berisi file di folder Drive media yang tidak dirujuk oleh kolom `Dokumen & Link Tugas` mana pun dan lebih tua dari N hari. Laporan ini ditinjau manusia; tanpa penghapusan otomatis.
+
+### Konkurensi penugasan
+- Semantik penggantian penuh dinyatakan di UI.
+- Pemeriksaan `base` menolak form basi (409) dan penyimpanan kedua dari dua form yang dibuka bersamaan (diuji).
+- **Risiko sisa:** Notion tidak punya update bersyarat. Perubahan Assignee di antara `getPage` dan `updatePage` dalam satu request (jendela milidetik), atau edit langsung di Notion pada saat itu, tetap bisa tertimpa.
+- Tidak ada lock, retry, atau infrastruktur baru.
+
+### Pengujian (Windows, Node v24.14.0, mock saja)
+| Uji | Hasil |
+|---|---|
+| mcfitur59 | **37/37 PASS**: 14 skenario server, frontend 22 cek, docs-url-security 12 cek, versi, 21 mutan semua terdeteksi (termasuk `docs-url-unsanitised`, `cross-division-pickable`, `candidates-without-auth`, `no-base-check`, `notify-failure-hidden`) |
+| mcfitur58 | 38/38 |
+| SEC-04 | 7/7 |
+| MCFITUR-57 | 35/35 |
+| A6 resources | 101 assertion, FAIL 0, baseline tidak berubah. **Tidak mencakup** alur konten/assign/kandidat; biaya alur baru diukur di suite mcfitur59 (assign: 1 getPage + 1 updatePage, 0 listUsers; kandidat: 0 page read/tulis) |
+| A10 notif integrity | 137/137, 571/571 |
+| legacy `test` (dist) | 172/1: hanya HC02 (menunggu AP-A); F15 tetap PASS |
+| transition | 55/1: hanya T3.6e (menunggu AP-B); T3.16 12/12 di bawah validator E2 **usulan** |
+| inventory unit | 12/12 |
+
+Full verify-all belum dijalankan; menunggu AP-A/B/C/E2.
+
+### Identitas kandidat final
+- Fn `650ba25d1e85f8e4b799cf5e842726ad0c2e50a798c2c892a9191cdf174c62f6` (1.309.556 byte)
+- Worker `3c1c5cc80265d61ee12e5e21b6e8d2148c6b83f8636bc5d947d74e7ad39b557c` (1.478.405 byte)
+- esbuild `67b2c126d10bf60ddc74e3e5d59cfa4bdc7a8e64e750329dfac2c6e4c86320c7` (1.413.832 byte)
+
+### Produksi
+Version ID aktif belum dikonfirmasi pemilik. Bila build `be7f3cf7…` atau `b1e8b42c…` aktif, perluasan D5 (PIC/Staff Media bisa menghapus/memulihkan) sedang berlaku di produksi. Deployment tetap HOLD.

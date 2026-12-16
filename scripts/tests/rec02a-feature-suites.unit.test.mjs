@@ -12,11 +12,11 @@ const quiet = () => {};
 const ok = () => ({ status: 0, signal: null });
 const run = (suites, o = {}) => runSuites(suites, { root: '/repo', exists: () => true, spawn: ok, log: quiet, ...o });
 
-test('inventory: the 18 approved suites, explicit, unique, present in the repository', () => {
-  assert.equal(SUITES.length, 18);
-  assert.equal(new Set(SUITES).size, 18);
+test('inventory: the 19 approved suites, explicit, unique, present in the repository', () => {
+  assert.equal(SUITES.length, 19);
+  assert.equal(new Set(SUITES).size, 19);
   assert.ok(Object.isFrozen(SUITES));
-  for (const s of ['alat-uji/rec02a/test-attendance-sessions.mjs', 'alat-uji/rec02a/test-qr-decoder.mjs', 'alat-uji/mcfitur52/test-tiket-aturan.mjs', 'alat-uji/rec01/test-mc52-prerequisite-read.mjs', 'alat-uji/sec04/test-stale-session-identity.mjs', 'alat-uji/mcfitur56/test-salin-event.mjs', 'alat-uji/mcfitur57/test-auto-akun-notion.mjs', 'alat-uji/mcfitur58/test-kalender-konten.mjs']) assert.ok(SUITES.includes(s), s);
+  for (const s of ['alat-uji/rec02a/test-attendance-sessions.mjs', 'alat-uji/rec02a/test-qr-decoder.mjs', 'alat-uji/mcfitur52/test-tiket-aturan.mjs', 'alat-uji/rec01/test-mc52-prerequisite-read.mjs', 'alat-uji/sec04/test-stale-session-identity.mjs', 'alat-uji/mcfitur56/test-salin-event.mjs', 'alat-uji/mcfitur57/test-auto-akun-notion.mjs', 'alat-uji/mcfitur58/test-kalender-konten.mjs', 'alat-uji/mcfitur59/test-konten-assign.mjs']) assert.ok(SUITES.includes(s), s);
   for (const s of SUITES) assert.ok(fs.existsSync(path.join(ROOT, s)), `missing: ${s}`);
   // already covered by the mandatory gate (A4 active equivalents), deliberately not duplicated here
   assert.ok(!SUITES.includes('alat-uji/rec01/test-volunteer-report.mjs') && !SUITES.includes('alat-uji/rec01/test-listener-lifecycle.mjs'));

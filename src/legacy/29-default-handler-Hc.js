@@ -500,6 +500,7 @@ async function Fo(a, e, i) {
       sopGeneral: on,
       accounts: mt(f) ? await wi(e, vt) : vt,
       hira: e.HIRA_ON === "1",
+      repliz: !1, // MCFITUR-59 PF-1: Repliz removed; field kept (always false, no KV read) for /api/me compatibility
       lists: Le,
       links: {
         driveRoot: `https://drive.google.com/drive/folders/${e.DRIVE_ROOT_FOLDER_ID || Be}`,

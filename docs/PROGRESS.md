@@ -2292,3 +2292,18 @@ Status: **Ready for Review**. Branch `fix/sec-04-stale-session-identity` dari `d
   - Perbaikan: penanda diteruskan hanya bila baris asli terverifikasi. Penulisan tetap butuh `X-View-As-Edit`.
   - Tes dijalankan ulang di sesi ini: mcfitur59 23/23, mcfitur58 38/38.
   - Kandidat gabungan `worker-kandidat-MCFITUR-59+SEC-04-hapus-viewas.js`: sha256 `b1e8b42c…89eb5e976`, 1.475.921 byte. Kandidat sebelumnya dihapus. Belum ada commit.
+
+- **Correction batch PR #83 (16 Des 2026):**
+  - PF-1 (`/api/me` `repliz: false`), PF-2 (`qi()` kembali ke REC-02D; D5 tidak disetujui), PF-3 (`mcAclOk` wajib untuk penugas) dan AP-D (suite wajib ke-19) diterapkan di working tree. Belum ada commit.
+  - Uji terarah: mcfitur59 29/29, mcfitur58 38/38, SEC-04 7/7, MCFITUR-57 35/35; legacy `test` 172/1 (HC02 menunggu AP-A); transition 55/1 (T3.6e menunggu AP-B).
+  - Kandidat `9c5583d3…` / 1.476.009 byte; esbuild eksperimental `1f63a56e…` / 1.412.512 byte.
+  - Usulan AP-A/AP-B/AP-C/AP-E1/AP-E2/PF-4: `docs/mcfitur59-approvals/README.md`.
+  - Detail: `docs/MCFITUR-59-KONTEN-BRIEF-ASSIGN.md` (bagian "Correction batch PR #83").
+  - Version ID produksi aktif belum dikonfirmasi; build D5 mungkin aktif di produksi.
+
+- **Final correction batch PR #83 (16 Des 2026):** keputusan pemilik diterapkan.
+  - Target penugasan hanya PIC/Staff aktif Media; endpoint `GET /api/konten/kandidat` (data minimal); `base` + 409 untuk form basi; notifikasi gagal dilaporkan sebagai jumlah; PF-4 sanitasi URL dokumen.
+  - Staff Media mengedit dokumen tetap baca-saja (blocker: desain ulang REC-02D per baris). AP-E1 diterapkan. Mutan relokasi AP-E2 ditambahkan (E2 belum disetujui).
+  - Uji: mcfitur59 37/37 (21 mutan), mcfitur58 38/38, SEC-04 7/7, MCFITUR-57 35/35, A6 0 FAIL, A10 137/137; legacy `test` 172/1 (HC02 → AP-A); transition 55/1 (T3.6e → AP-B).
+  - Kandidat final: Fn `650ba25d…`, Worker `3c1c5cc8…`/1.478.405, esbuild `67b2c126…`/1.413.832. Usulan final: `docs/mcfitur59-approvals/README.md`.
+  - Belum commit; deploy HOLD; version ID produksi belum dikonfirmasi.

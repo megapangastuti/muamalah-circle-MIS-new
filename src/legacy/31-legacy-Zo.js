@@ -357,6 +357,7 @@ async function Zo(a, e, i, t, n, s, u, o) {
     let f = await n.updatePage(m, Z(c.properties, b));
     return V({ ok: !0, row: J(f) });
   }
+  if (r === "konten" && m === "kandidat" && !l && a.method === "GET") return mc59Candidates(t, n); // MCFITUR-59 picker
   if (r === "konten" && m && l === "assign" && a.method === "POST") return mc59Assign(a, e, t, n, m);
   if (r === "tasks" && m === "mine" && a.method === "GET") {
     let d = await Fa(t, n),
