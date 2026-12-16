@@ -1289,3 +1289,18 @@ Do not:
 - Introduce new databases.
 - Migrate infrastructure.
 - Deploy
+
+---
+
+## Status addendum (16 Dec 2026, REC-02E)
+
+This plan is unchanged. Current state and continuation order are in `docs/HANDOVER.md`:
+
+1. Restore collaboration safeguards (branch ruleset, independent review).
+2. Independent review of PR #77 and applicable browser UAT.
+3. SEC-A (SEC-04 to SEC-06), then SEC-B (SEC-01 to SEC-03).
+4. Release readiness assessment.
+5. Resume ARCH-03A (checkpoint `e7311310`, review status REQUEST CHANGES) and later Clean Architecture milestones.
+6. Performance optimization based on measured evidence only.
+
+Deployment remains HOLD; a merge to `main` is not a deployment approval.

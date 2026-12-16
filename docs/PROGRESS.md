@@ -1773,7 +1773,7 @@ Status **Ready for Testing** di branch `feature/mcfitur-47-lembar-kerja-relawan`
   - Artifact `4344096a2da8a6d2…`, 1.432.667 byte.
 - **Status:** belum di-commit, belum di-deploy, dan belum diuji di browser. Rincian: `docs/MCFITUR-47-LEMBAR-KERJA-RELAWAN.md` §Revisi 5.
 
-### 11 Des 2026 — MCFITUR-48 Drive proyek ([MC-R07] Google Drive Project, [MC-F03] Google Drive)
+## 11 Des 2026 — MCFITUR-48 Drive proyek ([MC-R07] Google Drive Project, [MC-F03] Google Drive)
 
 - **Permintaan pemilik:**
   - Drive relawan sinkron dengan link **Folder Drive proyek** yang diisi di halaman proyek; belum diisi = tidak bisa diakses.
@@ -2210,3 +2210,24 @@ Status: **Ready for Testing**. Branch `fix/rec-02d-pr68-integration` (HEAD `dcfc
 - **AP-E tetap** (tidak diubah). Source produksi dan Fn tidak diubah setelah pengukuran. Diff persetujuan: `docs/rec02d-approvals/`.
 - Topics tetap ditunda; perilaku menambah konten tidak berubah; mitigasi SEC-05 terbatas; SEC-01 s.d. SEC-06 tetap terbuka.
 - Belum: gate penuh, run 17 suite wajib, CI hosted, review teknis, UAT browser, commit/push/PR, Notion. Deployment **HOLD**.
+
+## 16 Des 2026 — REC-02E: rekonsiliasi dokumentasi PR #66 dan handover developer
+
+Status: **Ready for Review** (hanya dokumentasi). Branch `docs/rec-02e-status-handover` dari `development` `7f1b16a`. Titik masuk handover: `docs/HANDOVER.md`.
+
+**Status terkini (dicek 16 Des 2026; menggantikan ringkasan 12 Des di PR #66):**
+- `development` = `7f1b16a` (PR #77), `main` = `50ba241` (PR #78); tree identik `76995580`.
+- Recovery selesai dan terintegrasi: REC-01 (#69), REC-02A (#71), REC-02B (#73), REC-02C (#75), REC-02D (#77); promosi ke `main` lewat #70, #72, #74, #76, #78. MCFITUR-43 s.d. 58 ada di `development` dan `main`, **belum dirilis/di-deploy**.
+- Bukti REC-02D (checkout bersih `ae2e590`): gate 15/0/0 + P1 N/A, 17/17 suite wajib, CI hosted sukses pada head PR #77 dan #78. Artefak `0889c1d3…` / 1.498.042, Fn `862ae3ca…`.
+- **Penyimpangan kebijakan review:** PR #77 dan #78 di-merge tanpa approval kontributor lain; review PR #77 hanya self-review agen implementasi. Ruleset `protect-integration-v2` nonaktif sejak 8 Des 2026: **pemulihan menunggu tindakan pemilik repo**.
+- **Belum dilakukan:** UAT browser, verifikasi Notion asli, pembaruan Notion Peta Fitur/Permintaan Fitur.
+- SEC-01 s.d. SEC-06 **terbuka**; mitigasi SEC-05 hanya untuk izin baru Staff Media; Topics ditunda; backlog L1/L2 dicatat di `docs/SECURITY-BACKLOG-SEC-01-03.md`. **Deployment HOLD.**
+
+**Rekonsiliasi PR #66** (`docs/progress-tidy` `1df790d`, hanya `docs/PROGRESS.md`):
+- Diambil: tujuan ringkasan status terkini (ditulis ulang di bagian ini dan di `docs/HANDOVER.md` dengan data 16 Des) dan perbaikan level heading entri MCFITUR-48 (`###` → `##`, isi tidak berubah).
+- Tidak diambil (usang/bertentangan): posisi branch 12 Des (`main` `dbd2d4a`), status "Terbuka" PR #59–#65 (sudah terintegrasi lewat REC-01/REC-02A/B), CI "gagal sebagai baseline" (CI sekarang hijau), kegagalan tes MCFITUR-51 "thumbnail" (suite MCFITUR-51 lulus dalam 17/17), urutan merge lama, dan anotasi inline pada entri riwayat MCFITUR-43 s.d. 47 (entri riwayat tidak ditulis ulang; status terkini ada di sini).
+- PR #66 ditutup sebagai superseded **sesudah** PR REC-02E di-merge.
+
+**Dokumen diubah:** `docs/HANDOVER.md` (baru), `docs/PROGRESS.md`, `docs/SECURITY-BACKLOG-SEC-01-03.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/REFACTORING_MASTER_PLAN.md`, `CLAUDE.md` (§24 status saja). Tanpa perubahan source, tes, workflow, dependensi, konfigurasi, manifest atau pin.
+
+**DX-01:** stash `87fc9dc` dipertahankan (tidak di-apply/drop); diekspor sebagai patch di luar file ter-track (lihat `docs/HANDOVER.md` §7).
