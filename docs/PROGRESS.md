@@ -2151,3 +2151,62 @@ Status **Ready for Testing** di branch `feature/mcfitur-57-auto-akun-notion` (da
   - gate penuh (15 PASS, P1 NOT APPLICABLE) dan 16 suite dari clean checkout;
   - CI hosted, review kontributor lain, UAT, dan pembaruan Notion.
 - Deployment produksi belum dilakukan.
+
+## 13 Des 2026 — MCFITUR-58 Kalender & Konten Sosmed [MC-U07], Lembar Kerja Media [MC-U02]
+
+Status **Ready for Testing** di branch `feature/mcfitur-58-kalender-konten-media`, dibuat dari `development` `e3c5166`. Belum di-deploy.
+
+- **Permintaan pemilik:**
+  - Kalender konten sosial media dipisah menjadi menu sidebar sendiri.
+  - Lembar Kerja Media dibuat sama seperti divisi lain.
+  - Konten dikelola dari website (tambah, ganti status, ubah, hapus, salin link).
+  - Konten bisa punya beberapa link final dan beberapa link bahan.
+- **Keputusan pemilik:** ubah/hapus untuk semua anggota Media dan Koordinator; 2 kolom Text baru di database Content; berbagi = salin link.
+- **Penyebab:** server menolak ubah (`canEdit`, `PATCH /api/rows`) dan hapus (`qi`) untuk Staff/Relawan Media di database Content.
+- **Perubahan:**
+  - Server: `mcMedRow` di `28-legacy-zs.js`; `qi`, `canEdit` dan `PATCH /api/rows` di `31-legacy-Zo.js`. Aturan untuk pengguna dan database lain tidak berubah.
+  - Frontend (Fn): route `#/konten`, menu sidebar, tab konten dihapus dari Lembar Kerja, status cepat, Salin link, editor banyak link, kode fitur U07, popup "Yang baru" v58.
+  - Label versi Pusat Kendali `MCFITUR-58`.
+- **Butuh tindakan pemilik di Notion:** tambah kolom Text `Link Content Final (lainnya)` dan `Link Bahan Konten (lainnya)` di database Content.
+- **Tes:**
+  - `alat-uji/mcfitur58/test-kalender-konten.mjs` 5/5 PASS; regresi 43–48 PASS; unit 4/4.
+  - local-dev smoke (dengan `TMPDIR` di-resolve) Phase 1 83/0/2 NV, Phase 2 60/0/1 NV.
+  - verify-all macOS 9 PASS / 6 FAIL (H1, H3, H4, A4, A8, A9) / 1 N/A, identik dengan baseline `development`.
+  - Uji browser lokal sebagai Koordinator dengan data Content tiruan.
+- Assertion label versi di `alat-uji/mcfitur48/test-drive-proyek.mjs` diubah dari "tepat 48" menjadi "48 atau lebih baru" (pola tes 44–47); perlu ikut direview.
+- **AE-ASSET-Fn:** digest Fn terdekode kandidat `a257c10ecd0d9bd80763a41b12c41745335d5874ad4c1b88c399ffb348485049`, menunggu review manusia.
+- **Rincian:** `docs/MCFITUR-58-KALENDER-KONTEN-MEDIA.md`.
+
+## 16 Des 2026 — REC-02D: integrasi PR #68 (MCFITUR-58), tahap persiapan
+
+Status **Implementation in Progress**. Kandidat **belum lengkap dan tidak boleh di-commit**: fragmen 28 dan 31 masih berisi perluasan izin asli PR #68 yang belum disetujui owner.
+
+- Branch `fix/rec-02d-pr68-integration` dari `development` `dcfcb16`; `git merge --no-ff --no-commit 253d267` (PR #68). `main` = `6510c77` (PR #76 sudah merged, REC-02C ada di main).
+- Konflik: Fn (merge semantik di Fn terdekode, kandidat `003cb01f…` / 1.333.545 byte), fragmen 33 (`MCFITUR-58`), PROGRESS.md (kedua sisi). Fragmen 28/31 merge otomatis, identik dengan PR. Belum di-stage.
+- Matriks izin, allowlist kolom Content, konsistensi `divisions[]`/`divKey`, dampak SEC-05/06, AP-E, dan rencana mutasi: `docs/REC-02D-PR68-INTEGRATION.md`; usulan AP-E: `docs/rec02d-approvals/AP-E-test-assertions.diff`.
+- Belum dijalankan: build, gate, suite fitur. Belum ada commit, push, PR, deploy, atau perubahan Notion.
+
+## 16 Des 2026 — REC-02D batch 2: kebijakan izin final MCFITUR-58 dan persiapan verifikasi
+
+Status **Ready for Testing** (verifikasi owner tertunda). Masih di merge state yang belum di-commit (`fix/rec-02d-pr68-integration`, HEAD `dcfcb16`, MERGE_HEAD `253d267`); belum di-stage.
+
+- **Kebijakan izin (owner O-1 s.d. O-8):** Staff Media hanya boleh mengubah 10 kolom allowlist dan Status pada database Content, dengan identitas terverifikasi dari daftar akses di request itu (`mcAclOk`, mitigasi SEC-05 terbatas). Assignee, Nama Member, Topics (ditunda) dan kolom lain terbatas. Tidak ada hapus/pulihkan baru untuk siapa pun. PIC, Koordinator, Volunteer, Pembina dan non-Media tidak berubah.
+- **File produksi:** fragmen 26 (`Ei()` + `mcAclOk`), 28 (`mc58Staff`, `mc58Allow`, `mc58Locked`, `mc58Norm`, `mc58Filter`; `qi()` kembali seperti development), 31 (`canEdit`/`mc58Lock` di GET db, guard dan filter di PATCH rows), 11 (Fn final `862ae3ca…` / 1.333.995: `mc58Nav` memakai `divKey`, `mc58Lock`, teks v58), 33 (`MCFITUR-58`).
+- **Tes:** `alat-uji/mcfitur58/test-kalender-konten.mjs` ditulis ulang (17 kasus runtime, frontend, helper; 16 mutan runtime + 3 mutan frontend) — lokal 38/38 PASS. Regresi lokal MCFITUR-56 15/15, MCFITUR-57 35/35, MCFITUR-48 10/10. Validator call site 42 PASS / 2 FAIL (tepat menunggu AP-B).
+- **AP-E aktif** (`REC-02D-AP-E-OWNER-APPROVAL-2026-12-16`); AP-A s.d. AP-D masih usulan (`docs/rec02d-approvals/`).
+- Dokumen: `docs/REC-02D-PR68-INTEGRATION.md`, revisi di `docs/MCFITUR-58-KALENDER-KONTEN-MEDIA.md`, tambahan di `docs/SECURITY-BACKLOG-SEC-01-03.md` (SEC-05/06 tetap terbuka).
+- Belum: gate penuh, 16/17 suite wajib dalam satu run, CI hosted, UAT browser, commit/push/PR, Notion, deployment.
+
+## 16 Des 2026 — REC-02D batch 3A: aktivasi AP-A s.d. AP-D
+
+Status: **Ready for Testing**. Branch `fix/rec-02d-pr68-integration` (HEAD `dcfcb16`, MERGE_HEAD `253d267`); belum di-stage.
+
+- **Bukti owner diterima:** regresi terfokus 98/98 PASS (MCFITUR-58 38, 56 15, 57 35, 48 10; 19 mutan terdeteksi), Node v24.14.0, esbuild 0.28.2, build dan verify eksperimen PASS.
+- **Artefak disetujui:** produksi `0889c1d3…` / 1.498.042; Fn `862ae3ca…` / 1.333.995; eksperimen `640e556c…` / 1.434.732; digest fragmen `50950d84…` (40 fragmen).
+- **AP-A aktif:** `historical-only.json` `declaredDivergences[3].reviewedAssets.Fn` → `862ae3ca…`; referensi lama dipertahankan.
+- **AP-B aktif:** manifest call site 47 entri (+`d1253674a204…` `mc58Bind>onchange` PATCH); validator 44 PASS / 0 FAIL.
+- **AP-C aktif:** empat pin `EXPECTED` di `scripts/experiments/esbuild/evidence.mjs`.
+- **AP-D aktif:** suite wajib 16 → 17 (+`alat-uji/mcfitur58/test-kalender-konten.mjs`); unit test runner 12/12 PASS.
+- **AP-E tetap** (tidak diubah). Source produksi dan Fn tidak diubah setelah pengukuran. Diff persetujuan: `docs/rec02d-approvals/`.
+- Topics tetap ditunda; perilaku menambah konten tidak berubah; mitigasi SEC-05 terbatas; SEC-01 s.d. SEC-06 tetap terbuka.
+- Belum: gate penuh, run 17 suite wajib, CI hosted, review teknis, UAT browser, commit/push/PR, Notion. Deployment **HOLD**.
