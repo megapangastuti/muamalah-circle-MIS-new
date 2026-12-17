@@ -73,7 +73,7 @@ Kode dibuat otomatis dari nama proyek, dengan format `001/UND/PKM/MC/XII/2026`. 
 ## Dampak sumber daya
 
 - Notion: +1 query `POST /data_sources/Ee/query` setiap kali notulensi dibuat. Ini hanya terjadi saat rapat dibuat, bukan saat polling. Jumlah block per halaman naik dari ±10 menjadi 9 block tingkat atas yang berisi tabel; tetap satu `createPage`.
-- KV: tidak ada tulis tambahan, hanya field `project`/`projectName` di record `meet:` yang memang sudah ditulis. Ada satu baca `proj:<id>` saat tombol buat notulensi dipakai untuk rapat proyek lama yang belum punya `projectName`.
+- KV: tidak ada tulis tambahan, hanya field `project`/`projectName` di record `meet:` yang memang sudah ditulis. Tidak ada baca KV tambahan. Bila record rapat proyek belum punya `projectName`, kodenya `PRJ`. Pembacaan `proj:<id>` dihapus pada perbaikan PR #89, karena menaikkan AE-CRITICAL-READS.
 - Worker request, Google, dan Zoom: tidak berubah.
 
 ## Keterbatasan

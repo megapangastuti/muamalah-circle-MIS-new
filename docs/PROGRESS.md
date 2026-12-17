@@ -2438,3 +2438,16 @@ Status: **Ready for Review** (lokal, belum commit). Branch `feature/mcfitur-61-f
   - verify-all = baseline lingkungan macOS; CI esbuild hanya ditolak karena platform.
 - Pin esbuild baru: produksi `0711491726e2f27c11fd0cd503b2e25eaf93cfeab3e14f15ccae91b85a6b5b89` / 1.488.812, eksperimental `13ad123ab5d6a91c66e55bf83ae96d4e92dd96c2539c3e7f707ca5892e8c48e0` / 1.420.511. Disetujui pemilik dalam sesi (17 Des 2026, "Ya, lanjutkan").
 - Deployment **HOLD** (pemilik: tunda sampai UAT).
+
+## 17 Des 2026 — MCFITUR-61: perbaikan CI A4 setelah PR #89
+
+- PR #89 di-merge ke `development` (`c87465d`) saat CI `verify-all (generated artifact)` **gagal**. Langkah A4: Track A equivalent `AE-CRITICAL-READS` 29 > referensi 28, sehingga dua declared divergence `test-t2c` menjadi stale.
+- Penyebab: aksi create notulensi (fragmen 27) menambah baca non-strict `M(e, "proj:" + c.project)` sebagai cadangan nama proyek.
+- Perbaikan: baca itu dihapus. Record tanpa `projectName` → kode `PRJ`. Tidak ada record produksi yang terdampak, karena field `project` belum pernah di-deploy.
+- Pelajaran: di macOS, A4 selalu gagal karena lingkungan. Sebelum push, periksa juga baris "Track A equivalents" dan `AE-CRITICAL-READS` di laporan lokal.
+- Gate dijalankan oleh pemilik di terminal, karena plugin privasi menolak skrip yang membaca artefak:
+  - `AE-CRITICAL-READS` 28 (referensi 28), Track A equivalents 11/11;
+  - 21 suite wajib PASS, unit 16/16, call site 44/0;
+  - verify-all = baseline lingkungan macOS; CI esbuild hanya ditolak karena platform.
+- Pin esbuild: produksi `ebf056d1b4e79fee5a58c42bc42204138fb9622306b1bce34159d070a87fb0d9` / 1.488.810, eksperimental `feb6a56a46232ff3d8c8d4dae7796d6b6d9530b456dae342b242ca05a0977b9a` / 1.420.462 (perbaikan atas persetujuan pemilik "ya kerjakan", 17 Des 2026).
+- Deployment **HOLD**. Jangan rilis dari `development`/`main` sebelum perbaikan ini di-merge dengan CI hijau.
