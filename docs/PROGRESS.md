@@ -2488,3 +2488,30 @@ Status: **Ready for Review** (lokal, belum commit). Branch `feature/mcfitur-61-f
   - 22/22 suite, unit 16/16;
   - verify-all hanya baseline macOS, esbuild hanya ditolak karena platform.
 - Belum di-commit, belum diverifikasi CI hosted, belum di-deploy.
+- 17 Des 2026, MCFITUR-62b:
+  - Hak kelola notulensi untuk PIC divisi dan pimpinan proyek (PIC/Ketua/PJ/Leader/pemilik/kapabilitas rapat).
+  - Pin esbuild diganti (AP-C, disetujui owner): production `d45b51753a36…`/1.514.916, experimental `d4e1c5fe687f…`/1.442.557.
+  - Notion:
+    - 33 notulensi lama dipindah dari "MC - Notulensi Rapat" ke "Notulensi Rapat";
+    - kolom `Files & media` dan opsi MC Talks/Koordinator ditambahkan;
+    - dua template kosong dibuang ke Sampah.
+- Hasil tes:
+  - suite mcfitur62 unit 66/66, skenario 6/6, mutan 25/25;
+  - 22/22 suite, unit 16/16, call site 44/0, Track A 11/11;
+  - esbuild hanya ditolak karena platform.
+- Belum di-commit, belum di-deploy. Rincian: `docs/MCFITUR-62-NOTULENSI-WEBSITE.md`.
+- 17 Des 2026, MCFITUR-62c: notulen dipilih dari daftar akun (per tim proyek / divisi), bukan lagi dengan mengetik email.
+  - Endpoint baru `GET /api/notulensi/:id/calon`.
+  - Fn: digest `a8bd22dc28e5…`.
+- Hasil tes:
+  - suite mcfitur62: unit 72/72, skenario 6/6, mutan 27/27;
+  - 22/22 suite wajib, unit 16/16.
+- Menunggu persetujuan owner sebelum ditutup:
+  - AP-A (digest Fn), AP-B (2 call site), AP-C (pin esbuild);
+  - setelah diterapkan, Track A 9/11 harus menjadi 11/11.
+- Belum di-commit, belum di-deploy.
+- 17 Des 2026, MCFITUR-62c: persetujuan owner ("Ya, setujui") diterapkan.
+  - AP-A: Fn `a8bd22dc…`.
+  - AP-B: call site GET `notulensi/…/calon` baru + POST notulen diturunkan ulang.
+  - AP-C: pin esbuild production `1b89de93…`/1.517.973, experimental `15954e16…`/1.445.189.
+- Hasil: Track A 11/11, call site 44/0; verify-all hanya baseline macOS; esbuild hanya ditolak karena platform.
