@@ -20,7 +20,13 @@ const EE = "42a66c05-68f8-814f-a840-000b0b87f646"; // "Notulensi Rapat" data sou
 
 const MUTANTS = {
   "code-fallback": ['MC61_CODES[divKey] || "KOOR"', 'MC61_CODES[divKey] || "ADM"'],
-  "project-code": ['isProject ? "PRJ"', 'isProject ? "KOOR"'],
+  "project-code": ["projectName != null ? mc61ProjectCode(projectName)", "projectName ? mc61ProjectCode(projectName)"],
+  "project-reserved": ['code + "1"', "code"],
+  "project-single-word": [".slice(0, 3) || letters", ".slice(0, 1) || letters"],
+  "project-digits": ["digits = digits.slice(-2)", "digits = digits.slice(0, 2)"],
+  "project-apostrophe": [".replace(/['\\u2019`]/g, \"\")", ""],
+  "project-overflow": ["(letters = letters.slice(0, 6 - digits.length))", "0"],
+  "project-diacritics": ['.replace(/[\\u0300-\\u036f]/g, "")', ""],
   "no-increment": ["String(max + 1)", "String(max)"],
   "no-padding": ['.padStart(3, "0")', ""],
   "roman-off-by-one": ["MC61_ROMAN[+mo - 1]", "MC61_ROMAN[+mo]"],
@@ -77,10 +83,17 @@ const fakeNotion = (results, calls = []) => ({
 
 console.log("— Part 1: fragment 27-mc61-notulensi-format.js —");
 {
-  const codes = ["admin-komunitas", "finance", "program", "media", "komunitas", "multimedia"].map((k) => U.mc61Code(k, false));
+  const codes = ["admin-komunitas", "finance", "program", "media", "komunitas", "multimedia"].map((k) => U.mc61Code(k, null));
   ck(codes.join(",") === "ADM,FIN,PRG,MED,KOM,MMD", "division keys map to ADM/FIN/PRG/MED/KOM/MMD", codes.join(","));
-  ck(U.mc61Code(undefined, false) === "KOOR" && U.mc61Code("", false) === "KOOR" && U.mc61Code("tidak-ada", false) === "KOOR", "no or unknown division → KOOR");
-  ck(U.mc61Code("finance", true) === "PRJ" && U.mc61Code(undefined, true) === "PRJ", "project meeting → PRJ regardless of division");
+  ck(U.mc61Code(undefined, null) === "KOOR" && U.mc61Code("", undefined) === "KOOR" && U.mc61Code("tidak-ada", null) === "KOOR", "no or unknown division → KOOR");
+  const pc = (n) => U.mc61Code("finance", n);
+  const cases = [
+    ["Pesantren Kilat Muamalah", "PKM"], ["Kajian Ramadhan 2027", "KR2027"], ["Ramadhan 2027", "RAM27"], ["Ramadhan", "RAM"],
+    ["seminar   fiqih-muamalah", "SFM"], ["Ta'lim Ākhir Pekan", "TAP"], ["Program Rapat Gabungan", "PRG1"], ["Media Edukasi Dakwah", "MED1"],
+    ["Satu Dua Tiga Empat Lima Enam Tujuh", "SDTELE"], ["Gerakan Wakaf Produktif Nasional Indonesia 2026", "GWPN26"], ["", "PRJ"], ["!!!", "PRJ"],
+  ];
+  const got = cases.map(([n]) => pc(n));
+  ck(JSON.stringify(got) === JSON.stringify(cases.map((c) => c[1])), "project code from the project name (initials, numbers, cap 6, reserved codes avoided, fallback PRJ)", JSON.stringify(got));
 }
 {
   const l = U.mc61DateLabel("2026-12-16", "14:00");
@@ -283,10 +296,23 @@ await run("notulensi-create-action-division", { ["meet:" + MEET]: record() }, as
   ck(sc.kv.json("meet:" + MEET)?.notulensiId === r.json.notulensiId, "meeting record stores the new notulensi id");
 });
 
-await run("notulensi-create-action-project", { ["meet:" + MEET]: record({ project: F.PID, division: null }) }, async (sc, ck) => {
+await run("notulensi-create-action-project", { ["meet:" + MEET]: record({ project: F.PID, projectName: "Pesantren Kilat Muamalah", division: null }) }, async (sc, ck) => {
   reset([]);
   const r = await sc.call("POST", `/api/meetings/${MEET}/notulensi`, { cookie: await sc.as(koor), body: { action: "create" } });
-  ck(/^001\/UND\/PRJ\/MC\//.test(r.json?.invitationNumber || ""), "project meeting record → PRJ code", r.json?.invitationNumber);
+  ck(/^001\/UND\/PKM\/MC\//.test(r.json?.invitationNumber || ""), "project meeting record → code from the project name", r.json?.invitationNumber);
+});
+
+await run("notulensi-create-action-project-name-from-kv", { ["meet:" + MEET]: record({ project: F.PID, division: null }), ["proj:" + F.PID]: F.project([pic], { name: "Kajian Ramadhan 2027" }) }, async (sc, ck) => {
+  reset([]);
+  const r = await sc.call("POST", `/api/meetings/${MEET}/notulensi`, { cookie: await sc.as(koor), body: { action: "create" } });
+  ck(/^001\/UND\/KR2027\/MC\//.test(r.json?.invitationNumber || ""), "record without projectName: name read from the project record", r.json?.invitationNumber);
+});
+
+await run("create-project-meeting", { ["proj:" + F.PID]: F.project([pic, vol], { name: "Pesantren Kilat Muamalah" }), projidx: [F.PID] }, async (sc, ck) => {
+  reset([]);
+  const r = await sc.call("POST", `/api/projects/${F.PID}/rapat`, { cookie: await sc.as(koor), body: { values: meeting({ title: "Rapat Panitia PKM" }) } });
+  ck(r.status === 200 && /^001\/UND\/PKM\/MC\/[IVX]+\/\d{4}$/.test(r.json?.notulensi?.number || ""), "project meeting (POST /api/projects/:id/rapat) → project code PKM", r.status + " " + JSON.stringify(r.json?.notulensi || r.json).slice(0, 200));
+  ck(nt.queries[0]?.filter?.and?.[0]?.rich_text?.contains === "/UND/PKM/MC/", "numbering query uses the project code", JSON.stringify(nt.queries[0]?.filter?.and?.[0]));
 });
 
 await run("notulensi-create-action-denied", { ["meet:" + MEET]: record() }, async (sc, ck) => {

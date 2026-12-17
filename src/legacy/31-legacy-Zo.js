@@ -997,7 +997,7 @@ Passcode: ${S.zoom.password}`
           mc61 = await mc61Prepare( // MCFITUR-61: standard format + invitation number
             n,
             {
-              code: mc61Code(Xe(E)?.key, !!mcPjR),
+              code: mc61Code(Xe(E)?.key, mcPjR ? String(mcPjR.name || "") : null),
               issueDate: Jt(),
               title: g,
               dateLabel: mc61DateLabel(c, b),
@@ -1043,7 +1043,8 @@ Dibuat oleh: ${t.name}`,
             by: t.email,
             byName: t.name,
             division: Xe(E)?.key || null,
-            project: mcPjR ? mcPjR.id || null : null, // MCFITUR-61: invitation code PRJ for a later notulensi create
+            project: mcPjR ? mcPjR.id || null : null, // MCFITUR-61: project invitation code for a later notulensi create
+            projectName: mcPjR ? String(mcPjR.name || "") : null,
             title: g,
             date: c,
             time: b,
