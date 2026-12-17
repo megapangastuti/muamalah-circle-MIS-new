@@ -51,6 +51,9 @@ export const SUITES = Object.freeze([
   // SEC-05 (owner authorization 16-12-2026, PR #84): 20th mandatory suite — access list unreadable: writes and
   // Koordinator-level requests fail closed (503) — docs/SEC-05-ACCESS-LIST-FAIL-CLOSED.md
   "alat-uji/sec05/test-access-list-fail-closed.mjs",
+  // MCFITUR-61 AP-D (owner approval 17-12-2026 in the session, "ya semua", PR #87): 21st mandatory suite — standard
+  // notulensi format, invitation number, prefilled attendance — docs/MCFITUR-61-FORMAT-NOTULENSI.md
+  "alat-uji/mcfitur61/test-format-notulensi.mjs",
 ]);
 export const SUITE_TIMEOUT_MS = 20 * 60e3;
 // environment overrides that would point a suite at another artifact or registry (same list verify-all clears)
