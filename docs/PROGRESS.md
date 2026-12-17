@@ -2488,3 +2488,15 @@ Status: **Ready for Review** (lokal, belum commit). Branch `feature/mcfitur-61-f
   - 22/22 suite, unit 16/16;
   - verify-all hanya baseline macOS, esbuild hanya ditolak karena platform.
 - Belum di-commit, belum diverifikasi CI hosted, belum di-deploy.
+- 17 Des 2026, MCFITUR-62b:
+  - Hak kelola notulensi untuk PIC divisi dan pimpinan proyek (PIC/Ketua/PJ/Leader/pemilik/kapabilitas rapat).
+  - Pin esbuild diganti (AP-C, disetujui owner): production `d45b51753a36…`/1.514.916, experimental `d4e1c5fe687f…`/1.442.557.
+  - Notion:
+    - 33 notulensi lama dipindah dari "MC - Notulensi Rapat" ke "Notulensi Rapat";
+    - kolom `Files & media` dan opsi MC Talks/Koordinator ditambahkan;
+    - dua template kosong dibuang ke Sampah.
+- Hasil tes:
+  - suite mcfitur62 unit 66/66, skenario 6/6, mutan 25/25;
+  - 22/22 suite, unit 16/16, call site 44/0, Track A 11/11;
+  - esbuild hanya ditolak karena platform.
+- Belum di-commit, belum di-deploy. Rincian: `docs/MCFITUR-62-NOTULENSI-WEBSITE.md`.

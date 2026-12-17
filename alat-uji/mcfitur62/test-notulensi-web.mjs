@@ -19,10 +19,14 @@ const EE = "42a66c05-68f8-814f-a840-000b0b87f646";
 const hex = (s) => String(s || "").replace(/-/g, "").toLowerCase();
 
 const MUTANTS = {
-  "chair-cannot-edit": ["edit = te(t) || chair || notulen", "edit = te(t) || notulen"],
-  "notulen-cannot-edit": ["edit = te(t) || chair || notulen", "edit = te(t) || chair"],
-  "anyone-edits": ["edit = te(t) || chair || notulen", "edit = !0"],
-  "notulen-can-assign": ["assign: te(t) || chair", "assign: te(t) || chair || notulen"],
+  "chair-cannot-edit": ["edit = manage || chair || notulen", "edit = manage || notulen"],
+  "notulen-cannot-edit": ["edit = manage || chair || notulen", "edit = manage || chair"],
+  "anyone-edits": ["edit = manage || chair || notulen", "edit = !0"],
+  "notulen-can-assign": ["assign: manage || chair }", "assign: manage || chair || notulen }"],
+  "pic-any-division": ['divPic = !!divKey && t.divKey === divKey && t.level === "PIC"', 'divPic = t.level === "PIC"'],
+  "staff-manages-division": ['t.level === "PIC",', 't.level !== "Volunteer",'],
+  "lead-role-ignored": ["MC62_PJ_LEAD.test(x.role", "/^$/.test(x.role"],
+  "project-member-manages": ["return { member: !0, manage: !!(lead", "return { member: !0, manage: !0 || !!(lead"],
   "volunteer-sees-division": ['t.divKey === divKey && t.level !== "Volunteer"', "t.divKey === divKey"],
   "attendee-blind": ["(meta.attendees || []).includes(me)", "!1"],
   "pembina-blind": ["return te(t) || Mo(t);", "return te(t);"],
@@ -149,6 +153,9 @@ const ctx = vm.createContext({
   Fr: async () => [...projects.values()],
   rs: (p, u, isK) => isK(u) || p.members.some((m) => m.email === u.email),
   mcPjGet: async (e, id) => projects.get(id) || null,
+  re: (a) => String(a || "").trim().toLowerCase(),
+  Nt: (p, u, isK) => isK(u) || String(p.owner || "").toLowerCase() === u.email,
+  mcPjCan: (p, u, r, cap) => ((p.access || {})[u.email] || []).includes(cap),
   Re: async () => [{ type: "paragraph", text: "legacy" }],
   mr: "https://api.notion.test/v1", nn: "2025-09-03",
 });
@@ -208,7 +215,7 @@ st.addPage(P2, { title: "Rapat Finance — 2027-01-05", labels: ["Finance & Busi
 st.addPage(PLEG, { title: "Rapat lama", labels: ["Media"], body: [{ object: "block", type: "paragraph", paragraph: { rich_text: [{ type: "text", text: { content: "catatan bebas" } }] } }] });
 st.addPage(PPRJ, { title: "Rapat Panitia", labels: [], body: body61([]) });
 st.addPage(POTHER, { title: "Bukan notulensi", labels: [], ds: "11111111-1111-1111-1111-111111111111", body: body61([]) });
-projects.set("pj1", { id: "pj1", name: "Pesantren Kilat", members: [{ email: projMember.email }], rapat: [] });
+projects.set("pj1", { id: "pj1", name: "Pesantren Kilat", owner: "pemilik@example.test", members: [{ email: projMember.email }, { email: "leader@example.test", role: "Leader Acara" }, { email: "pj@example.test", role: "PJ Konsumsi" }, { email: "pemilik@example.test" }, { email: "akses@example.test" }], access: { "akses@example.test": ["rapat"] }, rapat: [] });
 
 await T.mc62SaveMeta(ENV, P1, { title: "Rapat Media", date: "2027-01-04", division: "media", chairEmail: "Ketua@Example.test", chairName: "Ketua Rapat", attendees: ["tamu@example.test", "", "TAMU@example.test"] });
 await T.mc62SaveMeta(ENV, PPRJ, { title: "Rapat Panitia", division: null, project: "pj1", projectName: "Pesantren Kilat", chairEmail: koor.email, chairName: koor.name, attendees: [] });
@@ -227,6 +234,14 @@ ck(R(guest, meta1, "media", false) === '{"view":true,"edit":false,"assign":false
 ck(R(stranger, meta1, "media", false) === '{"view":false,"edit":false,"assign":false}', "unrelated member: no access");
 ck(R(pembina, meta1, "media", false) === '{"view":true,"edit":false,"assign":false}', "Pembina: view all, no edit");
 ck(R(projMember, null, null, true) === '{"view":true,"edit":false,"assign":false}', "project member: view project notulensi");
+// MCFITUR-62b: division PIC and project leads manage
+const mediaPic = { email: "pic.media@example.test", name: "PIC Media", level: "PIC", divKey: "media" };
+const financePic = { email: "pic.fin@example.test", name: "PIC Finance", level: "PIC", divKey: "finance" };
+ck(R(mediaPic, null, "media", false) === '{"view":true,"edit":true,"assign":true}', "division PIC: manages own-division notulensi (even without metadata)");
+ck(R(financePic, meta1, "media", false) === '{"view":false,"edit":false,"assign":false}', "PIC of another division: no access");
+ck(R(mediaPic, null, null, false) === '{"view":false,"edit":false,"assign":false}', "division PIC: no rights on a page without division");
+ck(R(projMember, null, null, { member: true, manage: true }) === '{"view":true,"edit":true,"assign":true}', "project lead: manages project notulensi");
+ck(R(projMember, null, null, { member: true, manage: false }) === '{"view":true,"edit":false,"assign":false}', "project member object: view only");
 
 // structured read
 const rd = await attempt(() => T.mc62Read(ENV, chair, notion, P1, r));
@@ -245,6 +260,13 @@ const rdBad = await attempt(() => T.mc62Read(ENV, koor, notion, "../x", r));
 ck(!rdBad.ok && rdBad.status === 400, "read: invalid id refused");
 const rdP = await attempt(() => T.mc62Read(ENV, projMember, notion, PPRJ, r));
 ck(rdP.ok && rdP.v.projectName === "Pesantren Kilat", "read: project member reads the project notulensi", rdP.msg || "");
+ck(rdP.ok && rdP.v.canEdit === false && rdP.v.canAssign === false, "read: plain project member cannot edit");
+for (const [em, why] of [["leader@example.test", "role Leader Acara"], ["pj@example.test", "role PJ Konsumsi"], ["pemilik@example.test", "project owner"], ["akses@example.test", "rapat capability"]]) {
+  const x = await attempt(() => T.mc62Read(ENV, { email: em, name: em, level: "Volunteer", divKey: null }, notion, PPRJ, r));
+  ck(x.ok && x.v.canEdit === true && x.v.canAssign === true, "read: project lead manages (" + why + ")", x.msg || "");
+}
+const rdPic = await attempt(() => T.mc62Read(ENV, mediaPic, notion, P1, r));
+ck(rdPic.ok && rdPic.v.canEdit === true && rdPic.v.canAssign === true, "read: division PIC manages a division notulensi", rdPic.msg || "");
 
 // save
 const before = { patches: st.patches, appends: st.appends };

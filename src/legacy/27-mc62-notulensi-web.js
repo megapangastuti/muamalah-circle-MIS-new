@@ -73,23 +73,33 @@ function mc62IsAll(t) {
   return te(t) || Mo(t);
 }
 // rights: { view, edit, assign }. meta may be null (notulensi created before MCFITUR-62).
-function mc62Rights(t, meta, divKey, projectMember) {
+// MCFITUR-62b (owner 17-12-2026): the division PIC manages the notulensi of their division; a project's owner,
+// a member whose project role is PIC / Ketua / PJ / Leader, or one given the "rapat" capability manages
+// that project's notulensi. proj is { member, manage } (a boolean is read as membership only).
+function mc62Rights(t, meta, divKey, proj) {
   let me = mc62Low(t.email),
+    member = !!(proj && (proj === !0 || proj.member)),
+    projManage = !!(proj && proj.manage),
+    divPic = !!divKey && t.divKey === divKey && t.level === "PIC",
     chair = !!meta && meta.chair?.email && meta.chair.email === me,
     notulen = !!meta && (meta.notulen || []).includes(me),
-    edit = te(t) || chair || notulen,
+    manage = te(t) || divPic || projManage,
+    edit = manage || chair || notulen,
     view =
       edit ||
       mc62IsAll(t) ||
       (!!divKey && t.divKey === divKey && t.level !== "Volunteer") ||
-      !!projectMember ||
+      member ||
       (!!meta && (meta.attendees || []).includes(me));
-  return { view, edit, assign: te(t) || chair };
+  return { view, edit, assign: manage || chair };
 }
-async function mc62ProjectMember(e, t, projectId, r) {
-  if (!projectId) return !1;
+var MC62_PJ_LEAD = /\b(pic|ketua|pj|leader|penanggung jawab)\b/i;
+async function mc62ProjectRole(e, t, projectId, r) {
+  if (!projectId) return { member: !1, manage: !1 };
   let p = await mcPjGet(e, projectId, r).catch(() => null);
-  return !!p && rs(p, t, te);
+  if (!p || !rs(p, t, te)) return { member: !1, manage: !1 };
+  let lead = Nt(p, t, te) || (p.members || []).some((x) => re(x.email) === re(t.email) && MC62_PJ_LEAD.test(x.role || ""));
+  return { member: !0, manage: !!(lead || mcPjCan(p, t, { isK: te }, "rapat")) };
 }
 function mc62Plain(rich) {
   return (rich || []).map((x) => x.plain_text ?? x.text?.content ?? "").join("");
@@ -233,7 +243,7 @@ async function mc62Load(e, t, n, id, r, strict) {
   let info = mc62PageInfo(page),
     divKey = meta?.division || mc62DivFromLabels(info.labels),
     projectId = meta?.project || null,
-    rights = mc62Rights(t, meta, divKey, mc62IsAll(t) ? !1 : await mc62ProjectMember(e, t, projectId, r));
+    rights = mc62Rights(t, meta, divKey, await mc62ProjectRole(e, t, projectId, r));
   rights.view || r.deny("Notulensi ini hanya untuk anggota divisi/proyeknya, peserta rapat, dan Koordinator");
   return { meta, page, info, divKey, projectId, rights };
 }
@@ -286,7 +296,7 @@ function mc62CleanList(list, max, len) {
 }
 async function mc62Save(e, t, n, id, body, r) {
   let L = await mc62Load(e, t, n, id, r, !0);
-  L.rights.edit || r.deny("Hanya notulen yang ditunjuk ketua rapat, ketua rapat, atau Koordinator yang bisa menulis notulensi");
+  L.rights.edit || r.deny("Hanya notulen yang ditunjuk, ketua rapat, PIC divisi, pimpinan proyek, atau Koordinator yang bisa menulis notulensi");
   let m = await mc62Model(n, id, !0);
   m.format === "mc61" || r.bad("Notulensi lama (format bebas) hanya bisa dilihat, tidak bisa diubah dari website");
   body.hash === m.hash ||
@@ -311,7 +321,7 @@ async function mc62Save(e, t, n, id, body, r) {
 // ---------------------------------------------------------------- notulen appointment
 async function mc62Assign(e, t, n, id, body, r) {
   let L = await mc62Load(e, t, n, id, r, !0);
-  L.rights.assign || r.deny("Hanya ketua rapat atau Koordinator yang bisa menunjuk notulen");
+  L.rights.assign || r.deny("Hanya ketua rapat, PIC divisi, pimpinan proyek, atau Koordinator yang bisa menunjuk notulen");
   let emails = [...new Set((Array.isArray(body.emails) ? body.emails : []).map(mc62Low).filter(we))].slice(0, 20),
     meta = L.meta || {
       v: 1,
@@ -340,7 +350,7 @@ async function mc62Assign(e, t, n, id, body, r) {
 // ---------------------------------------------------------------- photo upload (Notion file upload API)
 async function mc62Photo(a, e, t, n, id, r) {
   let L = await mc62Load(e, t, n, id, r, !0);
-  L.rights.edit || r.deny("Hanya notulen, ketua rapat, atau Koordinator yang bisa mengunggah dokumentasi");
+  L.rights.edit || r.deny("Hanya notulen, ketua rapat, PIC divisi, pimpinan proyek, atau Koordinator yang bisa mengunggah dokumentasi");
   let m = await mc62Model(n, id, !0);
   m.format === "mc61" || r.bad("Notulensi lama (format bebas) tidak bisa diberi foto dari website");
   let form = await a.formData().catch(() => null),

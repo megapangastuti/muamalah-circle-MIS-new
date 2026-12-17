@@ -83,3 +83,39 @@ Diterapkan: MCFITUR-62-AP-A-OWNER-APPROVAL-2026-12-17, MCFITUR-62-AP-B-OWNER-APP
 Kembali ke artefak MCFITUR-61 (`ebf056d1…`, dari commit `cf1cf57`) lewat Cloudflare *Deployments → Rollback*.
 - Kunci KV `ntl:*` dan `ntlidx` boleh dibiarkan: tidak dibaca oleh versi lama.
 - Isi notulensi yang sudah ditulis tetap ada di Notion.
+
+## MCFITUR-62b — hak kelola PIC dan pimpinan proyek, migrasi notulensi lama (owner, 17 Des 2026)
+
+### Hak kelola
+Kelola berarti menulis, mengunggah foto, dan menunjuk notulen.
+
+- Koordinator: semua notulensi.
+- PIC divisi (`level === "PIC"`): notulensi divisinya sendiri. Divisi diambil dari metadata, atau dari label Divisi/Event untuk notulensi lama.
+- Proyek: notulensi proyek bisa dikelola oleh:
+  - pemilik proyek (`Nt`);
+  - anggota yang perannya cocok dengan `/\b(pic|ketua|pj|leader|penanggung jawab)\b/i`;
+  - anggota dengan kapabilitas `rapat`.
+- Staf dan Volunteer biasa: tetap hanya melihat.
+- "core" pada permintaan owner diartikan sebagai PIC divisi.
+
+### Pin esbuild (AP-C, owner "Ya, kerjakan semua")
+- production `d45b51753a36…`/1.514.916 byte;
+- experimental `d4e1c5fe687f…`/1.442.557 byte.
+
+### Migrasi notulensi lama
+Sumber: database "MC - Notulensi Rapat" (`collection://31966c05-68f8-81ef-a97f-000b0feb5d4d`). Tujuan: "Notulensi Rapat" (Ee).
+
+- Skema database tujuan (disetujui owner):
+  - ditambah kolom `Files & media` (FILES);
+  - ditambah opsi Divisi/Event `MC Talks` dan `Koordinator`.
+- 33 halaman dipindah (move, bukan salin; ID halaman tetap). Lampiran 5 halaman dan label lama ikut terbawa.
+- Kolom `Tanggal` diisi dari tanggal halaman dibuat (WIB), kecuali "Meeting media September" yang diisi 19 Sep dari Keterangan.
+- Label divisi ditambahkan dari judul:
+  - Keuangan (2 halaman) → Finance & Business Development;
+  - "Divisi Komunitas" (2 halaman) → Komunitas.
+- Dibuang ke Sampah Notion (template kosong, bisa dipulihkan): "test" dan "Notulensi Rapat" (25 Juli).
+- Pemeriksaan isi:
+  - 14 halaman dibaca isinya;
+  - 21 sisanya dinilai dari judul (semuanya judul rapat spesifik).
+- Halaman tanpa label divisi hanya terlihat oleh Koordinator dan Pembina di website, dan hanya bisa dikelola Koordinator.
+- Rollback: pindahkan kembali ke data source lama (move), lalu pulihkan dua halaman dari Sampah.
