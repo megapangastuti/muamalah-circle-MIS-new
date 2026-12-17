@@ -2387,3 +2387,34 @@ Status: **Ready for Review** (lokal). Branch `fix/sec-05-access-list-fail-closed
 - Unit test inventaris (`scripts/tests/rec02a-feature-suites.unit.test.mjs`) sekarang mengunci 20 suite, dan komentar jumlah suite di `regression.yml` diperbarui. Logika runner dan perilaku fail-closed-nya tidak berubah.
 - Kode produksi, perilaku SEC-05, assertion MCFITUR-59, validator, dan pin artefak tidak diubah.
 - Yang dijalankan lokal: hanya unit test. Regresi penuh dan ke-20 suite wajib diserahkan ke CI hosted pada commit final. Deployment **HOLD**.
+
+## 17 Des 2026 — MCFITUR-61: format notulensi standar + nomor undangan otomatis
+
+Status: **Ready for Review** (lokal, belum commit). Branch `feature/mcfitur-61-format-notulensi` dari `development` `da94d3a` (worktree terpisah). Rincian: `docs/MCFITUR-61-FORMAT-NOTULENSI.md`.
+
+- Keputusan pemilik 16 Des 2026 ("Setuju ketiganya"): tetap database "Notulensi Rapat" (`Ee`); nomor `NNN/UND/<KODE>/MC/<BULAN ROMAWI>/<TAHUN>` berurutan per kode per tahun; Ketua Rapat = pembuat rapat.
+- Fragmen baru `src/legacy/27-mc61-notulensi-format.js`, disisipkan di `build` manifest setelah `27-legacy-mc-lbdef.js` (bagian `baseline` tidak berubah). Kedua jalur pembuatan notulensi memakainya: fragmen 31 `POST /api/meetings` dan fragmen 27 `POST /api/meetings/:id/notulensi {action:"create"}`.
+- Tanpa perubahan skema Notion, tanpa KV baru (hanya field `project` di record `meet:`), dan Fn tidak berubah. Notion: +1 query per pembuatan notulensi.
+- Suite baru `alat-uji/mcfitur61/test-format-notulensi.mjs`: unit 30/30, skenario artefak 8/8, mutan 12/12 terdeteksi. **Belum didaftarkan sebagai suite wajib** (perubahan `run-feature-suites.mjs` = AP-D, menunggu persetujuan).
+- Lokal (macOS): build OK; unit 16/16; validator call site 44/0; ke-20 suite wajib PASS dijalankan satu per satu (runner menolak karena verify-all macOS tidak hijau); verify-all 8/7/1, dengan FAIL H1, H2, H3, H4, A4, A8, A9 = kegagalan lingkungan baseline macOS (assertion Fn historis/gzip; Fn tidak diubah).
+- Artefak kandidat `dist/worker.js` `9cd04fa16754be891a90a871a151e22636ecbb6b28ee5b36669985170c340ab0` / 1.485.402; eksperimental `90854b7a17d1422b5ef8dee99313bdf9e0d61a08553833fe3630138fdc4dfdf6` / 1.418.276. Pin esbuild di `evidence.mjs` diperbarui ke nilai ini; **perlu ditinjau/diotorisasi pemilik (AP-C)**. CI eksperimental lokal hanya ditolak karena platform. CI hosted belum dijalankan.
+- Perlu konfirmasi pemilik: daftar undangan tidak lagi ditulis di isi halaman (kolom Hadir dibiarkan kosong sesuai template).
+- Notion Permintaan Fitur dan Peta Fitur belum diperbarui. Deployment **HOLD**.
+
+## 17 Des 2026 — MCFITUR-61: keputusan pemilik + kolom Hadir terisi otomatis (PR #87)
+
+- Pemilik menyetujui keempat butir di PR #87 dalam sesi (17 Des 2026, "ya semua"):
+  - AP-C pin esbuild;
+  - AP-D suite wajib ke-21;
+  - kolom Hadir diisi daftar undangan;
+  - pembaruan catatan Notion.
+- Kolom Hadir: `mc61Attendees` menggabungkan email peserta (nama undangan bila ada) dan undangan WA tanpa email, tanpa duplikat, maksimal 60 baris + baris sisa. Dipakai di kedua jalur (fragmen 31 dan 27). Tanpa request tambahan.
+- AP-D: `alat-uji/mcfitur61/test-format-notulensi.mjs` didaftarkan sebagai suite wajib ke-21 (`run-feature-suites.mjs`; inventaris unit test 21; komentar `regression.yml`).
+- AP-C: pin esbuild produksi `813738fabc05ab2858d48b28d5937845112eb67c978006dc8ab288f341b52495` / 1.486.941, eksperimental `38884c05aa46a78865a7c5add057ed293711695c2f35532a065aa7574f9ffa0c` / 1.419.488.
+- Lokal (macOS):
+  - MCFITUR-61: unit 34/34, skenario 9/9, mutan 15/15.
+  - 21 suite wajib PASS (dijalankan satu per satu).
+  - Unit 16/16; call site 44/0.
+  - verify-all 8/7/1, dengan FAIL = baseline lingkungan macOS.
+  - CI esbuild hanya ditolak karena platform.
+- CI hosted, review `muamalahcircle`, dan UAT tertunda. Deployment **HOLD**.
