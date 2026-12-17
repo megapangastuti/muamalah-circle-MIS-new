@@ -9,6 +9,7 @@
 //   GET  /api/notulensi/:id             structured read (+ canEdit / canAssign)
 //   POST /api/notulensi/:id             { action: "save", hash, pembahasan, kesimpulan, hadir, tidak }
 //                                       { action: "notulen", emails }
+//   GET  /api/notulensi/:id/calon       accounts to pick notulen from (assign right only)
 //   POST /api/notulensi/:id/foto        multipart: file (image, <= 5 MB), caption
 var MC62_MAX_ROWS = 60,
   MC62_MAX_PEOPLE = 200,
@@ -261,6 +262,7 @@ async function mc62Read(e, t, n, id, r) {
       projectName: L.meta?.projectName || "",
       chair: L.meta?.chair || null,
       notulen: (L.meta?.notulen || []).slice(),
+      notulenNames: await mc62Names(n, L.meta?.notulen),
       canEdit: L.rights.edit && m.format === "mc61",
       canAssign: L.rights.assign,
       ...mc62Public(m),
@@ -319,6 +321,39 @@ async function mc62Save(e, t, n, id, body, r) {
   return { ok: !0, changed: ops, ...mc62Public(fresh), canEdit: !0, canAssign: L.rights.assign };
 }
 // ---------------------------------------------------------------- notulen appointment
+// MCFITUR-62c (owner 17-12-2026): notulen are picked from a list of accounts instead of typed emails.
+// Groups: the project team (project notulensi), then every division, then members without a division.
+// Display names for notulen emails (the member list is cached 120 s by ke); unknown accounts keep their email.
+async function mc62Names(n, emails) {
+  if (!emails || !emails.length) return [];
+  let all = await ke(n).catch(() => []),
+    byEmail = new Map(all.map((g) => [mc62Low(g.email), g.name]));
+  return emails.map((x) => byEmail.get(x) || x);
+}
+async function mc62Candidates(e, t, n, id, r) {
+  let L = await mc62Load(e, t, n, id, r, !1);
+  L.rights.assign || r.deny("Hanya ketua rapat, PIC divisi, pimpinan proyek, atau Koordinator yang bisa menunjuk notulen");
+  let all = (await ke(n)).filter((g) => g.active && we(g.email)),
+    byEmail = new Map(all.map((g) => [mc62Low(g.email), g])),
+    person = (g, note) => ({ email: mc62Low(g.email), name: mc62Str(g.name || g.email, 120), note: mc62Str(note || "", 80) }),
+    groups = [];
+  if (L.projectId) {
+    let p = await mcPjGet(e, L.projectId, r).catch(() => null),
+      people = [];
+    for (let m of (p && p.members) || []) {
+      let g = byEmail.get(mc62Low(m.email));
+      g && !people.some((x) => x.email === mc62Low(g.email)) && people.push(person(g, m.role || g.divisi));
+    }
+    people.length && groups.push({ label: "Tim proyek" + (p?.name ? ": " + mc62Str(p.name, 80) : ""), people });
+  }
+  for (let d of ee) {
+    let people = all.filter((g) => Xe(g.divisi)?.key === d.key).map((g) => person(g, g.level));
+    people.length && groups.push({ label: "Divisi " + (d.name || d.key), people });
+  }
+  let rest = all.filter((g) => !Xe(g.divisi)?.key).map((g) => person(g, g.level));
+  rest.length && groups.push({ label: "Koordinator & lainnya", people: rest });
+  return { ok: !0, groups, selected: (L.meta?.notulen || []).slice(0, 20) };
+}
 async function mc62Assign(e, t, n, id, body, r) {
   let L = await mc62Load(e, t, n, id, r, !0);
   L.rights.assign || r.deny("Hanya ketua rapat, PIC divisi, pimpinan proyek, atau Koordinator yang bisa menunjuk notulen");
@@ -345,7 +380,7 @@ async function mc62Assign(e, t, n, id, body, r) {
       body: `Ditunjuk oleh ${t.name}. Tulis notulensinya langsung di website.`,
       link: "#/notulensi?id=" + id,
     }).catch(() => {}));
-  return { ok: !0, notulen: emails, notified: added.length };
+  return { ok: !0, notulen: emails, notulenNames: await mc62Names(n, emails), notified: added.length };
 }
 // ---------------------------------------------------------------- photo upload (Notion file upload API)
 async function mc62Photo(a, e, t, n, id, r) {
@@ -394,6 +429,7 @@ async function mc62Api(a, e, t, n, o, y) {
   try {
     if (!idRaw && a.method === "GET") return V(await mc62List(e, t, n));
     if (idRaw && !sub && a.method === "GET") return V(await mc62Read(e, t, n, id, r));
+    if (idRaw && sub === "calon" && a.method === "GET") return V(await mc62Candidates(e, t, n, id, r));
     if (idRaw && sub === "foto" && a.method === "POST") return V(await mc62Photo(a, e, t, n, id, r));
     if (idRaw && !sub && a.method === "POST") {
       let body = await a.json().catch(() => ({}));

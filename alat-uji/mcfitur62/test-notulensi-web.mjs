@@ -43,6 +43,8 @@ const MUTANTS = {
   "index-read-fail-overwrites": ["if (!got.ok) return;", "if (!got.ok) got = { v: [] };"],
   "meta-read-not-strict": ["if (!got.ok && strict) throw", "if (0 && strict) throw"],
   "list-leaks": ["everyone ||\n          (divLabel", "!0 ||\n          (divLabel"],
+  "picker-no-deny": ['L.rights.assign || r.deny("Hanya ketua rapat, PIC divisi, pimpinan proyek, atau Koordinator yang bisa menunjuk notulen");\n  let all', '0 && r.deny("x");\n  let all'],
+  "picker-inactive": ["(await ke(n)).filter((g) => g.active && we(g.email))", "(await ke(n)).filter((g) => we(g.email))"],
   "wrong-database": ['mc62Id(page.parent?.data_source_id) === mc62Id(Ee) ||', "!0 ||"],
 };
 
@@ -154,6 +156,16 @@ const ctx = vm.createContext({
   rs: (p, u, isK) => isK(u) || p.members.some((m) => m.email === u.email),
   mcPjGet: async (e, id) => projects.get(id) || null,
   re: (a) => String(a || "").trim().toLowerCase(),
+  ke: async () => [
+    { name: "Ketua Rapat", email: "ketua@example.test", level: "Staff", divisi: "Media", active: true },
+    { name: "Staf Media", email: "staf.media@example.test", level: "Staff", divisi: "Media", active: true },
+    { name: "Notulen", email: "notulen@example.test", level: "Staff", divisi: "Finance", active: true },
+    { name: "Panitia", email: "panitia@example.test", level: "Volunteer", divisi: "", active: true },
+    { name: "Leader", email: "leader@example.test", level: "Volunteer", divisi: "", active: true },
+    { name: "Nonaktif", email: "off@example.test", level: "Staff", divisi: "Media", active: false },
+    { name: "Koordinator", email: "koor@example.test", level: "Koordinator", divisi: "", active: true },
+  ],
+  Xe: (d) => ({ Media: { key: "media" }, Finance: { key: "finance" } })[d] || null,
   Nt: (p, u, isK) => isK(u) || String(p.owner || "").toLowerCase() === u.email,
   mcPjCan: (p, u, r, cap) => ((p.access || {})[u.email] || []).includes(cap),
   Re: async () => [{ type: "paragraph", text: "legacy" }],
@@ -170,7 +182,7 @@ ctx.mc35ReadList = async (e, k) => {
 };
 const ENV = { NOTION_TOKEN: "offline", MC_KV: { get: async (k) => { if (kvFailGet) throw new Error("kv down"); return kvStore.has(k) ? kvStore.get(k) : null; } } };
 try {
-  vm.runInContext(fs.readFileSync(FRAG61, "utf8") + "\n" + src + "\n;globalThis.__t = { mc62SaveMeta, mc62Rights, mc62Sections, mc62List, mc62Read, mc62Save, mc62Assign, mc62Photo, mc62Hash, mc62IndexPut, mc61Blocks };", ctx);
+  vm.runInContext(fs.readFileSync(FRAG61, "utf8") + "\n" + src + "\n;globalThis.__t = { mc62Candidates, mc62Names, mc62SaveMeta, mc62Rights, mc62Sections, mc62List, mc62Read, mc62Save, mc62Assign, mc62Photo, mc62Hash, mc62IndexPut, mc61Blocks };", ctx);
 } catch (er) {
   console.log("FAIL  fragment loads — " + er.message);
   process.exit(1);
@@ -266,6 +278,18 @@ for (const [em, why] of [["leader@example.test", "role Leader Acara"], ["pj@exam
   ck(x.ok && x.v.canEdit === true && x.v.canAssign === true, "read: project lead manages (" + why + ")", x.msg || "");
 }
 const rdPic = await attempt(() => T.mc62Read(ENV, mediaPic, notion, P1, r));
+// MCFITUR-62c: notulen picker
+const cand = await attempt(() => T.mc62Candidates(ENV, chair, notion, P1, r));
+const labels = cand.ok ? cand.v.groups.map((g) => g.label) : [];
+ck(cand.ok && JSON.stringify(labels) === '["Divisi Media","Divisi Finance","Koordinator & lainnya"]', "picker: accounts grouped per division, then the rest", JSON.stringify(labels) + (cand.msg || ""));
+ck(cand.ok && !cand.v.groups.flatMap((g) => g.people).some((p) => p.email === "off@example.test"), "picker: inactive accounts are not offered");
+ck(cand.ok && cand.v.groups[0].people.some((p) => p.name === "Staf Media" && p.email === "staf.media@example.test"), "picker: entries carry the name to show and the account to save");
+const candP = await attempt(() => T.mc62Candidates(ENV, koor, notion, PPRJ, r));
+ck(candP.ok && candP.v.groups[0].label === "Tim proyek: Pesantren Kilat" && candP.v.groups[0].people.some((p) => p.email === "leader@example.test" && p.note === "Leader Acara"), "picker: project notulensi lists the project team first, with roles", JSON.stringify(candP.v?.groups?.[0] || candP.msg));
+const candS = await attempt(() => T.mc62Candidates(ENV, mediaStaff, notion, P1, r));
+ck(!candS.ok && candS.status === 403, "picker: only those who may appoint notulen get the list", candS.status);
+const nm = await T.mc62Names(notion, ["staf.media@example.test", "x@example.test"]);
+ck(JSON.stringify(nm) === '["Staf Media","x@example.test"]', "names: notulen shown by account name, unknown kept as is", JSON.stringify(nm));
 ck(rdPic.ok && rdPic.v.canEdit === true && rdPic.v.canAssign === true, "read: division PIC manages a division notulensi", rdPic.msg || "");
 
 // save
