@@ -1,0 +1,85 @@
+# MCFITUR-62 — Notulensi sepenuhnya di website
+
+Status: **Ready for Testing** (belum di-commit, belum di-deploy). Branch `feature/mcfitur-62-notulensi-website`, berbasis `cf1cf57` (PR #91, MCFITUR-61 fix).
+
+## Tujuan (permintaan owner, 17 Des 2026)
+
+Membaca, menulis dan melihat notulensi rapat semua divisi dan semua proyek langsung di website, tanpa membuka Notion. Yang menulis adalah akun yang ditunjuk ketua rapat.
+
+## Keputusan owner (17 Des 2026)
+
+| Topik | Keputusan |
+| --- | --- |
+| Hak lihat | Sesuai divisi/proyek: anggota divisi (kecuali Volunteer), anggota proyek, peserta undangan rapat; Koordinator & Pembina melihat semua |
+| Hak tulis | Ketua rapat (pembuat rapat) + notulen yang ditunjuk ketua + Koordinator |
+| Foto dokumentasi | Diunggah ke halaman notulensinya di Notion (Notion file upload API), maks. 5 MB, JPG/PNG/WEBP/GIF |
+| Pilihan teknis lain | Owner menyetujui semua rekomendasi ("pilihan dengan rekomendasi kamu itu aku setuju semua") — **kecuali** persetujuan AP-A/AP-B/AP-C, yang tetap diminta satu per satu |
+
+## Yang dibuat
+
+Backend: fragment baru `src/legacy/27-mc62-notulensi-web.js`, didaftarkan setelah `27-mc61-notulensi-format.js` di `manifest.json`, dan dipanggil dari `Zo` (fragment 31) untuk `r === "notulensi"`.
+
+| Rute | Fungsi |
+| --- | --- |
+| `GET /api/notulensi` | daftar notulensi yang boleh dilihat (query `Notulensi Rapat`, cache isolate 120 s) |
+| `GET /api/notulensi/:id` | isi terstruktur format MCFITUR-61 (kepala, pembahasan, kesimpulan, kehadiran, foto) + `canEdit`/`canAssign`; halaman format lama → tampilan baca saja (`blocks`) |
+| `POST /api/notulensi/:id` `{action:"save"}` | menulis baris tabel (PATCH `table_row`, append bila baris bertambah), deteksi konflik dengan hash isi (409) |
+| `POST /api/notulensi/:id` `{action:"notulen"}` | ketua/Koordinator menunjuk notulen (maks. 20 email), notifikasi in-app ke notulen baru |
+| `POST /api/notulensi/:id/foto` | unggah foto ke Notion lalu tambah blok gambar di halaman |
+
+Data:
+- Notion: tetap database **Notulensi Rapat** (`Ee`). Tidak ada database, properti atau opsi select baru.
+- KV baru (hanya untuk notulensi baru, ditulis saat notulensi dibuat atau notulen ditunjuk):
+  - `ntl:<pageId>` = `[meta]` (judul, tanggal, divisi, proyek, ketua, peserta, notulen). Disimpan sebagai list satu elemen agar bisa dibaca dengan `mc35ReadList` yang sudah ada.
+  - `ntlidx` = indeks daftar (maks. 300 entri; turunan, bukan sumber kebenaran). Gagal dibaca → tidak ditulis ulang.
+- Pembuatan notulensi di `POST /api/meetings` (fragment 31) dan `POST /api/meetings/:id/notulensi` action create (fragment 27) kini juga menyimpan `ntl:`.
+- Feed "Update" mengarah ke `#/notulensi?id=…`, bukan `#/page/…`.
+
+Frontend (Fn, `src/legacy/11-asset-Fn-app-js.js`):
+- Menu **📒 Notulensi** (`#/notulensi`, ID fitur A11) di sidebar staf dan relawan.
+- Pop-up baca, editor, unggah foto, atur notulen.
+- Tombol "Buka Notulensi" (hasil buat rapat), kotak notulensi rapat, dan tombol notulensi rapat proyek tidak lagi membuka notion.so, melainkan pop-up website.
+- Tab Notulensi di halaman divisi memakai daftar website.
+- Tanpa listener global baru: tombol memakai `onclick="return mc62Go(this)"`.
+
+## Batasan yang diketahui
+
+- Website tidak menghapus isi Notion: baris pembahasan yang "dihapus" dikosongkan, foto yang sudah diunggah tidak bisa dihapus dari website.
+- Notulensi format lama (sebelum MCFITUR-61) hanya bisa dibaca.
+- Notulensi proyek yang dibuat **sebelum** MCFITUR-62 tidak punya `ntl:`:
+  - di daftar, tetap terlihat bagi anggota proyek bila tautannya tersimpan di rapat proyek (`notulensiUrl`);
+  - saat dibuka, hanya Koordinator, Pembina dan anggota divisi berlabel yang bisa membukanya.
+- Notulensi lama tanpa `ntl:` tidak punya ketua tercatat. Hanya Koordinator yang bisa menulis atau menunjuk notulen (penunjukan oleh Koordinator membuat `ntl:` baru).
+- URL foto dari Notion berlaku sekitar 1 jam. Pop-up selalu memuat URL baru saat dibuka.
+- Perkiraan beban (tidak diukur): membuka pop-up = 1 Worker request, 6 request Notion, 1 baca KV. Simpan = sekitar 11 baca Notion + 1 PATCH per baris yang berubah.
+
+## Pengujian (lokal, macOS)
+
+- `alat-uji/mcfitur62/test-notulensi-web.mjs`: unit 55/55, skenario artefak 6/6, mutan 21/21. Didaftarkan sebagai suite wajib ke-22 (AP-D).
+- 22/22 suite wajib + `mcfitur50` PASS; unit 16/16.
+- verify-all: A1–A3, A5–A7, A10, A11 PASS; H1–H4, A8, A9 FAIL (baseline macOS). Track A 9/11: hanya **AE-ASSET-Fn** dan **AE-CLIENT-CALLSITES** yang belum lulus, menunggu AP-A/AP-B. AE-NOTIF-READS, AE-POLLING-LIFECYCLE dan AE-CRITICAL-READS lulus.
+- esbuild: semua uji internal PASS; identitas artefak berubah → pin baru menunggu AP-C (production `0813823b…`/1.514.031, experimental `55cc1b9a…`/1.441.989).
+
+## Persetujuan (owner, 17 Des 2026: "Ya, setujui")
+
+Diterapkan: MCFITUR-62-AP-A-OWNER-APPROVAL-2026-12-17, MCFITUR-62-AP-B-OWNER-APPROVAL-2026-12-17, MCFITUR-62-AP-C (pin esbuild). Setelah diterapkan:
+
+- Track A 11/11;
+- call site 44/0;
+- 22/22 suite wajib, unit 16/16;
+- verify-all: hanya baseline macOS (H1–H4, A4 bagian Track H, A8, A9);
+- esbuild: hanya ditolak karena platform.
+
+### Isi persetujuan
+
+| ID | Isi |
+| --- | --- |
+| AP-A | `reviewedAssets.Fn` 650ba25d… → `a780327b36f708e31d074e40d1833a3b93e62b695f6abacc67f94e47c26dd411` (1.320.253 byte) |
+| AP-B | 7 call site baru (entri 53–59), lihat `docs/mcfitur62-approvals/AP-B-callsite-proposal.json` |
+| AP-C | pin esbuild di `scripts/experiments/esbuild/evidence.mjs` |
+
+## Rollback
+
+Kembali ke artefak MCFITUR-61 (`ebf056d1…`, dari commit `cf1cf57`) lewat Cloudflare *Deployments → Rollback*.
+- Kunci KV `ntl:*` dan `ntlidx` boleh dibiarkan: tidak dibaca oleh versi lama.
+- Isi notulensi yang sudah ditulis tetap ada di Notion.

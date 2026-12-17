@@ -54,6 +54,10 @@ export const SUITES = Object.freeze([
   // MCFITUR-61 AP-D (owner approval 17-12-2026 in the session, "ya semua", PR #87): 21st mandatory suite — standard
   // notulensi format, invitation number, prefilled attendance — docs/MCFITUR-61-FORMAT-NOTULENSI.md
   "alat-uji/mcfitur61/test-format-notulensi.mjs",
+  // MCFITUR-62 AP-D (owner approval 17-12-2026 in the session: the owner accepted every recommended option): 22nd
+  // mandatory suite — notulensi read/written on the website, notulen appointment, photo upload —
+  // docs/MCFITUR-62-NOTULENSI-WEBSITE.md
+  "alat-uji/mcfitur62/test-notulensi-web.mjs",
 ]);
 export const SUITE_TIMEOUT_MS = 20 * 60e3;
 // environment overrides that would point a suite at another artifact or registry (same list verify-all clears)

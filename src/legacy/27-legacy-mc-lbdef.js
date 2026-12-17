@@ -468,6 +468,17 @@ Dibuat oleh: ${t.name}`,
       }
       let P = await n.createPage(Ee, _, mc61.blocks);
       ((c.notulensiId = P.id), (c.notulensiTrashed = null), (mc61Out = { invitationNumber: mc61.number || null, warnings: mc61W }));
+      await mc62SaveMeta(e, P.id, { // MCFITUR-62: access metadata; the chair is the meeting creator
+        title: c.title,
+        date: c.date,
+        division: c.division || null,
+        project: c.project || null,
+        projectName: c.projectName || null,
+        chairEmail: Ms(c.by),
+        chairName: c.byName || "",
+        attendees: [...(c.attendees || []), ...(c.invitees || []).map((w) => w && w.email)],
+      }).catch(() => {});
+      n.clearCache?.("mc62:list");
     } else r.bad("Aksi tidak dikenal");
     return (
       await U(e, "meet:" + l, c, 400 * 86400),
