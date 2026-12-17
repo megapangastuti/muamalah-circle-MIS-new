@@ -1,8 +1,8 @@
 {
- "note": "ACTIVE reviewed call-site manifest (MCFITUR-62, 59 entries). Entries 1–46 are the REC-02B manifest (entries 1–45 = REC-02A manifest: entries 1–44 = REC-01 manifest, owner authorization REC-01 AP-02, 2026-12-15; entry 45 = REC-02A AP-B, 2026-12-15; entry 46 = REC-02B AP-B, 2026-12-16), unchanged byte for byte. Entry 47 (T PATCH rows/:id in mc58Bind>onchange, PR #68 / MCFITUR-58) was added from docs/rec02d-approvals/AP-B-callsite-proposal.json; its identity was re-derived with --emit from the candidate Fn and its approval was filled from owner authorization REC-02D AP-B (2026-12-16). Entries 1–47 are the REC-02D manifest, unchanged byte for byte. Entries 48–52 (MCFITUR-59, PR #83: two relocated ke>onsubmit saves, upload in mc59Docs, konten/kandidat picker, konten/:id/assign with base) were added from docs/mcfitur59-approvals/AP-B-callsite-proposal.json unchanged except approval, filled from owner authorization MCFITUR-59-AP-B-OWNER-APPROVAL-2026-12-16. Bound to candidate Fn 650ba25d… (MCFITUR-59): any Fn change requires a re-reviewed manifest. Entries 53–59 (MCFITUR-62 notulensi on the website: GET/POST /api/notulensi…) were added from docs/mcfitur62-approvals/AP-B-callsite-proposal.json; identity re-derived with --emit from the candidate Fn; approval from owner authorization MCFITUR-62 AP-B (2026-12-17); entries 1–52 unchanged.",
+ "note": "ACTIVE reviewed call-site manifest (MCFITUR-62c, 60 entries). Entries 1–46 are the REC-02B manifest (entries 1–45 = REC-02A manifest: entries 1–44 = REC-01 manifest, owner authorization REC-01 AP-02, 2026-12-15; entry 45 = REC-02A AP-B, 2026-12-15; entry 46 = REC-02B AP-B, 2026-12-16), unchanged byte for byte. Entry 47 (T PATCH rows/:id in mc58Bind>onchange, PR #68 / MCFITUR-58) was added from docs/rec02d-approvals/AP-B-callsite-proposal.json; its identity was re-derived with --emit from the candidate Fn and its approval was filled from owner authorization REC-02D AP-B (2026-12-16). Entries 1–47 are the REC-02D manifest, unchanged byte for byte. Entries 48–52 (MCFITUR-59, PR #83: two relocated ke>onsubmit saves, upload in mc59Docs, konten/kandidat picker, konten/:id/assign with base) were added from docs/mcfitur59-approvals/AP-B-callsite-proposal.json unchanged except approval, filled from owner authorization MCFITUR-59-AP-B-OWNER-APPROVAL-2026-12-16. Bound to candidate Fn 650ba25d… (MCFITUR-59): any Fn change requires a re-reviewed manifest. Entries 53–59 (MCFITUR-62 notulensi on the website: GET/POST /api/notulensi…) were added from docs/mcfitur62-approvals/AP-B-callsite-proposal.json; identity re-derived with --emit from the candidate Fn; approval from owner authorization MCFITUR-62 AP-B (2026-12-17); entries 1–52 unchanged. MCFITUR-62c (owner authorization 2026-12-17): GET \"notulensi/\"+e+\"/calon\" added and the POST notulen entry re-derived (emails:n -> emails:[...s]) with --emit from candidate Fn a8bd22dc28e5; other entries unchanged.",
  "reference": "d8b59708417d5a96c2929a80ebd82c4c11c2b489",
  "referenceFn": "1dfa6e814bcac0cfd9488f1bb24a96fe1ac09de14c68ff745c2a65cccfc0581a",
- "candidateFn": "a780327b36f708e31d074e40d1833a3b93e62b695f6abacc67f94e47c26dd411",
+ "candidateFn": "a8bd22dc28e502eb0a846baef8a86bc4fe92827d8dbe7e9b08a9e8a3d24c5733",
  "sites": [
   {
    "kind": "setTimeout",
@@ -1049,21 +1049,39 @@
   },
   {
    "kind": "T",
+   "owner": "mc62Notulen",
+   "guard": "t=await ",
+   "expression": "T(\"notulensi/\"+e+\"/calon\")",
+   "method": "GET",
+   "endpoint": "\"notulensi/\"+e+\"/calon\"",
+   "sha256": "0b1bc54f71a4909b4cc23d25f00dde47d2bfdc416db421e83f8ac3def0f52c23",
+   "feature": "MCFITUR-62 Notulensi di website",
+   "introducedBy": "feature/mcfitur-62-notulensi-website (MCFITUR-62c)",
+   "purpose": "daftar akun untuk dipilih sebagai notulen (tim proyek, per divisi, lainnya)",
+   "trigger": "klik Atur notulen",
+   "execution": "sekali per pembukaan dialog; tanpa retry; kegagalan ditampilkan dengan tombol Kembali",
+   "timerLifecycle": "tanpa timer",
+   "resources": "1 Worker request; Notion 1 getPage + daftar anggota (cache isolate 120 s); KV ntl:<id> 1 baca + proj:<id> bila notulensi proyek. Perkiraan.",
+   "securityNote": "server: /api/notulensi (fragment 27-mc62): hak lihat = divisi/proyek/peserta undangan/Koordinator/Pembina; hak kelola (tulis, foto, tunjuk notulen) = Koordinator, PIC divisi, pimpinan proyek; tulis juga ketua rapat dan notulen yang ditunjuk; tunjuk juga ketua rapat; daftar hanya untuk yang berhak menunjuk notulen; akun nonaktif tidak ditampilkan",
+   "approval": "MCFITUR-62c-AP-B-OWNER-APPROVAL-2026-12-17"
+  },
+  {
+   "kind": "T",
    "owner": "mc62Notulen>onclick",
-   "guard": "const o=await ",
-   "expression": "T(\"notulensi/\"+e,{method:\"POST\",body:{action:\"notulen\",emails:n}})",
+   "guard": "const p=await ",
+   "expression": "T(\"notulensi/\"+e,{method:\"POST\",body:{action:\"notulen\",emails:[...s]}})",
    "method": "POST",
    "endpoint": "\"notulensi/\"+e",
-   "sha256": "83f8166ebd0cad808e8fc15e47091d60b280570862c44c2d0269a445ec61cf80",
+   "sha256": "0290d5060608976630a87ef2c0390739f7508491831e004611b402f9bcc88d26",
    "feature": "MCFITUR-62 Notulensi di website",
-   "introducedBy": "feature/mcfitur-62-notulensi-website (MCFITUR-62)",
-   "purpose": "simpan daftar notulen yang ditunjuk + notifikasi notulen baru",
+   "introducedBy": "feature/mcfitur-62-notulensi-website (MCFITUR-62, MCFITUR-62c)",
+   "purpose": "simpan daftar notulen yang dicentang + notifikasi notulen baru",
    "trigger": "klik Simpan notulen",
    "execution": "sekali per klik; tanpa retry",
    "timerLifecycle": "tanpa timer",
-   "resources": "1 Worker request; Notion 1 getPage; KV 2 baca + 2 tulis (ntl:<id>, ntlidx) + notif per notulen baru. Perkiraan.",
-   "securityNote": "server: /api/notulensi (fragment 27-mc62): hak lihat = divisi/proyek/peserta undangan/Koordinator/Pembina; hak tulis = ketua rapat, notulen yang ditunjuk, Koordinator; hak tunjuk = ketua rapat, Koordinator",
-   "approval": "MCFITUR-62-AP-B-OWNER-APPROVAL-2026-12-17"
+   "resources": "1 Worker request; Notion 1 getPage + daftar anggota (cache isolate 120 s); KV 2 baca + 2 tulis (ntl:<id>, ntlidx) + notif per notulen baru. Perkiraan.",
+   "securityNote": "server: /api/notulensi (fragment 27-mc62): hak lihat = divisi/proyek/peserta undangan/Koordinator/Pembina; hak kelola (tulis, foto, tunjuk notulen) = Koordinator, PIC divisi, pimpinan proyek; tulis juga ketua rapat dan notulen yang ditunjuk; tunjuk juga ketua rapat",
+   "approval": "MCFITUR-62-AP-B-OWNER-APPROVAL-2026-12-17; MCFITUR-62c-AP-B-OWNER-APPROVAL-2026-12-17"
   }
  ]
 }

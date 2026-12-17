@@ -9,6 +9,7 @@
 //   GET  /api/notulensi/:id             structured read (+ canEdit / canAssign)
 //   POST /api/notulensi/:id             { action: "save", hash, pembahasan, kesimpulan, hadir, tidak }
 //                                       { action: "notulen", emails }
+//   GET  /api/notulensi/:id/calon       accounts to pick notulen from (assign right only)
 //   POST /api/notulensi/:id/foto        multipart: file (image, <= 5 MB), caption
 var MC62_MAX_ROWS = 60,
   MC62_MAX_PEOPLE = 200,
@@ -73,23 +74,33 @@ function mc62IsAll(t) {
   return te(t) || Mo(t);
 }
 // rights: { view, edit, assign }. meta may be null (notulensi created before MCFITUR-62).
-function mc62Rights(t, meta, divKey, projectMember) {
+// MCFITUR-62b (owner 17-12-2026): the division PIC manages the notulensi of their division; a project's owner,
+// a member whose project role is PIC / Ketua / PJ / Leader, or one given the "rapat" capability manages
+// that project's notulensi. proj is { member, manage } (a boolean is read as membership only).
+function mc62Rights(t, meta, divKey, proj) {
   let me = mc62Low(t.email),
+    member = !!(proj && (proj === !0 || proj.member)),
+    projManage = !!(proj && proj.manage),
+    divPic = !!divKey && t.divKey === divKey && t.level === "PIC",
     chair = !!meta && meta.chair?.email && meta.chair.email === me,
     notulen = !!meta && (meta.notulen || []).includes(me),
-    edit = te(t) || chair || notulen,
+    manage = te(t) || divPic || projManage,
+    edit = manage || chair || notulen,
     view =
       edit ||
       mc62IsAll(t) ||
       (!!divKey && t.divKey === divKey && t.level !== "Volunteer") ||
-      !!projectMember ||
+      member ||
       (!!meta && (meta.attendees || []).includes(me));
-  return { view, edit, assign: te(t) || chair };
+  return { view, edit, assign: manage || chair };
 }
-async function mc62ProjectMember(e, t, projectId, r) {
-  if (!projectId) return !1;
+var MC62_PJ_LEAD = /\b(pic|ketua|pj|leader|penanggung jawab)\b/i;
+async function mc62ProjectRole(e, t, projectId, r) {
+  if (!projectId) return { member: !1, manage: !1 };
   let p = await mcPjGet(e, projectId, r).catch(() => null);
-  return !!p && rs(p, t, te);
+  if (!p || !rs(p, t, te)) return { member: !1, manage: !1 };
+  let lead = Nt(p, t, te) || (p.members || []).some((x) => re(x.email) === re(t.email) && MC62_PJ_LEAD.test(x.role || ""));
+  return { member: !0, manage: !!(lead || mcPjCan(p, t, { isK: te }, "rapat")) };
 }
 function mc62Plain(rich) {
   return (rich || []).map((x) => x.plain_text ?? x.text?.content ?? "").join("");
@@ -233,7 +244,7 @@ async function mc62Load(e, t, n, id, r, strict) {
   let info = mc62PageInfo(page),
     divKey = meta?.division || mc62DivFromLabels(info.labels),
     projectId = meta?.project || null,
-    rights = mc62Rights(t, meta, divKey, mc62IsAll(t) ? !1 : await mc62ProjectMember(e, t, projectId, r));
+    rights = mc62Rights(t, meta, divKey, await mc62ProjectRole(e, t, projectId, r));
   rights.view || r.deny("Notulensi ini hanya untuk anggota divisi/proyeknya, peserta rapat, dan Koordinator");
   return { meta, page, info, divKey, projectId, rights };
 }
@@ -251,6 +262,7 @@ async function mc62Read(e, t, n, id, r) {
       projectName: L.meta?.projectName || "",
       chair: L.meta?.chair || null,
       notulen: (L.meta?.notulen || []).slice(),
+      notulenNames: await mc62Names(n, L.meta?.notulen),
       canEdit: L.rights.edit && m.format === "mc61",
       canAssign: L.rights.assign,
       ...mc62Public(m),
@@ -286,7 +298,7 @@ function mc62CleanList(list, max, len) {
 }
 async function mc62Save(e, t, n, id, body, r) {
   let L = await mc62Load(e, t, n, id, r, !0);
-  L.rights.edit || r.deny("Hanya notulen yang ditunjuk ketua rapat, ketua rapat, atau Koordinator yang bisa menulis notulensi");
+  L.rights.edit || r.deny("Hanya notulen yang ditunjuk, ketua rapat, PIC divisi, pimpinan proyek, atau Koordinator yang bisa menulis notulensi");
   let m = await mc62Model(n, id, !0);
   m.format === "mc61" || r.bad("Notulensi lama (format bebas) hanya bisa dilihat, tidak bisa diubah dari website");
   body.hash === m.hash ||
@@ -309,9 +321,42 @@ async function mc62Save(e, t, n, id, body, r) {
   return { ok: !0, changed: ops, ...mc62Public(fresh), canEdit: !0, canAssign: L.rights.assign };
 }
 // ---------------------------------------------------------------- notulen appointment
+// MCFITUR-62c (owner 17-12-2026): notulen are picked from a list of accounts instead of typed emails.
+// Groups: the project team (project notulensi), then every division, then members without a division.
+// Display names for notulen emails (the member list is cached 120 s by ke); unknown accounts keep their email.
+async function mc62Names(n, emails) {
+  if (!emails || !emails.length) return [];
+  let all = await ke(n).catch(() => []),
+    byEmail = new Map(all.map((g) => [mc62Low(g.email), g.name]));
+  return emails.map((x) => byEmail.get(x) || x);
+}
+async function mc62Candidates(e, t, n, id, r) {
+  let L = await mc62Load(e, t, n, id, r, !1);
+  L.rights.assign || r.deny("Hanya ketua rapat, PIC divisi, pimpinan proyek, atau Koordinator yang bisa menunjuk notulen");
+  let all = (await ke(n)).filter((g) => g.active && we(g.email)),
+    byEmail = new Map(all.map((g) => [mc62Low(g.email), g])),
+    person = (g, note) => ({ email: mc62Low(g.email), name: mc62Str(g.name || g.email, 120), note: mc62Str(note || "", 80) }),
+    groups = [];
+  if (L.projectId) {
+    let p = await mcPjGet(e, L.projectId, r).catch(() => null),
+      people = [];
+    for (let m of (p && p.members) || []) {
+      let g = byEmail.get(mc62Low(m.email));
+      g && !people.some((x) => x.email === mc62Low(g.email)) && people.push(person(g, m.role || g.divisi));
+    }
+    people.length && groups.push({ label: "Tim proyek" + (p?.name ? ": " + mc62Str(p.name, 80) : ""), people });
+  }
+  for (let d of ee) {
+    let people = all.filter((g) => Xe(g.divisi)?.key === d.key).map((g) => person(g, g.level));
+    people.length && groups.push({ label: "Divisi " + (d.name || d.key), people });
+  }
+  let rest = all.filter((g) => !Xe(g.divisi)?.key).map((g) => person(g, g.level));
+  rest.length && groups.push({ label: "Koordinator & lainnya", people: rest });
+  return { ok: !0, groups, selected: (L.meta?.notulen || []).slice(0, 20) };
+}
 async function mc62Assign(e, t, n, id, body, r) {
   let L = await mc62Load(e, t, n, id, r, !0);
-  L.rights.assign || r.deny("Hanya ketua rapat atau Koordinator yang bisa menunjuk notulen");
+  L.rights.assign || r.deny("Hanya ketua rapat, PIC divisi, pimpinan proyek, atau Koordinator yang bisa menunjuk notulen");
   let emails = [...new Set((Array.isArray(body.emails) ? body.emails : []).map(mc62Low).filter(we))].slice(0, 20),
     meta = L.meta || {
       v: 1,
@@ -335,12 +380,12 @@ async function mc62Assign(e, t, n, id, body, r) {
       body: `Ditunjuk oleh ${t.name}. Tulis notulensinya langsung di website.`,
       link: "#/notulensi?id=" + id,
     }).catch(() => {}));
-  return { ok: !0, notulen: emails, notified: added.length };
+  return { ok: !0, notulen: emails, notulenNames: await mc62Names(n, emails), notified: added.length };
 }
 // ---------------------------------------------------------------- photo upload (Notion file upload API)
 async function mc62Photo(a, e, t, n, id, r) {
   let L = await mc62Load(e, t, n, id, r, !0);
-  L.rights.edit || r.deny("Hanya notulen, ketua rapat, atau Koordinator yang bisa mengunggah dokumentasi");
+  L.rights.edit || r.deny("Hanya notulen, ketua rapat, PIC divisi, pimpinan proyek, atau Koordinator yang bisa mengunggah dokumentasi");
   let m = await mc62Model(n, id, !0);
   m.format === "mc61" || r.bad("Notulensi lama (format bebas) tidak bisa diberi foto dari website");
   let form = await a.formData().catch(() => null),
@@ -384,6 +429,7 @@ async function mc62Api(a, e, t, n, o, y) {
   try {
     if (!idRaw && a.method === "GET") return V(await mc62List(e, t, n));
     if (idRaw && !sub && a.method === "GET") return V(await mc62Read(e, t, n, id, r));
+    if (idRaw && sub === "calon" && a.method === "GET") return V(await mc62Candidates(e, t, n, id, r));
     if (idRaw && sub === "foto" && a.method === "POST") return V(await mc62Photo(a, e, t, n, id, r));
     if (idRaw && !sub && a.method === "POST") {
       let body = await a.json().catch(() => ({}));

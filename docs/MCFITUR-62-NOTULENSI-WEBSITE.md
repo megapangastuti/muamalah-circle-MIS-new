@@ -83,3 +83,83 @@ Diterapkan: MCFITUR-62-AP-A-OWNER-APPROVAL-2026-12-17, MCFITUR-62-AP-B-OWNER-APP
 Kembali ke artefak MCFITUR-61 (`ebf056d1…`, dari commit `cf1cf57`) lewat Cloudflare *Deployments → Rollback*.
 - Kunci KV `ntl:*` dan `ntlidx` boleh dibiarkan: tidak dibaca oleh versi lama.
 - Isi notulensi yang sudah ditulis tetap ada di Notion.
+
+## MCFITUR-62b — hak kelola PIC dan pimpinan proyek, migrasi notulensi lama (owner, 17 Des 2026)
+
+### Hak kelola
+Kelola berarti menulis, mengunggah foto, dan menunjuk notulen.
+
+- Koordinator: semua notulensi.
+- PIC divisi (`level === "PIC"`): notulensi divisinya sendiri. Divisi diambil dari metadata, atau dari label Divisi/Event untuk notulensi lama.
+- Proyek: notulensi proyek bisa dikelola oleh:
+  - pemilik proyek (`Nt`);
+  - anggota yang perannya cocok dengan `/\b(pic|ketua|pj|leader|penanggung jawab)\b/i`;
+  - anggota dengan kapabilitas `rapat`.
+- Staf dan Volunteer biasa: tetap hanya melihat.
+- "core" pada permintaan owner diartikan sebagai PIC divisi.
+
+### Pin esbuild (AP-C, owner "Ya, kerjakan semua")
+- production `d45b51753a36…`/1.514.916 byte;
+- experimental `d4e1c5fe687f…`/1.442.557 byte.
+
+### Migrasi notulensi lama
+Sumber: database "MC - Notulensi Rapat" (`collection://31966c05-68f8-81ef-a97f-000b0feb5d4d`). Tujuan: "Notulensi Rapat" (Ee).
+
+- Skema database tujuan (disetujui owner):
+  - ditambah kolom `Files & media` (FILES);
+  - ditambah opsi Divisi/Event `MC Talks` dan `Koordinator`.
+- 33 halaman dipindah (move, bukan salin; ID halaman tetap). Lampiran 5 halaman dan label lama ikut terbawa.
+- Kolom `Tanggal` diisi dari tanggal halaman dibuat (WIB), kecuali "Meeting media September" yang diisi 19 Sep dari Keterangan.
+- Label divisi ditambahkan dari judul:
+  - Keuangan (2 halaman) → Finance & Business Development;
+  - "Divisi Komunitas" (2 halaman) → Komunitas.
+- Dibuang ke Sampah Notion (template kosong, bisa dipulihkan): "test" dan "Notulensi Rapat" (25 Juli).
+- Pemeriksaan isi:
+  - 14 halaman dibaca isinya;
+  - 21 sisanya dinilai dari judul (semuanya judul rapat spesifik).
+- Halaman tanpa label divisi hanya terlihat oleh Koordinator dan Pembina di website, dan hanya bisa dikelola Koordinator.
+- Rollback: pindahkan kembali ke data source lama (move), lalu pulihkan dua halaman dari Sampah.
+
+## MCFITUR-62c — notulen dipilih dari daftar akun (owner, 17 Des 2026)
+
+Permintaan owner: notulen tidak lagi ditunjuk dengan mengetik email, tetapi dipilih dari daftar akun. Daftarnya dikelompokkan per divisi dan per tim proyek.
+
+### Backend
+`GET /api/notulensi/:id/calon` (`mc62Candidates`) hanya untuk yang berhak menunjuk notulen. Responsnya `{ groups: [{ label, people: [{ email, name, note }] }], selected }`, dengan urutan kelompok:
+
+1. "Tim proyek: <nama>" (untuk notulensi proyek): anggota proyek beserta perannya.
+2. "Divisi <nama>" untuk setiap divisi.
+3. "Koordinator & lainnya".
+
+Sumbernya daftar akun aktif (`ke`, cache 120 s); akun nonaktif tidak ditampilkan. Respons baca dan simpan notulen kini juga membawa `notulenNames`.
+
+### Tampilan
+Dialog "Atur notulen" berisi:
+
+- kotak cari nama;
+- kelompok yang bisa dibuka-tutup, berisi kotak centang dengan nama dan peran/level;
+- penghitung "Dipilih N orang" (maksimal 20).
+
+Orang yang muncul di dua kelompok tercentang bersamaan. Notulen lama yang tidak ada di daftar tampil di kelompok "Notulen sebelumnya". Di tampilan notulensi, baris "Notulen:" kini menampilkan nama, bukan email.
+
+### Tes
+Suite mcfitur62: unit 72, skenario 6, mutan 27.
+
+### Persetujuan (owner, 17 Des 2026: "Ya, setujui" — sudah diterapkan)
+Diterapkan:
+
+- MCFITUR-62c-AP-A-OWNER-APPROVAL-2026-12-17;
+- MCFITUR-62c-AP-B-OWNER-APPROVAL-2026-12-17;
+- MCFITUR-62c AP-C (pin esbuild).
+
+Hasil setelah diterapkan:
+
+- Track A 11/11, call site 44/0;
+- verify-all hanya baseline macOS;
+- esbuild hanya ditolak karena platform.
+
+Isi persetujuan:
+
+- AP-A: digest aset tampilan baru (Fn) `a8bd22dc28e5…` (1.322.197 byte).
+- AP-B: call site `GET "notulensi/"+e+"/calon"` baru, dan call site POST notulen yang teksnya berubah.
+- AP-C: pin esbuild production `1b89de93c5fe…`/1.517.973 dan experimental `15954e167de6…`/1.445.189.
