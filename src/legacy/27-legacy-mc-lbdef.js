@@ -411,7 +411,8 @@ async function Rs(a, e, i, t, n, s, u, o, r) {
         Ms(c.by) === t.email ||
         (t.level === "PIC" && c.division && c.division === t.divKey) ||
         r.deny("Hanya pembuat rapat, PIC divisinya, atau Koordinator"));
-    let f = await a.json().catch(() => ({}));
+    let f = await a.json().catch(() => ({})),
+      mc61Out = null; // MCFITUR-61: invitation number / warning of a create action
     if (f.action === "remove")
       (c.notulensiId || r.bad("Rapat ini tidak punya notulensi"),
         await n.trashPage(c.notulensiId, !0),
@@ -425,10 +426,24 @@ async function Rs(a, e, i, t, n, s, u, o, r) {
     else if (f.action === "create") {
       c.notulensiId && r.bad("Notulensi sudah ada");
       let k = await n.getDataSource(Ee),
+        mc61W = [],
+        mc61 = await mc61Prepare( // MCFITUR-61: standard format + invitation number
+          n,
+          {
+            code: mc61Code(c.division, !!c.project),
+            issueDate: Jt(),
+            title: c.title,
+            dateLabel: mc61DateLabel(c.date, c.time),
+            location: mc61Location(MC61_PLATFORM_LABELS[c.platform] || "", c.link, c.location),
+            agenda: c.agenda,
+            chair: c.byName || t.name,
+          },
+          mc61W,
+        ),
         j = {
           [Object.entries(k.properties).find(([, p]) => p.type === "title")[0]]:
             `${c.title} \u2014 ${c.date}`,
-          Keterangan: `Jadwal: ${c.date} ${c.time} WIB (${c.duration} menit)${
+          Keterangan: `${mc61.keteranganPrefix}Jadwal: ${c.date} ${c.time} WIB (${c.duration} menit)${
             c.link
               ? `
 Link: ` + c.link
@@ -449,25 +464,8 @@ Dibuat oleh: ${t.name}`,
               ? (_[p] = { rich_text: [{ text: { content: String(S).slice(0, 1900) } }] })
               : I.type === "multi_select" && (_[p] = { multi_select: S.map((C) => ({ name: C })) }));
       }
-      let K = (p) => ({
-          object: "block",
-          type: "paragraph",
-          paragraph: { rich_text: [{ type: "text", text: { content: String(p).slice(0, 1900) } }] },
-        }),
-        D = (p) => ({
-          object: "block",
-          type: "heading_2",
-          heading_2: { rich_text: [{ type: "text", text: { content: p } }] },
-        }),
-        P = await n.createPage(Ee, _, [
-          D("Agenda"),
-          K(c.agenda || "-"),
-          D("Hasil Rapat"),
-          K("(diisi notulen setelah rapat)"),
-          D("Tindak Lanjut"),
-          K("-"),
-        ]);
-      ((c.notulensiId = P.id), (c.notulensiTrashed = null));
+      let P = await n.createPage(Ee, _, mc61.blocks);
+      ((c.notulensiId = P.id), (c.notulensiTrashed = null), (mc61Out = { invitationNumber: mc61.number || null, warnings: mc61W }));
     } else r.bad("Aksi tidak dikenal");
     return (
       await U(e, "meet:" + l, c, 400 * 86400),
@@ -477,6 +475,7 @@ Dibuat oleh: ${t.name}`,
         notulensiId: c.notulensiId,
         notulensiTrashed: c.notulensiTrashed,
         url: c.notulensiId ? `https://www.notion.so/${String(c.notulensiId).replace(/-/g, "")}` : null,
+        ...(mc61Out || {}),
       })
     );
   }

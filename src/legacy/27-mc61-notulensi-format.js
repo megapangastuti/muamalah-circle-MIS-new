@@ -1,0 +1,128 @@
+// ===== MCFITUR-61: standard notulensi (meeting minutes) page format =====
+// Owner decisions 16-12-2026: keep the existing "Notulensi Rapat" data source (Ee); the meeting creator is the chair
+// (Ketua Rapat); the invitation number is sequential per division code per year, format
+// "001/UND/<CODE>/MC/<ROMAN MONTH>/<YEAR>", derived from the numbers already written in the existing "Keterangan"
+// property (no KV counter, no Notion schema change). Used by both notulensi creation paths: POST /api/meetings
+// (fragment 31) and POST /api/meetings/:id/notulensi { action: "create" } (fragment 27).
+var MC61_CODES = {
+    "admin-komunitas": "ADM",
+    finance: "FIN",
+    program: "PRG",
+    media: "MED",
+    komunitas: "KOM",
+    multimedia: "MMD",
+  },
+  MC61_ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"],
+  MC61_DAYS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"],
+  MC61_MONTHS = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"],
+  MC61_EMPTY_DISCUSSION_ROWS = 4;
+// Division key -> invitation code. Project meetings use PRJ; meetings without a known division are Koordinator (KOOR).
+function mc61Code(divKey, isProject) {
+  return isProject ? "PRJ" : MC61_CODES[divKey] || "KOOR";
+}
+// "YYYY-MM-DD" (+ "HH:MM") -> "Selasa, 16 Desember 2026 · 14.00 WIB". Invalid input is returned as given.
+function mc61DateLabel(date, time) {
+  let m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date || ""));
+  if (!m) return String(date || "-");
+  let d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])),
+    t = /^(\d{2}):(\d{2})/.exec(String(time || ""));
+  return `${MC61_DAYS[d.getUTCDay()]}, ${+m[3]} ${MC61_MONTHS[+m[2] - 1]} ${m[1]}${t ? ` \xB7 ${t[1]}.${t[2]} WIB` : ""}`;
+}
+function mc61Location(platformLabel, link, location) {
+  return [location, platformLabel && platformLabel !== "Offline / tatap muka" ? platformLabel : "", link].filter(Boolean).join(" — ") || "-";
+}
+// Next invitation number for `code`, issued on `issueDate` ("YYYY-MM-DD", WIB). One paginated query on the notulensi data
+// source, filtered to pages created this year whose Keterangan carries a number with this code; the highest number + 1
+// (a gap left by a trashed page is never reused). Throws on a Notion failure: the caller reports a warning and still
+// creates the page without a number. Two notulensi created at the same moment may receive the same number (no lock).
+async function mc61NextNumber(notion, code, issueDate) {
+  let [y, mo] = String(issueDate).split("-"),
+    tag = `/UND/${code}/MC/`,
+    { results } = await notion.query(Ee, {
+      filter: {
+        and: [
+          { property: "Keterangan", rich_text: { contains: tag } },
+          { timestamp: "created_time", created_time: { on_or_after: `${+y - 1}-12-31T17:00:00.000Z` } },
+        ],
+      },
+      all: !0,
+    }),
+    re = new RegExp(`(\\d{3,})${tag.replace(/\//g, "\\/")}[IVX]+\\/${y}\\b`),
+    max = 0;
+  for (let p of results || []) {
+    let txt = ((p.properties?.Keterangan?.rich_text || []).map((r) => r.plain_text || "").join("")),
+      hit = re.exec(txt);
+    hit && (max = Math.max(max, +hit[1]));
+  }
+  return `${String(max + 1).padStart(3, "0")}${tag}${MC61_ROMAN[+mo - 1]}/${y}`;
+}
+function mc61Text(s) {
+  return [{ type: "text", text: { content: String(s).slice(0, 1900) } }];
+}
+function mc61Table(width, rows, header) {
+  return {
+    object: "block",
+    type: "table",
+    table: {
+      table_width: width,
+      has_column_header: !!header,
+      has_row_header: !1,
+      children: rows.map((r) => ({
+        object: "block",
+        type: "table_row",
+        table_row: { cells: r.map((c) => (c ? mc61Text(c) : [])) },
+      })),
+    },
+  };
+}
+function mc61Heading(s) {
+  return { object: "block", type: "heading_3", heading_3: { rich_text: mc61Text(s) } };
+}
+// Page body in the owner's template layout (Notion page "test", 16-12-2026).
+function mc61Blocks(o) {
+  let empty = (n) => Array.from({ length: n }, () => "");
+  return [
+    mc61Table(2, [
+      [`Nama Rapat : ${o.title || "-"}`, `Nomor Undangan Rapat : ${o.number || "-"}`],
+      [`Hari & Tanggal : ${o.dateLabel || "-"}`, `Tempat & Lokasi : ${o.location || "-"}`],
+      [`Agenda Rapat : ${o.agenda || "-"}`, `Ketua Rapat : ${o.chair || "-"}`],
+    ]),
+    mc61Heading("Pembahasan"),
+    mc61Table(
+      5,
+      [
+        ["No.", "Rincian Pembahasan", "Rencana Tindak Lanjutan", "Batas Waktu", "Penanggung Jawab"],
+        ...Array.from({ length: MC61_EMPTY_DISCUSSION_ROWS }, (_, i) => [String(i + 1), "", "", "", ""]),
+      ],
+      !0,
+    ),
+    mc61Heading("Kesimpulan/Catatan Tambahan"),
+    mc61Table(1, [["Catatan Tambahan/Simpulan"], empty(1)], !0),
+    mc61Heading("Kehadiran Peserta Rapat"),
+    mc61Table(2, [["Hadir", "Tidak Hadir"], empty(2)], !0),
+    mc61Heading("Dokumentasi Rapat"),
+    { object: "block", type: "paragraph", paragraph: { rich_text: mc61Text("(unggah foto dokumentasi rapat di sini)") } },
+  ];
+}
+// Shared entry point: number (best effort) + blocks + the Keterangan prefix line.
+async function mc61Prepare(notion, o, warnings) {
+  let number = "";
+  try {
+    number = await mc61NextNumber(notion, o.code, o.issueDate);
+  } catch (er) {
+    warnings && warnings.push("Nomor undangan notulensi belum bisa dibuat: " + er.message);
+  }
+  return {
+    number,
+    blocks: mc61Blocks({ ...o, number }),
+    keteranganPrefix: number ? `No. Undangan: ${number}\n` : "",
+  };
+}
+// Platform key (stored meeting record) -> label, same labels as the POST /api/meetings form (fragment 31).
+var MC61_PLATFORM_LABELS = {
+  zoom: "Zoom",
+  meet: "Google Meet",
+  wa: "WhatsApp Call",
+  link: "Link lain",
+  offline: "Offline / tatap muka",
+};

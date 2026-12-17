@@ -994,9 +994,22 @@ Passcode: ${S.zoom.password}`
     if (d.notulensi !== !1)
       try {
         let A = await n.getDataSource(Ee),
+          mc61 = await mc61Prepare( // MCFITUR-61: standard format + invitation number
+            n,
+            {
+              code: mc61Code(Xe(E)?.key, !!mcPjR),
+              issueDate: Jt(),
+              title: g,
+              dateLabel: mc61DateLabel(c, b),
+              location: mc61Location(K[k], I, h),
+              agenda: j,
+              chair: t.name,
+            },
+            S.warnings,
+          ),
           L = {
             [Object.entries(A.properties).find(([, H]) => H.type === "title")[0]]: `${g} \u2014 ${c}`,
-            Keterangan: `Jadwal: ${c} ${b} WIB (${f} menit)
+            Keterangan: `${mc61.keteranganPrefix}Jadwal: ${c} ${b} WIB (${f} menit)
 Platform: ${K[k]}${
               I
                 ? `
@@ -1012,30 +1025,8 @@ Dibuat oleh: ${t.name}`,
           },
           $ = Fe[Xe(E)?.key]?.notulensi || E;
         $ && A.properties["Divisi/Event"] && (L["Divisi/Event"] = [$]);
-        let O = (H) => ({
-            object: "block",
-            type: "paragraph",
-            paragraph: { rich_text: [{ type: "text", text: { content: String(H).slice(0, 1900) } }] },
-          }),
-          B = (H) => ({
-            object: "block",
-            type: "heading_2",
-            heading_2: { rich_text: [{ type: "text", text: { content: H } }] },
-          }),
-          G = [
-            B("Informasi Rapat"),
-            O(`Tanggal: ${c} pukul ${b} WIB \xB7 Durasi ${f} menit`),
-            ...(I ? [O("Link: " + I)] : []),
-            ...(v.length ? [O("Peserta: " + v.join(", "))] : []),
-            B("Agenda"),
-            O(j || "-"),
-            B("Hasil Rapat"),
-            O("(diisi notulen setelah rapat)"),
-            B("Tindak Lanjut"),
-            O("(diisi notulen setelah rapat)"),
-          ],
-          X = await n.createPage(Ee, Z(A.properties, L), G);
-        S.notulensi = { id: X.id, url: X.url };
+        let X = await n.createPage(Ee, Z(A.properties, L), mc61.blocks);
+        S.notulensi = { id: X.id, url: X.url, number: mc61.number || null };
       } catch (A) {
         S.warnings.push("Notulensi Notion: " + A.message);
       }
@@ -1051,6 +1042,7 @@ Dibuat oleh: ${t.name}`,
             by: t.email,
             byName: t.name,
             division: Xe(E)?.key || null,
+            project: mcPjR ? mcPjR.id || null : null, // MCFITUR-61: invitation code PRJ for a later notulensi create
             title: g,
             date: c,
             time: b,
