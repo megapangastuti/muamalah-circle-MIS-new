@@ -302,10 +302,10 @@ await run("notulensi-create-action-project", { ["meet:" + MEET]: record({ projec
   ck(/^001\/UND\/PKM\/MC\//.test(r.json?.invitationNumber || ""), "project meeting record → code from the project name", r.json?.invitationNumber);
 });
 
-await run("notulensi-create-action-project-name-from-kv", { ["meet:" + MEET]: record({ project: F.PID, division: null }), ["proj:" + F.PID]: F.project([pic], { name: "Kajian Ramadhan 2027" }) }, async (sc, ck) => {
+await run("notulensi-create-action-project-without-name", { ["meet:" + MEET]: record({ project: F.PID, division: null }), ["proj:" + F.PID]: F.project([pic], { name: "Kajian Ramadhan 2027" }) }, async (sc, ck) => {
   reset([]);
   const r = await sc.call("POST", `/api/meetings/${MEET}/notulensi`, { cookie: await sc.as(koor), body: { action: "create" } });
-  ck(/^001\/UND\/KR2027\/MC\//.test(r.json?.invitationNumber || ""), "record without projectName: name read from the project record", r.json?.invitationNumber);
+  ck(/^001\/UND\/PRJ\/MC\//.test(r.json?.invitationNumber || ""), "record without projectName → PRJ (no extra KV read of the project record)", r.json?.invitationNumber);
 });
 
 await run("create-project-meeting", { ["proj:" + F.PID]: F.project([pic, vol], { name: "Pesantren Kilat Muamalah" }), projidx: [F.PID] }, async (sc, ck) => {
