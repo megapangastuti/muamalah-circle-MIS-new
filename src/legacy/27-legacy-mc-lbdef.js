@@ -427,10 +427,11 @@ async function Rs(a, e, i, t, n, s, u, o, r) {
       c.notulensiId && r.bad("Notulensi sudah ada");
       let k = await n.getDataSource(Ee),
         mc61W = [],
+        mc61Proj = c.project ? String(c.projectName ?? (await M(e, "proj:" + c.project, null))?.name ?? "") : null,
         mc61 = await mc61Prepare( // MCFITUR-61: standard format + invitation number
           n,
           {
-            code: mc61Code(c.division, !!c.project),
+            code: mc61Code(c.division, mc61Proj),
             issueDate: Jt(),
             title: c.title,
             dateLabel: mc61DateLabel(c.date, c.time),

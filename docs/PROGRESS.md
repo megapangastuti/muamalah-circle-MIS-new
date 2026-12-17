@@ -2418,3 +2418,23 @@ Status: **Ready for Review** (lokal, belum commit). Branch `feature/mcfitur-61-f
   - verify-all 8/7/1, dengan FAIL = baseline lingkungan macOS.
   - CI esbuild hanya ditolak karena platform.
 - CI hosted, review `muamalahcircle`, dan UAT tertunda. Deployment **HOLD**.
+
+## 17 Des 2026 — MCFITUR-61 lanjutan: kode rapat proyek dari nama proyek
+
+- Keputusan pemilik (17 Des 2026, lewat pilihan di chat):
+  - kode proyek otomatis dari nama proyek;
+  - format `001/UND/PKM/MC/XII/2026`, menggantikan kode tunggal `PRJ`.
+- `mc61ProjectCode`:
+  - huruf depan tiap kata + angka utuh, maks. 6 karakter;
+  - nama satu kata → 3 huruf;
+  - bila lebih dari 6 karakter, angka dipotong menjadi 2 digit terakhir;
+  - aksen dan tanda petik dibuang;
+  - bentrok dengan kode divisi/terpakai → ditambah "1";
+  - nama kosong → PRJ.
+- Kedua jalur memakainya. Fragmen 31 menyimpan `projectName` di `meet:`. Fragmen 27 membaca `projectName`, atau `proj:<id>` untuk record yang belum punya nama.
+- Lokal (macOS):
+  - MCFITUR-61: unit 34/34, skenario 11/11 (termasuk `POST /api/projects/:id/rapat`), mutan 21/21;
+  - 21 suite wajib PASS; unit 16/16; call site 44/0;
+  - verify-all = baseline lingkungan macOS; CI esbuild hanya ditolak karena platform.
+- Pin esbuild baru: produksi `0711491726e2f27c11fd0cd503b2e25eaf93cfeab3e14f15ccae91b85a6b5b89` / 1.488.812, eksperimental `13ad123ab5d6a91c66e55bf83ae96d4e92dd96c2539c3e7f707ca5892e8c48e0` / 1.420.511. Disetujui pemilik dalam sesi (17 Des 2026, "Ya, lanjutkan").
+- Deployment **HOLD** (pemilik: tunda sampai UAT).

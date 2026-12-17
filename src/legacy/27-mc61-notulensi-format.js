@@ -16,10 +16,35 @@ var MC61_CODES = {
   MC61_DAYS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"],
   MC61_MONTHS = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"],
   MC61_EMPTY_DISCUSSION_ROWS = 4,
-  MC61_MAX_ATTENDEE_ROWS = 60;
-// Division key -> invitation code. Project meetings use PRJ; meetings without a known division are Koordinator (KOOR).
-function mc61Code(divKey, isProject) {
-  return isProject ? "PRJ" : MC61_CODES[divKey] || "KOOR";
+  MC61_MAX_ATTENDEE_ROWS = 60,
+  MC61_RESERVED = ["ADM", "FIN", "PRG", "MED", "KOM", "MMD", "KOOR", "PRJ", "UND", "MC"];
+// Division key -> invitation code; meetings without a known division are Koordinator (KOOR). A project meeting passes the
+// project name (a string, possibly empty) and gets the project code instead (owner decision 17-12-2026).
+function mc61Code(divKey, projectName) {
+  return projectName != null ? mc61ProjectCode(projectName) : MC61_CODES[divKey] || "KOOR";
+}
+// Project name -> invitation code: initials of each word plus numbers kept whole, upper case, at most 6 characters
+// ("Pesantren Kilat Muamalah" -> PKM, "Kajian Ramadhan 2027" -> KR2027). A single-word name keeps its first 3 letters
+// ("Ramadhan 2027" -> RAM27). When the code would exceed 6, digits are cut to their last 2 and the initials make room
+// ("Gerakan Wakaf Produktif Nasional Indonesia 2026" -> GWPN26). Apostrophes are dropped (Ta'lim is one word). A code
+// equal to a division or reserved code gets "1" appended (PRG -> PRG1). No usable name -> PRJ. Projects with the same
+// initials share one numbering sequence (numbers stay unique per code).
+function mc61ProjectCode(name) {
+  let words = String(name || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toUpperCase()
+      .replace(/['\u2019`]/g, "")
+      .split(/[^A-Z0-9]+/)
+      .filter(Boolean),
+    alpha = words.filter((w) => !/^\d+$/.test(w)),
+    letters = alpha.map((w) => w[0]).join(""),
+    digits = words.filter((w) => /^\d+$/.test(w)).join("");
+  alpha.length === 1 && (letters = alpha[0].replace(/\d/g, "").slice(0, 3) || letters);
+  letters = letters.slice(0, 6);
+  letters.length + digits.length > 6 && ((digits = digits.slice(-2)), (letters = letters.slice(0, 6 - digits.length)));
+  let code = (letters + digits).slice(0, 6);
+  return code ? (MC61_RESERVED.includes(code) ? code + "1" : code) : "PRJ";
 }
 // "YYYY-MM-DD" (+ "HH:MM") -> "Selasa, 16 Desember 2026 · 14.00 WIB". Invalid input is returned as given.
 function mc61DateLabel(date, time) {
