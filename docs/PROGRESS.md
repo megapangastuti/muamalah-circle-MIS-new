@@ -2400,3 +2400,21 @@ Status: **Ready for Review** (lokal, belum commit). Branch `feature/mcfitur-61-f
 - Artefak kandidat `dist/worker.js` `9cd04fa16754be891a90a871a151e22636ecbb6b28ee5b36669985170c340ab0` / 1.485.402; eksperimental `90854b7a17d1422b5ef8dee99313bdf9e0d61a08553833fe3630138fdc4dfdf6` / 1.418.276. Pin esbuild di `evidence.mjs` diperbarui ke nilai ini; **perlu ditinjau/diotorisasi pemilik (AP-C)**. CI eksperimental lokal hanya ditolak karena platform. CI hosted belum dijalankan.
 - Perlu konfirmasi pemilik: daftar undangan tidak lagi ditulis di isi halaman (kolom Hadir dibiarkan kosong sesuai template).
 - Notion Permintaan Fitur dan Peta Fitur belum diperbarui. Deployment **HOLD**.
+
+## 17 Des 2026 — MCFITUR-61: keputusan pemilik + kolom Hadir terisi otomatis (PR #87)
+
+- Pemilik menyetujui keempat butir di PR #87 dalam sesi (17 Des 2026, "ya semua"):
+  - AP-C pin esbuild;
+  - AP-D suite wajib ke-21;
+  - kolom Hadir diisi daftar undangan;
+  - pembaruan catatan Notion.
+- Kolom Hadir: `mc61Attendees` menggabungkan email peserta (nama undangan bila ada) dan undangan WA tanpa email, tanpa duplikat, maksimal 60 baris + baris sisa. Dipakai di kedua jalur (fragmen 31 dan 27). Tanpa request tambahan.
+- AP-D: `alat-uji/mcfitur61/test-format-notulensi.mjs` didaftarkan sebagai suite wajib ke-21 (`run-feature-suites.mjs`; inventaris unit test 21; komentar `regression.yml`).
+- AP-C: pin esbuild produksi `813738fabc05ab2858d48b28d5937845112eb67c978006dc8ab288f341b52495` / 1.486.941, eksperimental `38884c05aa46a78865a7c5add057ed293711695c2f35532a065aa7574f9ffa0c` / 1.419.488.
+- Lokal (macOS):
+  - MCFITUR-61: unit 34/34, skenario 9/9, mutan 15/15.
+  - 21 suite wajib PASS (dijalankan satu per satu).
+  - Unit 16/16; call site 44/0.
+  - verify-all 8/7/1, dengan FAIL = baseline lingkungan macOS.
+  - CI esbuild hanya ditolak karena platform.
+- CI hosted, review `muamalahcircle`, dan UAT tertunda. Deployment **HOLD**.

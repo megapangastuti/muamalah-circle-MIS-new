@@ -30,6 +30,9 @@ const MUTANTS = {
   "no-warning": ['warnings && warnings.push("Nomor undangan', 'warnings && 0 && warnings.push("Nomor undangan'],
   "keterangan-prefix": ["`No. Undangan: ${number}\\n`", "`${number}\\n`"],
   "header-chair": ["`Ketua Rapat : ${o.chair", "`Ketua Rapat : ${o.title"],
+  "attendees-dropped": ["...mc61AttendanceRows(o.attendees)", "[\"\", \"\"]"],
+  "attendees-no-name": ["(p && p.name) || a", "a"],
+  "attendees-no-cap": ["list.slice(0, MC61_MAX_ATTENDEE_ROWS)", "list"],
   "discussion-width": ["mc61Table(\n      5,", "mc61Table(\n      4,"],
 };
 
@@ -64,7 +67,7 @@ if (mutant) {
   src = src.replace(a, b);
 }
 const ctx = vm.createContext({ Ee: EE });
-vm.runInContext(src + "\n;globalThis.__mc61 = { mc61Code, mc61DateLabel, mc61Location, mc61NextNumber, mc61Blocks, mc61Prepare, MC61_PLATFORM_LABELS };", ctx);
+vm.runInContext(src + "\n;globalThis.__mc61 = { mc61Code, mc61DateLabel, mc61Location, mc61NextNumber, mc61Blocks, mc61Prepare, MC61_PLATFORM_LABELS, mc61Attendees };", ctx);
 const U = ctx.__mc61;
 
 const page = (k) => ({ properties: { Keterangan: { rich_text: [{ plain_text: k }] } } });
@@ -129,6 +132,18 @@ console.log("— Part 1: fragment 27-mc61-notulensi-format.js —");
   ck(cellText(long[0].table.children[0])[0].length <= 1900, "cell text is capped at 1,900 characters (Notion 2,000 limit)");
   const empty = tableRows(U.mc61Blocks({})[0]);
   ck(empty.flat().every((c) => / : -$/.test(c)), "missing values render as \"-\"", JSON.stringify(empty));
+}
+{
+  const names = U.mc61Attendees(
+    ["Ani@Example.test", "budi@example.test", "ani@example.test"],
+    [{ name: "Ani Rahma", email: "ani@example.test" }, { name: "Citra", wa: "0812-1" }, { name: "", wa: "0813" }, { name: "Citra lagi", wa: "08121" }, "bukan objek"],
+  );
+  ck(JSON.stringify(names) === JSON.stringify(["Ani Rahma", "budi@example.test", "Citra", "0813"]), "invited participants: invitee name for an e-mail, e-mail otherwise, WA-only invitees, no duplicates", JSON.stringify(names));
+  ck(U.mc61Attendees(undefined, null).length === 0, "no participants → empty list");
+  const att = tableRows(U.mc61Blocks({ attendees: ["Ani Rahma", "Budi"] })[6]);
+  ck(JSON.stringify(att) === JSON.stringify([["Hadir", "Tidak Hadir"], ["Ani Rahma", ""], ["Budi", ""]]), "invited participants prefilled in the Hadir column, one per row", JSON.stringify(att));
+  const many = tableRows(U.mc61Blocks({ attendees: Array.from({ length: 75 }, (_, i) => "P" + i) })[6]);
+  ck(many.length === 62 && many[61][0] === "\u2026 dan 15 peserta lain", "attendance table capped at 60 names plus a remainder row (Notion 100-row limit)", many.length + " " + JSON.stringify(many[61]));
 }
 {
   const w = [];
@@ -221,6 +236,14 @@ await run("create-meeting-division-media", {}, async (sc, ck) => {
   ck(b.children?.length === 9 && !JSON.stringify(b.children).includes("Hasil Rapat"), "standard body replaces the old Informasi/Hasil/Tindak Lanjut layout");
 });
 
+await run("create-meeting-with-participants", {}, async (sc, ck) => {
+  reset([]);
+  const r = await sc.call("POST", "/api/meetings", { cookie: await sc.as(koor), body: { values: meeting({ platform: "link", manualLink: "https://meet.example.test/x", location: "", attendees: [pic.email, vol.email], invitees: [{ name: "Tamu Luar", wa: "08123456789" }] }) } });
+  const att = nt.created[0] ? tableRows(nt.created[0].children[6]) : [];
+  ck(r.status === 200 && JSON.stringify(att.map((x) => x[0])) === JSON.stringify(["Hadir", pic.email, vol.email, "Tamu Luar"]), "invited participants listed under Hadir", r.status + " " + JSON.stringify(att));
+  ck(headerOf(nt.created[0] || { children: [{ table: { children: [] } }] })[1]?.[1] === "Tempat & Lokasi : Link lain \u2014 https://meet.example.test/x", "online location shows platform and link", JSON.stringify(headerOf(nt.created[0] || { children: [{ table: { children: [] } }] })[1]));
+});
+
 await run("create-meeting-no-division-koor", {}, async (sc, ck) => {
   reset([]);
   const r = await sc.call("POST", "/api/meetings", { cookie: await sc.as(koor), body: { values: meeting({ title: "Rapat Pengurus" }) } });
@@ -243,7 +266,7 @@ await run("create-meeting-notulensi-off", {}, async (sc, ck) => {
 });
 
 const MEET = "mc61evt0001";
-const record = (extra = {}) => ({ calendarId: "primary", by: koor.email, byName: "Ketua Pembuat", division: "finance", title: "Rapat Anggaran", date: "2027-03-04", time: "09:00", duration: 90, platform: "zoom", location: "", agenda: "RAB Ramadhan", link: "https://zoom.us/j/999", notulensiId: null, attendees: [], invitees: [], ...extra });
+const record = (extra = {}) => ({ attendees: [pic.email], invitees: [{ name: "PIC Media Uji", email: pic.email }],  calendarId: "primary", by: koor.email, byName: "Ketua Pembuat", division: "finance", title: "Rapat Anggaran", date: "2027-03-04", time: "09:00", duration: 90, platform: "zoom", location: "", agenda: "RAB Ramadhan", link: "https://zoom.us/j/999", notulensiId: null, ...extra });
 
 await run("notulensi-create-action-division", { ["meet:" + MEET]: record() }, async (sc, ck) => {
   const y = today().slice(0, 4);
@@ -256,6 +279,7 @@ await run("notulensi-create-action-division", { ["meet:" + MEET]: record() }, as
   ck(h[2]?.[1] === "Ketua Rapat : Ketua Pembuat", "Ketua Rapat = meeting creator recorded on the meeting", JSON.stringify(h[2]));
   ck(h[1]?.[0] === "Hari & Tanggal : Kamis, 4 Maret 2027 \xB7 09.00 WIB" && h[1]?.[1] === "Tempat & Lokasi : Zoom — https://zoom.us/j/999", "date and online location from the stored meeting", JSON.stringify(h[1]));
   ck(ket(nt.created[0] || {}).startsWith(`No. Undangan: ${want}\nJadwal: 2027-03-04 09:00 WIB (90 menit)`), "Keterangan prefixed with the number", JSON.stringify(ket(nt.created[0] || {})));
+  ck(JSON.stringify(tableRows((nt.created[0] || { children: [] }).children?.[6] || { table: { children: [] } })) === JSON.stringify([["Hadir", "Tidak Hadir"], ["PIC Media Uji", ""]]), "stored meeting participants prefilled by invitee name");
   ck(sc.kv.json("meet:" + MEET)?.notulensiId === r.json.notulensiId, "meeting record stores the new notulensi id");
 });
 

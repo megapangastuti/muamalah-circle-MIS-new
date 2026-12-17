@@ -15,7 +15,8 @@ var MC61_CODES = {
   MC61_ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"],
   MC61_DAYS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"],
   MC61_MONTHS = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"],
-  MC61_EMPTY_DISCUSSION_ROWS = 4;
+  MC61_EMPTY_DISCUSSION_ROWS = 4,
+  MC61_MAX_ATTENDEE_ROWS = 60;
 // Division key -> invitation code. Project meetings use PRJ; meetings without a known division are Koordinator (KOOR).
 function mc61Code(divKey, isProject) {
   return isProject ? "PRJ" : MC61_CODES[divKey] || "KOOR";
@@ -56,6 +57,28 @@ async function mc61NextNumber(notion, code, issueDate) {
   }
   return `${String(max + 1).padStart(3, "0")}${tag}${MC61_ROMAN[+mo - 1]}/${y}`;
 }
+// Invited participants for the "Hadir" column (owner decision 17-12-2026): attendee e-mails (shown by the invitee's name
+// when the invitee list has one) followed by invitees without an e-mail on the attendee list (name or WhatsApp number).
+// Duplicates are dropped; the notulen moves anyone absent to "Tidak Hadir".
+function mc61Attendees(attendees, invitees) {
+  let low = (x) => String(x || "").trim().toLowerCase(),
+    inv = Array.isArray(invitees) ? invitees.filter((x) => x && typeof x == "object") : [],
+    out = [],
+    seen = new Set(),
+    add = (key, label) => {
+      key && label && !seen.has(key) && (seen.add(key), out.push(String(label).trim()));
+    };
+  for (let a of Array.isArray(attendees) ? attendees : []) {
+    let e = low(a),
+      p = inv.find((x) => low(x.email) === e);
+    add("e:" + e, (p && p.name) || a);
+  }
+  for (let x of inv) {
+    let e = low(x.email);
+    e ? add("e:" + e, x.name || x.email) : add("w:" + String(x.wa || "").replace(/\D/g, ""), x.name || x.wa);
+  }
+  return out;
+}
 function mc61Text(s) {
   return [{ type: "text", text: { content: String(s).slice(0, 1900) } }];
 }
@@ -78,6 +101,13 @@ function mc61Table(width, rows, header) {
 function mc61Heading(s) {
   return { object: "block", type: "heading_3", heading_3: { rich_text: mc61Text(s) } };
 }
+function mc61AttendanceRows(names) {
+  let list = Array.isArray(names) ? names : [];
+  if (!list.length) return [["", ""]];
+  let rows = list.slice(0, MC61_MAX_ATTENDEE_ROWS).map((n) => [n, ""]);
+  list.length > MC61_MAX_ATTENDEE_ROWS && rows.push([`\u2026 dan ${list.length - MC61_MAX_ATTENDEE_ROWS} peserta lain`, ""]);
+  return rows;
+}
 // Page body in the owner's template layout (Notion page "test", 16-12-2026).
 function mc61Blocks(o) {
   let empty = (n) => Array.from({ length: n }, () => "");
@@ -99,7 +129,7 @@ function mc61Blocks(o) {
     mc61Heading("Kesimpulan/Catatan Tambahan"),
     mc61Table(1, [["Catatan Tambahan/Simpulan"], empty(1)], !0),
     mc61Heading("Kehadiran Peserta Rapat"),
-    mc61Table(2, [["Hadir", "Tidak Hadir"], empty(2)], !0),
+    mc61Table(2, [["Hadir", "Tidak Hadir"], ...mc61AttendanceRows(o.attendees)], !0),
     mc61Heading("Dokumentasi Rapat"),
     { object: "block", type: "paragraph", paragraph: { rich_text: mc61Text("(unggah foto dokumentasi rapat di sini)") } },
   ];

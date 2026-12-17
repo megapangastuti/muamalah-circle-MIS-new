@@ -26,7 +26,8 @@ Keputusan pemilik ("Setuju ketiganya"):
 | `src/legacy/manifest.json` | Fragmen baru disisipkan di daftar `build` setelah `27-legacy-mc-lbdef.js`. Bagian `baseline` tidak berubah |
 | `src/legacy/31-legacy-Zo.js` | `POST /api/meetings` (rapat divisi dan rapat proyek) memakai format baru. Respons `notulensi.number`. Record `meet:<id>` mendapat field `project` (null untuk rapat divisi) |
 | `src/legacy/27-legacy-mc-lbdef.js` | `POST /api/meetings/:id/notulensi {action:"create"}` memakai format baru. Respons menambah `invitationNumber` dan `warnings` (hanya untuk aksi create) |
-| `alat-uji/mcfitur61/test-format-notulensi.mjs` (baru) | 30 tes unit, 8 skenario artefak, dan 12 mutan |
+| `alat-uji/mcfitur61/test-format-notulensi.mjs` (baru) | 34 tes unit, 9 skenario artefak, dan 15 mutan; suite wajib ke-21 |
+| `scripts/run-feature-suites.mjs`, `scripts/tests/rec02a-feature-suites.unit.test.mjs`, `.github/workflows/regression.yml` | Pendaftaran suite wajib ke-21 (AP-D, persetujuan pemilik 17 Des 2026) |
 
 Frontend (Fn) tidak berubah, dan tidak ada persetujuan aset baru yang dibutuhkan.
 
@@ -65,7 +66,7 @@ Frontend (Fn) tidak berubah, dan tidak ada persetujuan aset baru yang dibutuhkan
 - **Tanpa kunci:** dua notulensi berkode sama yang dibuat pada detik yang sama bisa mendapat nomor yang sama. KV memang tidak cocok sebagai counter atau kunci. Dengan volume rapat komunitas, risiko ini kecil, dan nomor bisa diperbaiki manual di Notion.
 - Tabel kepala adalah tabel Notion biasa. Isinya bisa disunting siapa pun yang punya akses edit di Notion.
 - API Notion tidak bisa membuat block gambar kosong. Karena itu, bagian Dokumentasi Rapat berisi teks petunjuk "(unggah foto dokumentasi rapat di sini)".
-- Tata letak lama menulis baris "Peserta: …" (daftar undangan) dan durasi di isi halaman. Format baru mengikuti template pemilik: tabel Kehadiran (Hadir/Tidak Hadir) dibiarkan kosong untuk diisi notulen. Daftar undangan tetap ada di Google Calendar dan data rapat, dan durasi tetap ada di Keterangan. **Perlu konfirmasi pemilik** apakah daftar undangan ingin diisikan otomatis ke kolom Hadir.
+- Kolom **Hadir** diisi otomatis dengan peserta undangan, satu nama per baris (keputusan pemilik 17 Des 2026). Sumbernya email peserta, ditampilkan dengan nama undangan bila ada, ditambah undangan WA tanpa email. Maksimal 60 baris, lalu satu baris "… dan N peserta lain". Notulen memindahkan yang tidak hadir ke kolom Tidak Hadir. Durasi tetap ada di Keterangan.
 - Notulensi lama tidak diubah.
 - Saran untuk pemilik (manual, opsional): pasang tata letak yang sama sebagai *template* database di Notion, untuk notulensi yang dibuat langsung dari Notion.
 

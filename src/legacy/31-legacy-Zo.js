@@ -1004,6 +1004,7 @@ Passcode: ${S.zoom.password}`
               location: mc61Location(K[k], I, h),
               agenda: j,
               chair: t.name,
+              attendees: mc61Attendees(v, d.invitees),
             },
             S.warnings,
           ),

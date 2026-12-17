@@ -437,6 +437,7 @@ async function Rs(a, e, i, t, n, s, u, o, r) {
             location: mc61Location(MC61_PLATFORM_LABELS[c.platform] || "", c.link, c.location),
             agenda: c.agenda,
             chair: c.byName || t.name,
+            attendees: mc61Attendees(c.attendees, c.invitees),
           },
           mc61W,
         ),
