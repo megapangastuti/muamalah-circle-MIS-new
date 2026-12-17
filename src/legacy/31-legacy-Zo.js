@@ -56,6 +56,11 @@ async function Zo(a, e, i, t, n, s, u, o) {
     let d = await qn(a, e, t, { json: V, deny: ae, bad: se, isK: te });
     if (d) return d;
   }
+  if (r === "notulensi") {
+    // MCFITUR-62: notulensi read/written on the website
+    let d = await mc62Api(a, e, t, n, o, y);
+    if (d) return d;
+  }
   if (r === "breakout" || (r === "meetings" && l === "notulensi")) {
     let d = await Rs(a, e, i, t, n, s, u, o, y);
     if (d) return d;
@@ -130,7 +135,7 @@ async function Zo(a, e, i, t, n, s, u, o) {
             ds: Ee,
             type: "Notulensi",
             ico: "\u{1F4D2}",
-            href: (f) => "#/page/" + f.id.replace(/-/g, ""),
+            href: (f) => "#/notulensi?id=" + f.id.replace(/-/g, ""), // MCFITUR-62: open in the website popup
           }),
           "KPSB".includes(d) &&
             c.push({
@@ -1028,6 +1033,17 @@ Dibuat oleh: ${t.name}`,
         $ && A.properties["Divisi/Event"] && (L["Divisi/Event"] = [$]);
         let X = await n.createPage(Ee, Z(A.properties, L), mc61.blocks);
         S.notulensi = { id: X.id, url: X.url, number: mc61.number || null };
+        await mc62SaveMeta(e, X.id, { // MCFITUR-62: access metadata (chair, invitees, division/project)
+          title: g,
+          date: c,
+          division: Xe(E)?.key || null,
+          project: mcPjR ? mcPjR.id : null,
+          projectName: mcPjR ? mcPjR.name : null,
+          chairEmail: t.email,
+          chairName: t.name,
+          attendees: [...(v || []), ...(d.invitees || []).map((w) => w && w.email)],
+        }).catch(() => {});
+        n.clearCache("mc62:list");
       } catch (A) {
         S.warnings.push("Notulensi Notion: " + A.message);
       }

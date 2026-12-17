@@ -2451,3 +2451,40 @@ Status: **Ready for Review** (lokal, belum commit). Branch `feature/mcfitur-61-f
   - verify-all = baseline lingkungan macOS; CI esbuild hanya ditolak karena platform.
 - Pin esbuild: produksi `ebf056d1b4e79fee5a58c42bc42204138fb9622306b1bce34159d070a87fb0d9` / 1.488.810, eksperimental `feb6a56a46232ff3d8c8d4dae7796d6b6d9530b456dae342b242ca05a0977b9a` / 1.420.462 (perbaikan atas persetujuan pemilik "ya kerjakan", 17 Des 2026).
 - Deployment **HOLD**. Jangan rilis dari `development`/`main` sebelum perbaikan ini di-merge dengan CI hijau.
+
+## 17 Des 2026 — MCFITUR-62: notulensi sepenuhnya di website (Ready for Testing)
+
+- Permintaan owner: notulensi semua divisi dan proyek dibaca, ditulis dan dilihat di website tanpa membuka Notion. Penulis = notulen yang ditunjuk ketua rapat.
+- Keputusan owner:
+  - hak lihat sesuai divisi/proyek/undangan (Koordinator dan Pembina melihat semua);
+  - hak tulis untuk ketua rapat, notulen yang ditunjuk, dan Koordinator;
+  - foto disimpan di Notion (maks. 5 MB);
+  - owner menyetujui semua pilihan teknis yang direkomendasikan.
+- Branch `feature/mcfitur-62-notulensi-website` (worktree `muamalah-circle-MIS-new-mcfitur62`, dari `cf1cf57`). Belum di-commit.
+- Perubahan:
+  - fragment baru `src/legacy/27-mc62-notulensi-web.js` (`/api/notulensi…`);
+  - metadata akses `ntl:<id>` dan indeks `ntlidx` ditulis saat notulensi dibuat (fragment 27 dan 31);
+  - feed Update menuju `#/notulensi?id=`;
+  - Fn: menu Notulensi, pop-up, editor, unggah foto, atur notulen, tombol notion.so diganti pop-up, tab Notulensi divisi.
+  - Detail: `docs/MCFITUR-62-NOTULENSI-WEBSITE.md`.
+- Pelajaran:
+  - (1) kunci cache klien Notion memakai id ber-strip `x(id)`;
+  - (2) artefak harus di-build ulang sebelum tes skenario;
+  - (3) jangan menambah `MC_KV.get` mentah (AE-NOTIF-READS): pakai `mc35ReadList`/`M`;
+  - (4) jangan menambah `addEventListener` global di Fn (AE-POLLING-LIFECYCLE): pakai `onclick`;
+  - (5) urutan rute Fn yang dikunci tes MCFITUR-46 dan 50 harus tetap utuh.
+- Tes lokal:
+  - suite MCFITUR-62: unit 55/55, skenario 6/6, mutan 21/21 (didaftarkan sebagai suite wajib ke-22, AP-D);
+  - 22/22 suite wajib + mcfitur50 PASS, unit 16/16;
+  - verify-all: baseline macOS. Track A 9/11, sisa 2 = AE-ASSET-Fn dan AE-CLIENT-CALLSITES (menunggu AP-A/AP-B);
+  - esbuild: hanya identitas artefak (menunggu AP-C).
+- Artefak kandidat sha256 `0813823b388892a04bd714a9243cde067cee999335216e0dbcee7f904d78e264`, 1.514.031 byte. Belum diverifikasi CI. Belum di-deploy.
+- 17 Des 2026, persetujuan owner ("Ya, setujui"):
+  - AP-A: `reviewedAssets.Fn` → `a780327b…`;
+  - AP-B: call site 53–59;
+  - AP-C: pin esbuild production `0813823b…`/1.514.031, experimental `e3a10ae4…`/1.441.988.
+- Hasil setelah diterapkan:
+  - Track A 11/11, call site 44/0;
+  - 22/22 suite, unit 16/16;
+  - verify-all hanya baseline macOS, esbuild hanya ditolak karena platform.
+- Belum di-commit, belum diverifikasi CI hosted, belum di-deploy.
