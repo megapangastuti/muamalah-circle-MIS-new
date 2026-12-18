@@ -218,8 +218,8 @@ const romanNow = () => ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", 
 const headerOf = (body) => tableRows(body.children[0]);
 
 let scenarios = 0, scenFail = 0;
-const run = async (id, seed, body) => {
-  const r = await scenario(id, people, seed, body, { mod });
+const run = async (id, seed, body, kvOpts) => {
+  const r = await scenario(id, people, seed, body, { mod, kvOpts });
   scenarios++;
   const bad = r.checks.filter((c) => !c.ok);
   scenFail += bad.length ? 1 : 0;
@@ -279,6 +279,11 @@ await run("create-meeting-notulensi-off", {}, async (sc, ck) => {
 });
 
 const MEET = "mc61evt0001";
+const meetingKey = "meet:" + MEET;
+const projectKey = "proj:" + F.PID;
+const projectFixture = F.project([pic], { name: "Kajian Ramadhan 2027" });
+const projectReadAttempts = (kv) => kv.stats.log.filter(({ op, cat }) =>
+  cat === "proj:*" && (op === "get" || op === "getWithMetadata")).length;
 const record = (extra = {}) => ({ attendees: [pic.email], invitees: [{ name: "PIC Media Uji", email: pic.email }],  calendarId: "primary", by: koor.email, byName: "Ketua Pembuat", division: "finance", title: "Rapat Anggaran", date: "2027-03-04", time: "09:00", duration: 90, platform: "zoom", location: "", agenda: "RAB Ramadhan", link: "https://zoom.us/j/999", notulensiId: null, ...extra });
 
 await run("notulensi-create-action-division", { ["meet:" + MEET]: record() }, async (sc, ck) => {
@@ -296,17 +301,39 @@ await run("notulensi-create-action-division", { ["meet:" + MEET]: record() }, as
   ck(sc.kv.json("meet:" + MEET)?.notulensiId === r.json.notulensiId, "meeting record stores the new notulensi id");
 });
 
-await run("notulensi-create-action-project", { ["meet:" + MEET]: record({ project: F.PID, projectName: "Pesantren Kilat Muamalah", division: null }) }, async (sc, ck) => {
+await run("notulensi-create-action-project", {
+  [meetingKey]: record({ project: F.PID, projectName: "Pesantren Kilat Muamalah", division: null }),
+  [projectKey]: projectFixture,
+}, async (sc, ck) => {
   reset([]);
   const r = await sc.call("POST", `/api/meetings/${MEET}/notulensi`, { cookie: await sc.as(koor), body: { action: "create" } });
-  ck(/^001\/UND\/PKM\/MC\//.test(r.json?.invitationNumber || ""), "project meeting record → code from the project name", r.json?.invitationNumber);
+  ck(r.status === 200 && /^001\/UND\/PKM\/MC\//.test(r.json?.invitationNumber || ""), "project meeting record → code from the stored project name", r.json?.invitationNumber);
+  ck(projectReadAttempts(sc.kv) === 0, "stored project name requires no project KV read", projectReadAttempts(sc.kv));
 });
 
-await run("notulensi-create-action-project-without-name", { ["meet:" + MEET]: record({ project: F.PID, division: null }), ["proj:" + F.PID]: F.project([pic], { name: "Kajian Ramadhan 2027" }) }, async (sc, ck) => {
-  reset([]);
-  const r = await sc.call("POST", `/api/meetings/${MEET}/notulensi`, { cookie: await sc.as(koor), body: { action: "create" } });
-  ck(/^001\/UND\/PRJ\/MC\//.test(r.json?.invitationNumber || ""), "record without projectName → PRJ (no extra KV read of the project record)", r.json?.invitationNumber);
-});
+for (const { suffix, project, kvOpts } of [
+  { suffix: "", project: { [projectKey]: projectFixture } },
+  { suffix: "-missing-project", project: {} },
+  { suffix: "-corrupt-project", project: { [projectKey]: "{invalid JSON" } },
+  { suffix: "-failed-project-read", project: { [projectKey]: projectFixture }, kvOpts: {
+    faults: { get: (key) => key === projectKey, getWithMetadata: (key) => key === projectKey },
+  } },
+]) {
+  await run("notulensi-create-action-project-without-name" + suffix, {
+    [meetingKey]: record({ project: F.PID, division: null }),
+    ...project,
+  }, async (sc, ck) => {
+    reset([]);
+    const r = await sc.call("POST", `/api/meetings/${MEET}/notulensi`, { cookie: await sc.as(koor), body: { action: "create" } });
+    ck(r.status === 200 && /^001\/UND\/PRJ\/MC\//.test(r.json?.invitationNumber || ""), "record without projectName → PRJ", r.json?.invitationNumber);
+    // The shared mock logs failed attempts as well as successful reads.
+    ck(projectReadAttempts(sc.kv) === 0, "no project KV read attempted", projectReadAttempts(sc.kv));
+    ck(nt.queries.length === 1 && nt.created.length === 1 && nt.queries[0]?.filter?.and?.[0]?.rich_text?.contains === "/UND/PRJ/MC/",
+      "one PRJ numbering query and one Notion page creation", `${nt.queries.length}/${nt.created.length}`);
+    ck(Boolean(r.json?.notulensiId) && sc.kv.json(meetingKey)?.notulensiId === r.json.notulensiId,
+      "meeting record links to the new notulensi");
+  }, kvOpts);
+}
 
 await run("create-project-meeting", { ["proj:" + F.PID]: F.project([pic, vol], { name: "Pesantren Kilat Muamalah" }), projidx: [F.PID] }, async (sc, ck) => {
   reset([]);
@@ -315,10 +342,26 @@ await run("create-project-meeting", { ["proj:" + F.PID]: F.project([pic, vol], {
   ck(nt.queries[0]?.filter?.and?.[0]?.rich_text?.contains === "/UND/PKM/MC/", "numbering query uses the project code", JSON.stringify(nt.queries[0]?.filter?.and?.[0]));
 });
 
-await run("notulensi-create-action-denied", { ["meet:" + MEET]: record() }, async (sc, ck) => {
+await run("notulensi-create-action-denied", { [meetingKey]: record() }, async (sc, ck) => {
   reset([]);
   const r = await sc.call("POST", `/api/meetings/${MEET}/notulensi`, { cookie: await sc.as(vol), body: { action: "create" } });
   ck(r.status === 403 && nt.queries.length === 0 && nt.created.length === 0, "unauthorised member: denied before any numbering query", `${r.status} ${nt.queries.length}/${nt.created.length}`);
+});
+
+await run("notulensi-create-action-project-denied", {
+  [meetingKey]: record({ project: F.PID, division: null }),
+  [projectKey]: projectFixture,
+}, async (sc, ck) => {
+  reset([]);
+  const originalMeeting = sc.kv.store.get(meetingKey);
+  const r = await sc.call("POST", `/api/meetings/${MEET}/notulensi`, { cookie: await sc.as(vol), body: { action: "create" } });
+  const notionWrites = Object.keys(net.n).filter((key) => /^notion (?:POST \/pages|PATCH |DELETE )/.test(key));
+  ck(r.status === 403, "unauthorised project meeting request returns 403", r.status);
+  ck(projectReadAttempts(sc.kv) === 0, "denied before any project KV read", projectReadAttempts(sc.kv));
+  ck(nt.queries.length === 0 && nt.created.length === 0 && notionWrites.length === 0,
+    "denied before any numbering query or Notion write", `${nt.queries.length}/${nt.created.length}/${notionWrites.length}`);
+  ck(sc.kv.stats.ops.put.attempt === 0 && sc.kv.stats.ops.delete.attempt === 0 && sc.kv.store.get(meetingKey) === originalMeeting,
+    "denied without attempting a KV mutation or changing the meeting record");
 });
 
 await run("notulensi-remove-unchanged", { ["meet:" + MEET]: record({ notulensiId: "61616161616161616161616161616199" }) }, async (sc, ck) => {

@@ -2515,3 +2515,11 @@ Status: **Ready for Review** (lokal, belum commit). Branch `feature/mcfitur-61-f
   - AP-B: call site GET `notulensi/…/calon` baru + POST notulen diturunkan ulang.
   - AP-C: pin esbuild production `1b89de93…`/1.517.973, experimental `15954e16…`/1.445.189.
 - Hasil: Track A 11/11, call site 44/0; verify-all hanya baseline macOS; esbuild hanya ditolak karena platform.
+
+## 18 Desember 2026 — Phase 0, penguatan regresi A4 untuk notulensi MCFITUR-61
+
+- Branch `fix/phase-0-a4-notulensi-regression` dibuat dari `002e5eb0bb3c0625b94dd10150cb45fc3a2aa688`, setelah pemeriksaan langsung ke GitHub mengonfirmasi tip `development`. Pemeriksaan ulang mengembalikan commit yang sama.
+- Suite `alat-uji/mcfitur61/test-format-notulensi.mjs` memastikan aksi pembuatan notulensi untuk rapat proyek tanpa `projectName` memakai `PRJ` dengan nol percobaan membaca `proj:<id>`, baik data proyek valid, hilang, rusak, maupun baca KV akan gagal. Nama tersimpan tetap menentukan kode undangan. Pengguna tanpa izin mendapat HTTP 403 tanpa mutasi KV atau Notion. Suite tetap berjalan melalui runner 22 suite fitur yang dipanggil CI.
+- Verifikasi offline pada Node v24.14.0 dari clone yang awalnya bersih dengan hanya perubahan tes disalin. Unit arsitektur 16/16. MCFITUR-61 lulus 34/34 unit dan 15/15 skenario, dengan 21/21 mutan unit terdeteksi. Salinan artefak yang diberi kembali fallback lama terdeteksi oleh keempat skenario tanpa nama tersimpan.
+- Run `2026-12-18T050807334Z-23104` lulus H1–H4 dan A1–A11 tepat sekali, 15 PASS, 0 FAIL, 0 NOT RUN, dan P1 NOT APPLICABLE. A4 mencatat 28 lokasi baca non-strict dari referensi 28 dan 11/11 ekuivalensi lulus. Semua 22 suite fitur lulus pada artefak yang sama, SHA-256 `1b89de93c5fe151af126922fb139a86f3c301661b4ff7dc1df506977d6eeda33` (1.517.973 byte).
+- Implementasi aplikasi PR #91, kebijakan gate, dan referensi historis tetap utuh. Perubahan lokal terbatas pada tes dan catatan ini. Rollback perubahan ini hanya mengembalikan tes dan catatan. Commit dan CI hosted menunggu proses review. Versi Cloudflare aktif, referensi rollback produksi, dan UAT berada di luar verifikasi lokal ini.
