@@ -22,7 +22,7 @@ Isi hanya dengan hasil yang **benar-benar dijalankan**. Tes yang tidak dijalanka
 | Tes | Hasil |
 |---|---|
 | Uji lokal (`npm --prefix alat-uji/local-dev run dev` / `run smoke`) | |
-| `node scripts/verify-all.mjs --track all` (wajib: 13 PASS, 0 FAIL, 0 NOT RUN, 1 NOT APPLICABLE) | |
+| `node scripts/verify-all.mjs --track all` (seluruh tahap wajib menurut `scripts/source-policy.mjs`) | |
 | Uji browser manual (bila ada perubahan tampilan) | |
 
 ## Risiko dan dampak
@@ -32,10 +32,14 @@ Isi hanya dengan hasil yang **benar-benar dijalankan**. Tes yang tidak dijalanka
 - **Privasi dan keamanan:** tidak ada token, password, atau data pribadi asli dalam perubahan ini? Ada perubahan login atau hak akses?
 - **Perlu deploy ke produksi?** Ya / Tidak. Deploy tetap manual, lewat `docs/RELEASE_CHECKLIST.md` §H dengan izin pemilik.
 
-## Checklist reviewer
+## Klasifikasi risiko dan kesiapan merge
 
-- [ ] Base branch `development` (atau `development` → `main` untuk integrasi).
+- **Risiko dan alasan** (rendah / tinggi)
+- **Konfirmasi manusia berwenang** (nama dan SHA yang diperiksa)
+- **Review teknis** (tautan approval untuk risiko tinggi, atau tulis tidak berlaku)
+- [ ] Base `development`, atau promosi manual dari `development` ke `main`.
 - [ ] CI `verify-all (generated artifact)` hijau pada commit terakhir.
+- [ ] Branch mutakhir dan seluruh check wajib untuk base lulus.
 - [ ] Perubahan aplikasi hanya di `src/legacy/`. Tidak ada edit pada `dist/`, `worker-v2-*`, baseline, atau registri tanpa persetujuan.
 - [ ] Tidak ada tes yang dilemahkan atau dihapus.
 - [ ] Ringkasan dan daftar file sesuai dengan diff.

@@ -81,12 +81,15 @@ CI di PR saya gagal. Baca hasilnya, jelaskan penyebabnya, dan usulkan perbaikan 
 ```
 Bantu saya mereview PR #<nomor>: ringkas perubahannya, cek hasil CI, dan sebutkan risikonya. Jangan approve atau merge.
 ```
-Klik **Approve** di GitHub hanya bila tiga hal terpenuhi:
-- CI `verify-all (generated artifact)` berwarna hijau;
-- ringkasannya Anda pahami;
-- semua komentar sudah selesai.
+Sebelum merge, pastikan semua check wajib lulus pada commit terakhir, branch mutakhir terhadap base, dan percakapan review selesai. Gunakan **merge commit** dan ikuti kebijakan risiko di bawah.
 
-Merge memakai **merge commit**.
+### Review berdasarkan risiko
+
+- **Risiko rendah** — dokumentasi biasa, perubahan UI lokal tanpa dampak keamanan atau data, tambahan tes yang memperkuat cakupan, atau ekstraksi fungsi murni dan helper terisolasi dengan bukti karakterisasi serta regresi. Manusia berwenang mengonfirmasi klasifikasi pada PR. Setelah semua syarat merge terpenuhi, tidak perlu approval independen untuk PR ke `development`.
+- **Risiko tinggi** — autentikasi, otorisasi, kebijakan keamanan, data bisnis persisten, perilaku database dan KV, logika bisnis bersama, infrastruktur runtime, konfigurasi deployment, dan kebijakan gate regresi. Perlu review teknis dari manusia yang kompeten selain penulis pada SHA terakhir. Tahan merge bila reviewer yang kompeten belum tersedia. AI dapat membantu analisis. PR campuran memakai tingkat risiko tertinggi.
+- **Auto-merge** — pengaturan GitHub berlaku untuk seluruh repo. Kebijakan tim membatasi penggunaannya pada PR ke `development` yang diklasifikasikan rendah oleh manusia berwenang. Jika diaktifkan saat check masih berjalan, GitHub baru menggabungkan ketika syarat terpenuhi. Matikan sebelum mengubah PR, lalu konfirmasi ulang klasifikasi pada SHA baru sebelum mengaktifkannya lagi.
+- **Promosi ke `main`** — ajukan PR dari `development` dan merge manual dengan persetujuan eksplisit. Wajib lulus `verify-all (generated artifact)`, `experimental (linux)`, `experimental (windows)`, dan `compare platform evidence`. GitHub sementara mewajibkan 0 approval. Catat approval independen sebelum merge bila reviewer kompeten tersedia. Persyaratan review teknis untuk risiko tinggi tetap berlaku. Deploy produksi memerlukan izin terpisah melalui `docs/RELEASE_CHECKLIST.md` §H.
+- **Transisi** — PR yang memperkenalkan kebijakan ini adalah perubahan risiko tinggi. Persetujuan kontributor lain yang berwenang dan izin merge eksplisit tetap diperlukan sesuai kebijakan sebelumnya. Terapkan kebijakan baru setelah PR tersebut di-merge.
 
 **12. Setelah PR di-merge**
 ```
@@ -297,7 +300,7 @@ If new commits exist:
 - Identify potentially conflicting changes.
 - Review overlapping files and functionality.
 - Explain whether synchronization is required.
-- Propose a safe merge or rebase strategy.
+- Propose a safe merge from `development` into the task branch.
 - Request approval before performing synchronization.
 
 Never automatically overwrite another developer's changes.
@@ -348,10 +351,7 @@ Never push directly to:
 
 All changes must be integrated through a GitHub Pull Request.
 
-The Pull Request must use:
-
-- Base branch: `development`
-- Compare branch: the current task branch
+Feature and maintenance pull requests target `development` from the task branch. Promotions target `main` from `development` and follow the manual promotion policy above.
 
 Prepare a Pull Request description containing:
 
@@ -363,7 +363,7 @@ Prepare a Pull Request description containing:
 - Breaking changes, if any.
 - Deployment considerations, if any.
 
-Do not create or merge a Pull Request without my explicit approval.
+Get explicit authorization to create a pull request and to merge it manually. For a low-risk `development` pull request, an authorized human's decision to enable auto-merge is the authorization for GitHub to merge after the required checks. Follow the risk-based review policy above.
 
 ## 11. Strictly Prohibited Operations
 

@@ -1662,10 +1662,10 @@ Never modify code directly on `development` or `main`. Continue using the same t
 ### Git Restrictions
 
 - Never commit or push directly to `development` or `main`.
-- Always integrate changes through a Pull Request targeting `development`.
+- Integrate task changes through a pull request to `development`. Promote `development` to `main` through a separate pull request.
 - Never commit, push, merge, rebase, or deploy without explicit approval.
 - Never force push, discard changes, or automatically resolve merge conflicts.
-- Never merge a pull request automatically, and never merge with failing mandatory verification.
+- Never merge with failing mandatory verification. Auto-merge is limited to the low-risk development path below.
 - Keep an existing pull request open while fixing CI failures; push corrections to the same feature branch.
 
 ### Mandatory Workflow
@@ -1681,7 +1681,9 @@ Two contributors work on this repository with Claude CLI: a developer and a cont
 - Start every task from the latest `development` (synchronized with explicit approval), on its own branch: one task per branch, never directly on `main` or `development`, never a direct push to them.
 - Check the working tree first. Never overwrite, discard, stash or reset another contributor's (or your own) uncommitted work; stop and report instead.
 - Every Git mutation (fetch, pull, switch, branch creation, add, commit, push, merge, PR creation) needs explicit human approval for that step.
-- Merging into `development` or `main` requires a Pull Request, a successful hosted CI check named `verify-all (generated artifact)` on the latest commit, the branch up to date with its base, resolved conversations, and an approval from the **other** authorized contributor (never self-approval). Merge commits only.
+- Use merge commits through a pull request. The latest commit must pass the required hosted checks, be up to date with its base, and have all review conversations resolved. Follow the risk-based human review policy in `docs/MANDATORY_GIT_COLLABORATION_WORKFLOW.md`.
+- An authorized human may enable GitHub auto-merge on an explicitly classified low-risk `development` PR. This is a team policy. GitHub's auto-merge switch applies repository-wide. Promotions to `main` are always manual. Deployment requires separate owner approval.
+- The governance PR that introduces this policy follows the previous independent approval requirement and needs explicit merge authorization. The new review policy applies after that PR is merged.
 - Never use administrative bypass (`--admin`, bypass lists, temporarily disabled rules) and never force push. If an emergency truly requires changing a protection rule, the repository owner does it deliberately, records it in the PR, and restores it immediately.
 - Never deploy automatically; production deployment follows `docs/RELEASE_CHECKLIST.md` §H with explicit owner approval.
 - Preserve historical Git references: never delete, rewrite or force-push history that contains the pinned Track H commits (`3e86fa3`, `d8b5970`) or any release snapshot commit.
