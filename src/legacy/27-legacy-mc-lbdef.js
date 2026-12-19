@@ -412,7 +412,8 @@ async function Rs(a, e, i, t, n, s, u, o, r) {
         (t.level === "PIC" && c.division && c.division === t.divKey) ||
         r.deny("Hanya pembuat rapat, PIC divisinya, atau Koordinator"));
     let f = await a.json().catch(() => ({})),
-      mc61Out = null; // MCFITUR-61: invitation number / warning of a create action
+      mc61Out = null, // MCFITUR-61: invitation number / warning of a create action
+      minutesWrites;
     if (f.action === "remove")
       (c.notulensiId || r.bad("Rapat ini tidak punya notulensi"),
         await n.trashPage(c.notulensiId, !0),
@@ -468,7 +469,7 @@ Dibuat oleh: ${t.name}`,
       }
       let P = await n.createPage(Ee, _, mc61.blocks);
       ((c.notulensiId = P.id), (c.notulensiTrashed = null), (mc61Out = { invitationNumber: mc61.number || null, warnings: mc61W }));
-      await mc62SaveMeta(e, P.id, { // MCFITUR-62: access metadata; the chair is the meeting creator
+      minutesWrites = await mc62SaveMeta(e, P.id, { // MCFITUR-62: access metadata; the chair is the meeting creator
         title: c.title,
         date: c.date,
         division: c.division || null,
@@ -477,20 +478,20 @@ Dibuat oleh: ${t.name}`,
         chairEmail: Ms(c.by),
         chairName: c.byName || "",
         attendees: [...(c.attendees || []), ...(c.invitees || []).map((w) => w && w.email)],
-      }).catch(() => {});
+      });
       n.clearCache?.("mc62:list");
     } else r.bad("Aksi tidak dikenal");
-    return (
-      await U(e, "meet:" + l, c, 400 * 86400),
-      n.clearCache?.("db:"),
-      r.json({
-        ok: !0,
-        notulensiId: c.notulensiId,
-        notulensiTrashed: c.notulensiTrashed,
-        url: c.notulensiId ? `https://www.notion.so/${String(c.notulensiId).replace(/-/g, "")}` : null,
-        ...(mc61Out || {}),
-      })
-    );
+    let meetingLinkSaved = await (minutesWrites ? mc35Put : U)(e, "meet:" + l, c, 400 * 86400);
+    n.clearCache?.("db:");
+    let result = {
+      notulensiId: c.notulensiId,
+      notulensiTrashed: c.notulensiTrashed,
+      url: c.notulensiId ? `https://www.notion.so/${String(c.notulensiId).replace(/-/g, "")}` : null,
+      ...(mc61Out || {}),
+    };
+    if (minutesWrites && (!minutesWrites.indexSaved || !meetingLinkSaved))
+      return r.json({ ...result, ...mc62Incomplete({ ...minutesWrites, meetingLinkSaved, pageCreated: !0 }) }, 503);
+    return r.json({ ok: !0, ...result });
   }
   if (m !== "breakout") return null;
   let d = { env: e, google: s, origin: u },

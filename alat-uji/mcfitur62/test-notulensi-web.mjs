@@ -10,6 +10,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { parseFragment } from "../../scripts/asset-fn.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");
@@ -40,7 +41,7 @@ const MUTANTS = {
   "photo-type": ["MC62_PHOTO_TYPES.includes(file.type) ||", "!0 ||"],
   "no-notify": ["added.length &&\n    (await Q(", "0 &&\n    (await Q("],
   "notify-everyone": ["added = emails.filter((x) => !(meta.notulen || []).includes(x));", "added = emails;"],
-  "index-read-fail-overwrites": ["if (!got.ok) return;", "if (!got.ok) got = { v: [] };"],
+  "index-read-fail-overwrites": ["if (!got.ok) return !1;", "if (!got.ok) got = { v: [] };"],
   "meta-read-not-strict": ["if (!got.ok && strict) throw", "if (0 && strict) throw"],
   "list-leaks": ["everyone ||\n          (divLabel", "!0 ||\n          (divLabel"],
   "picker-no-deny": ['L.rights.assign || r.deny("Hanya ketua rapat, PIC divisi, pimpinan proyek, atau Koordinator yang bisa menunjuk notulen");\n  let all', '0 && r.deny("x");\n  let all'],
@@ -148,7 +149,7 @@ const ctx = vm.createContext({
   Fe: { media: { notulensi: "Media" }, finance: { notulensi: "Finance & Business Development" } },
   we: (a) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(a || "")),
   x: (a) => { const e = hex(a); return e.length !== 32 ? String(a || "") : `${e.slice(0, 8)}-${e.slice(8, 12)}-${e.slice(12, 16)}-${e.slice(16, 20)}-${e.slice(20)}`; },
-  U: async (e, k, v) => { kvStore.set(k, JSON.stringify(v)); },
+  mc35Put: async (e, k, v) => { kvStore.set(k, JSON.stringify(v)); return true; },
   M: async (e, k, d) => (kvStore.has(k) ? JSON.parse(kvStore.get(k)) : d),
   Q: async (e, to, msg) => { notified.push({ to, msg }); },
   V: (o, s = 200) => ({ status: s, body: o }),
@@ -382,11 +383,12 @@ await warmup(mod);
 const S = makeStore();
 const baseFetch = globalThis.fetch;
 const JR = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
-const net2 = { created: [] };
+const net2 = { created: [], requests: 0 };
 globalThis.fetch = async (input, init = {}) => {
   const url = new URL(String((input && input.url) || input));
   const method = (init.method || "GET").toUpperCase(), p = url.pathname;
   if (url.host === "api.notion.com") {
+    net2.requests++;
     let m;
     if (method === "GET" && /^\/v1\/data_sources\//.test(p) && hex(p).includes(hex(EE)))
       return JR({ object: "data_source", id: EE, properties: { Nama: { type: "title" }, Tanggal: { type: "date" }, Keterangan: { type: "rich_text" }, "Divisi/Event": { type: "multi_select", multi_select: { options: [] } } } });
@@ -435,13 +437,14 @@ const lay = () => T.mc61Blocks({ title: "Rapat Media", number: "002/UND/MED/MC/I
 let scenarios = 0, scenFail = 0, pageSeq = 0;
 const newPage = (labels = ["Media"]) => { const id = "d" + String(++pageSeq).padStart(31, "0"); S.addPage(id, { title: "Rapat Media — 2027-01-0" + pageSeq, labels, ket: "No. Undangan: 002/UND/MED/MC/I/2027", body: lay() }); return id; };
 const metaFor = (id, extra = {}) => ({ ["ntl:" + id]: [{ v: 1, title: "Rapat Media", date: "2027-01-04", division: "media", project: null, projectName: null, chair: { email: picA.email, name: picA.name }, attendees: [volA.email], notulen: [], ...extra }] });
-const run = async (id, seed, body) => {
-  const res = await scenario(id, people, seed, body, { mod });
+const run = async (id, seed, body, kvOpts) => {
+  const res = await scenario(id, people, seed, body, { mod, kvOpts });
   scenarios++;
   const bad = res.checks.filter((c) => !c.ok);
   scenFail += bad.length ? 1 : 0;
   console.log(`${bad.length ? "FAIL" : "PASS"}  ${id}  (${res.checks.length} checks)`);
   for (const c of bad) console.log(`        ✗ ${c.label}${c.info ? " — " + c.info : ""}`);
+  if (res.observed) console.log("        " + JSON.stringify(res.observed));
 };
 
 const A1 = newPage();
@@ -504,6 +507,71 @@ await run("create-meeting-saves-access-metadata", {}, async (sc, ck2) => {
   ck2(r1.status === 200 && meta && meta.chair.email === picA.email && meta.division === "media" && meta.attendees.includes(volA.email), "new meeting stores chair, division and invitees for the website notulensi", r1.status + " " + JSON.stringify(meta));
   ck2((sc.kv.json("ntlidx") || []).some((e) => e.id === id), "listing index updated");
 });
+
+for (const [label, failMetadata, failIndex, authorized] of [
+  ["complete", false, false, true],
+  ["metadata-failure", true, false, true],
+  ["index-failure", false, true, true],
+  ["both-unavailable", true, true, true],
+  ["unauthorized", false, false, false],
+]) {
+  const id = newPage(), metadataKey = "ntl:" + id;
+  const seed = { ...metaFor(id), ntlidx: [{ id, p: null, a: [picA.email] }] };
+  await run("appointment-write-result-" + label, seed, async (sc, ck2) => {
+    const before = net2.requests;
+    const response = await sc.call("POST", "/api/notulensi/" + id, {
+      cookie: await sc.as(authorized ? picA : staffA), body: { action: "notulen", emails: [volA.email] },
+    });
+    const complete = authorized && !failMetadata && !failIndex;
+    const partial = authorized && !failMetadata && failIndex;
+    const attempted = (k) => sc.kv.stats.log.filter((entry) => entry.op === "put" && entry.key === F.tag(k)).length;
+    ck2(response.status === (complete ? 200 : authorized ? 503 : 403), "status reflects confirmed storage outcome", response.status);
+    if (authorized && !complete) {
+      ck2(response.json?.ok === false && response.json?.partial === partial &&
+        response.json?.metadataSaved === !failMetadata && response.json?.indexSaved === false &&
+        response.json?.notified === 0, "incomplete response identifies confirmed writes");
+    }
+    ck2(attempted(metadataKey) === Number(authorized) && attempted("ntlidx") === Number(authorized && !failMetadata),
+      "attempts each storage write at most once and skips index after primary failure");
+    ck2((sc.kv.json(metadataKey)[0].notulen.includes(volA.email)) === (complete || partial),
+      "stored assignment reflects the actual primary result");
+    ck2(sc.kv.json("ntlidx")[0].a.includes(volA.email) === complete, "index changes only after its successful write");
+    ck2(Boolean(sc.kv.json("notif:" + volA.email)?.length) === complete, "appointment notification only after both writes");
+    if (!authorized) ck2(sc.kv.stats.ops.put.attempt === 0, "denied assignment performs no KV writes");
+    return { notion: net2.requests - before, kvReads: sc.kv.stats.ops.get.attempt, kvWrites: sc.kv.stats.ops.put.attempt };
+  }, { faults: { put: (key) => (key === metadataKey && failMetadata) || (key === "ntlidx" && failIndex) } });
+}
+
+const meeting = { title: "Rapat Uji", date: "2027-02-10", time: "19:30", duration: 60, platform: "offline",
+  location: "Ruang Uji", division: "media", by: picA.email, byName: picA.name, attendees: [volA.email] };
+for (const existing of [false, true]) {
+  await run("creation-partial-" + (existing ? "existing-meeting" : "new-meeting"), { "meet:fixture": meeting }, async (sc, ck2) => {
+    const before = net2.created.length;
+    const response = await sc.call("POST", existing ? "/api/meetings/fixture/notulensi" : "/api/meetings", {
+      cookie: await sc.as(picA), body: existing ? { action: "create" } :
+        { values: { ...meeting, divisi: "media" } },
+    });
+    const id = response.json?.notulensiId || response.json?.notulensi?.id;
+    ck2(response.status === 503 && response.json?.ok === false && response.json?.partial === true &&
+      response.json?.pageCreated === true && response.json?.metadataSaved === true &&
+      response.json?.indexSaved === false, "Notion creation reported as partial when index write fails", response.status);
+    ck2(id && S.pages.has(hex(id)) && net2.created.length === before + 1, "created page is preserved and identified");
+    if (existing) ck2(sc.kv.json("meet:fixture")?.notulensiId === id, "existing meeting retains created page reference");
+    ck2(!sc.kv.json("notif:" + volA.email)?.length, "incomplete operation sends no app success notification");
+  }, { faults: { put: (key) => key === "ntlidx" } });
+}
+
+const fn = parseFragment(fs.readFileSync(path.join(ROOT, "src/legacy/11-asset-Fn-app-js.js"))).decoded.toString("utf8");
+const clientStart = fn.indexOf("async function ft("), clientEnd = fn.indexOf("async function ha(", clientStart);
+let browserPosts = 0;
+const client = vm.createContext({
+  mc24Api() {}, mc31Gen: 0, qe: Error, sessionStorage: { getItem: () => null },
+  fetch: async () => { browserPosts++; return JR({ ok: false, error: "Partial fixture", partial: true }, 503); },
+});
+vm.runInContext(fn.slice(clientStart, clientEnd), client);
+const rejected = await attempt(() => client.ft("notulensi/fixture", { method: "POST" }));
+ck(!rejected.ok && rejected.status === 503 && rejected.msg === "Partial fixture" && browserPosts === 1,
+  "browser POST rejects partial response with its message and never automatically retries");
 
 globalThis.fetch = baseFetch;
 console.log(`\nunit: ${total - failures}/${total} PASS · scenarios: ${scenarios - scenFail}/${scenarios} PASS`);

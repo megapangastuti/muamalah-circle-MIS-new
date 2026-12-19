@@ -941,6 +941,8 @@ async function Zo(a, e, i, t, n, s, u, o) {
     Number.isNaN(P.getTime()) && se("Format tanggal/jam tidak valid");
     let p = new Date(P.getTime() + Number(f) * 6e4),
       S = { warnings: [] },
+      minutesWrites,
+      meetingLinkSaved = null,
       I = k === "wa" || k === "link" ? _ : "";
     if (k === "zoom") {
       let A = await Ns(e, s, P, p);
@@ -1033,7 +1035,7 @@ Dibuat oleh: ${t.name}`,
         $ && A.properties["Divisi/Event"] && (L["Divisi/Event"] = [$]);
         let X = await n.createPage(Ee, Z(A.properties, L), mc61.blocks);
         S.notulensi = { id: X.id, url: X.url, number: mc61.number || null };
-        await mc62SaveMeta(e, X.id, { // MCFITUR-62: access metadata (chair, invitees, division/project)
+        minutesWrites = await mc62SaveMeta(e, X.id, { // MCFITUR-62: access metadata (chair, invitees, division/project)
           title: g,
           date: c,
           division: Xe(E)?.key || null,
@@ -1042,7 +1044,7 @@ Dibuat oleh: ${t.name}`,
           chairEmail: t.email,
           chairName: t.name,
           attendees: [...(v || []), ...(d.invitees || []).map((w) => w && w.email)],
-        }).catch(() => {});
+        });
         n.clearCache("mc62:list");
       } catch (A) {
         S.warnings.push("Notulensi Notion: " + A.message);
@@ -1051,7 +1053,7 @@ Dibuat oleh: ${t.name}`,
       (S.link = I),
       (S.platform = K[k]),
       S.calendar?.id &&
-        (await U(
+        (meetingLinkSaved = await (minutesWrites ? mc35Put : U)(
           e,
           "meet:" + S.calendar.id,
           {
@@ -1076,8 +1078,10 @@ Dibuat oleh: ${t.name}`,
             invitees: (d.invitees || []).slice(0, 80),
           },
           400 * 86400,
-        ).catch(() => {})),
-      v.length &&
+        ).catch(() => !1)),
+      minutesWrites && (!minutesWrites.indexSaved || meetingLinkSaved === !1) &&
+        Object.assign(S, mc62Incomplete({ ...minutesWrites, meetingLinkSaved, pageCreated: !0 })),
+      !S.partial && v.length &&
         (await Q(e, v, {
           __mailed: !0,
           kind: "rapat",
@@ -1092,7 +1096,7 @@ Dibuat oleh: ${t.name}`,
           exclude: t.email,
         }).catch(() => {})),
       mcPjR && (S.project = await mcPjRapatSave(e, mcPjR, t, { g, c, b, f, k, h, j, I, S, v, K }).catch((A) => (S.warnings.push("Agenda proyek: " + A.message), null))),
-      V(S)
+      V(S, S.partial ? 503 : 200)
     );
   }
   if (r === "calendar" && a.method === "GET") {
