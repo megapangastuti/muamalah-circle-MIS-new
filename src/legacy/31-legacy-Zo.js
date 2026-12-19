@@ -129,10 +129,12 @@ async function Zo(a, e, i, t, n, s, u, o) {
     return V(
       await n.cached(`updates:${d}:${t.divKey || ""}`, 300, async () => {
         let g = new Date(Date.now() - 12096e5).toISOString(),
-          c = [];
-        ("KPSB".includes(d) &&
+          c = [],
+          ntlDiv = "KB".includes(d) ? null : Fe[t.divKey]?.notulensi; // MCFITUR-63: own division only (cache key = level + division)
+        (("KB".includes(d) || ("PS".includes(d) && ntlDiv)) &&
           c.push({
             ds: Ee,
+            only: ntlDiv ? { property: "Divisi/Event", multi_select: { contains: ntlDiv } } : null,
             type: "Notulensi",
             ico: "\u{1F4D2}",
             href: (f) => "#/notulensi?id=" + f.id.replace(/-/g, ""), // MCFITUR-62: open in the website popup
@@ -174,7 +176,9 @@ async function Zo(a, e, i, t, n, s, u, o) {
             c.map(async (f) => {
               try {
                 let { results: k } = await n.query(f.ds, {
-                  filter: { timestamp: "created_time", created_time: { on_or_after: g } },
+                  filter: f.only
+                    ? { and: [{ timestamp: "created_time", created_time: { on_or_after: g } }, f.only] }
+                    : { timestamp: "created_time", created_time: { on_or_after: g } },
                   sorts: [{ timestamp: "created_time", direction: "descending" }],
                   pageSize: 8,
                 });
@@ -201,6 +205,9 @@ async function Zo(a, e, i, t, n, s, u, o) {
   }
   if (r === "db" && m && !l && a.method === "GET") {
     let d = await Xt(n, m);
+    // MCFITUR-63: PIC/Staff get the column options of Notulensi Rapat (meeting form), never its rows
+    if (x(d.id) === x(Ee) && !mc62IsAll(t) && "PS".includes(Wa(t)))
+      return V({ id: d.id, title: Oe(d.title), schema: He(d), rows: [], next_cursor: null, canWrite: !1, canEdit: !1, note: "Notulensi dibaca di menu Notulensi." });
     await an(t, n, d.id, "data_source");
     let g = He(d);
     if (i.searchParams.get("schema") === "1")

@@ -107,8 +107,8 @@ var nn = "2025-09-03",
       title: "Notulensi Rapat",
       icon: "\u{1F4D2}",
       ds: "42a66c05-68f8-814f-a840-000b0b87f646",
-      roles: "KPSB",
-      write: "KP",
+      roles: "KB", // MCFITUR-63: PIC and Staff read notulensi in the Notulensi menu (per-notulensi access check)
+      write: "K",
     },
     {
       group: "Manajemen Komunitas",

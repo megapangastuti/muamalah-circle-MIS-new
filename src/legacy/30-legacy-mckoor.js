@@ -255,6 +255,7 @@ async function Wo(a, e) {
 }
 async function Ho(a, e, i) {
   await an(a, e, i, "page");
+  await mc63NoBypass(a, e, i, "page"); // MCFITUR-63
   let t = "",
     n = null,
     s = `https://www.notion.so/${x(i).replace(/-/g, "")}`;

@@ -1,0 +1,41 @@
+{
+ "note": "MCFITUR-63 AP-B proposal: 2 new call sites. Identity from --emit on candidate Fn 50a50291f443715fea46417dc15b3ec08992c42259d13ca0450723ed22157554. Owner approval 2026-12-20; applied to alat-uji/rec01/proposal-d-callsites.json.",
+ "sites": [
+  {
+   "kind": "T",
+   "owner": "mc63Kelola>i",
+   "guard": "a=(await ",
+   "expression": "T(\"notulensi/kategori\",{method:\"POST\",body:l})",
+   "method": "POST",
+   "endpoint": "\"notulensi/kategori\"",
+   "sha256": "9b51885b1e270cdd7bf9be13bb767f5abcbd71b85a1f9faf4b4b5d1cce520d44",
+   "feature": "MCFITUR-63 Notulensi proyek, kategori, filter",
+   "introducedBy": "feature/mcfitur-63-notulensi-proyek (belum di-commit)",
+   "purpose": "tambah / ganti nama / hapus kategori tambahan",
+   "trigger": "klik Tambah, Simpan, atau Hapus di Kelola kategori (tombol hanya untuk Koordinator)",
+   "execution": "sekali per klik/pilihan; tanpa retry; kegagalan ditampilkan",
+   "timerLifecycle": "tanpa timer",
+   "resources": "1 Worker request; KV ntlcat 1 baca + 1 tulis (hanya saat Koordinator mengubah). Perkiraan.",
+   "securityNote": "server: Koordinator saja (403 untuk peran lain); kategori hanya label, tidak mengubah hak akses",
+   "approval": "PENDING"
+  },
+  {
+   "kind": "T",
+   "owner": "mc63CatBox>onchange",
+   "guard": "const l=await ",
+   "expression": "T(\"notulensi/\"+e,{method:\"POST\",body:{action:\"kategori\",category:s.value}})",
+   "method": "POST",
+   "endpoint": "\"notulensi/\"+e",
+   "sha256": "0c1e696ee753327fe161db507d727ce65c16335c1e20f2db2e9f9c9aab601895",
+   "feature": "MCFITUR-63 Notulensi proyek, kategori, filter",
+   "introducedBy": "feature/mcfitur-63-notulensi-proyek (belum di-commit)",
+   "purpose": "memilih kategori satu notulensi",
+   "trigger": "pilihan Kategori diubah di pop-up notulensi",
+   "execution": "sekali per klik/pilihan; tanpa retry; kegagalan ditampilkan",
+   "timerLifecycle": "tanpa timer",
+   "resources": "1 Worker request; Notion 1 getPage; KV ntl:<id> + ntlcat baca, ntl:<id> + ntlidx tulis. Perkiraan.",
+   "securityNote": "server: hanya yang punya hak Atur notulen (ketua rapat, PIC divisi, pimpinan proyek, Koordinator); kategori hanya label",
+   "approval": "PENDING"
+  }
+ ]
+}
