@@ -116,13 +116,12 @@ await run("today-checkout-unchanged", async (sc, ck) => {
   ck(r.status === 200 && me?.tout && !("toutOn" in me), "same-day check-out works as before (no toutOn)");
 });
 
-// ---- POST checkin: in-app reminder only.
-await run("checkin-reminder-in-app", async (sc, ck) => {
+// ---- POST checkin: no bell reminder to oneself since MCFITUR-65 (the on-screen message stays).
+await run("checkin-no-self-reminder", async (sc, ck) => {
   const r = await sc.call("POST", "/api/checkin", { cookie: await sc.as(staff), body: { rencanaList: ["Menulis laporan"], target: "", pertanyaan: "" } });
   ck(r.status === 200 && r.json.ok === true, "check-in accepted", r.status);
   const mine = notifs(sc.kv, staff);
-  ck(mine.length === 1 && /check-out/i.test(mine[0].title) && /21\.00/.test(mine[0].body) && mine[0].link === "#/" && mine[0].kind === "checkin" && mine[0].read === false,
-    "exactly one reminder in the member's own notification list", JSON.stringify(mine));
+  ck(mine.length === 0, "no check-out reminder in the member's own notification list (removed by MCFITUR-65)", JSON.stringify(mine));
 });
 await run("checkin-reminder-no-push-to-self", async (sc, ck) => {
   const sub = await F.pushSub(0);

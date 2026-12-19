@@ -1,0 +1,23 @@
+{
+  "note": "APPROVED by the owner 2026-12-20 and applied to alat-uji/rec01/proposal-d-callsites.json (approval reference recorded there). This file keeps the proposal as reviewed.",
+  "candidateFn": "d8fbd38425ea780f0c008227cafa42065e4414146ec8b9ba30bf2374bb2fcd71",
+  "replaces": "26cb4de6fbcf303f7c0ab3896de10e6b95c79370dba7aab77c24ba1c0b302fa7",
+  "entry": {
+    "kind": "T",
+    "sha256": "6e823ff846d8c4c689f0d3bdb8c628bd86af2324246fd8ac056106f36687cea1",
+    "owner": "mc59After",
+    "method": "POST",
+    "endpoint": "`konten/${N(id)}/assign`",
+    "guard": "const j=await ",
+    "expression": "T(`konten/${N(id)}/assign`,{method:\"POST\",body:{emails:now,base:st.base,again}})",
+    "feature": "MCFITUR-59 Kalender & Konten Sosmed",
+    "introducedBy": "MCFITUR-65 (belum di-commit)",
+    "purpose": "simpan penugasan konten (penggantian penuh, dengan base) + notifikasi orang baru dan orang yang dilepas lalu dicentang lagi (again)",
+    "trigger": "setelah simpan form konten, bila pilihan berubah atau ada nama yang dilepas lalu dicentang lagi",
+    "execution": "sekali per simpan; tanpa retry; 409 bila Assignee berubah sejak form dibuka; kegagalan ditampilkan",
+    "timerLifecycle": "tanpa timer",
+    "resources": "1 Worker request; Notion 1 getPage + 1 updatePage (+ listUsers cache 600 s bila ada anggota tanpa Akun Notion); KV notif per penerima baru. Perkiraan, tidak diukur di produksi.",
+    "securityNote": "server: mc59CanAssign (mcAclOk + Koordinator / PIC Media), baris harus milik data source Content, target hanya PIC/Staff aktif Media",
+    "approval": ""
+  }
+}
