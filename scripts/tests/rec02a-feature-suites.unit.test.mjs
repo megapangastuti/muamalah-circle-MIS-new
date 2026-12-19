@@ -12,10 +12,11 @@ const quiet = () => {};
 const ok = () => ({ status: 0, signal: null });
 const run = (suites, o = {}) => runSuites(suites, { root: '/repo', exists: () => true, spawn: ok, log: quiet, ...o });
 
-test('inventory: the 22 approved suites, explicit, unique, present in the repository', () => {
-  assert.equal(SUITES.length, 22);
-  assert.equal(new Set(SUITES).size, 22);
+test('inventory: the 23 approved suites, explicit, unique, present in the repository', () => {
+  assert.equal(SUITES.length, 23);
+  assert.equal(new Set(SUITES).size, 23);
   assert.ok(SUITES.includes('alat-uji/sec05/test-access-list-fail-closed.mjs'));
+  assert.ok(SUITES.includes('alat-uji/sec06/test-access-list-freshness.mjs'));
   assert.ok(SUITES.includes('alat-uji/mcfitur61/test-format-notulensi.mjs'));
   assert.ok(SUITES.includes('alat-uji/mcfitur62/test-notulensi-web.mjs'));
   assert.ok(Object.isFrozen(SUITES));

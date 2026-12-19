@@ -378,7 +378,7 @@ async function Fo(a, e, i) {
   let m = await en(a, e);
   if (!m) return V({ error: "Silakan masuk terlebih dahulu" }, 401);
   if (a.method !== "GET" && a.headers.get("X-MC") !== "1") return V({ error: "Permintaan tidak valid" }, 400);
-  let l = await Ei(m, e, () => ke(o), Xe);
+  let l = await mcAclUser(a, e, m, (age) => ke(o, age), Xe, n);
   if (!l)
     return V({ error: "Akun Anda sudah tidak aktif. Hubungi Koordinator." }, 401, {
       "Set-Cookie": Ma(Qt, "", { maxAge: 0, secure: u }),
