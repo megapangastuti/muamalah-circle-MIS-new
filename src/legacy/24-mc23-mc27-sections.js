@@ -72,21 +72,19 @@ async function mc26Team(a, e) {
     .sort((x, y) => mc26Lv(x.l) - mc26Lv(y.l) || mc26DivIx(x.d) - mc26DivIx(y.d) || !!y.p - !!x.p || x.n.localeCompare(y.n))
     .slice(0, 150);
 }
-function mc26St(p) {
+function mc26St(p, todayWib) {
   if (["berjalan", "segera", "selesai"].includes(p.lpStatus)) return p.lpStatus;
   if (/selesai/i.test(p.status || "")) return "selesai";
   if (/tunda/i.test(p.status || "")) return "segera";
-  let td = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
-  return p.start && String(p.start).slice(0, 10) > td ? "segera" : "berjalan";
+  return p.start && String(p.start).slice(0, 10) > todayWib ? "segera" : "berjalan";
 }
-async function mc26Proj(a) {
-  let cur = (await M(a, "lp_proj", { items: [] })).items || [],
-    O = { berjalan: 0, segera: 1, selesai: 2 };
-  return (await Fr(a))
+function projectLandingItems(projects, overrides, todayWib) {
+  const statusOrder = { berjalan: 0, segera: 1, selesai: 2 };
+  return projects
     .filter((p) => p && !p.deletedAt && p.name && p.lpShow !== !1 && !/batal|arsip/i.test(p.status || ""))
     .map((p) => {
-      let o = cur.find((x) => x.key === "web:" + p.id) || {},
-        st = mc26St(p);
+      let o = overrides.find((x) => x.key === "web:" + p.id) || {},
+        st = mc26St(p, todayWib);
       return {
         id: p.id,
         title: fe(o.title || p.name, 80),
@@ -101,8 +99,14 @@ async function mc26Proj(a) {
         team: (p.members || []).length,
       };
     })
-    .sort((x, y) => O[x.status] - O[y.status] || String(y.start).localeCompare(String(x.start)))
+    .sort((x, y) => statusOrder[x.status] - statusOrder[y.status] || String(y.start).localeCompare(String(x.start)))
     .slice(0, 40);
+}
+async function mc26Proj(a) {
+  const overrides = (await M(a, "lp_proj", { items: [] })).items || [];
+  const projects = await Fr(a);
+  const todayWib = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+  return projectLandingItems(projects, overrides, todayWib);
 }
 async function mc26LpSet(e, p, k) {
   k = k || {};
