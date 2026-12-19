@@ -2531,3 +2531,9 @@ Status: **Ready for Review** (lokal, belum commit). Branch `feature/mcfitur-61-f
 - Kebijakan berbasis risiko mulai berlaku setelah PR dokumentasi ini di-merge. Sampai saat itu, review independen dan izin merge eksplisit menurut kebijakan sebelumnya tetap wajib. Sakelar auto-merge berlaku untuk seluruh repo. Kebijakan tim membatasi pemakaiannya pada PR risiko rendah ke `development` yang dikonfirmasi manusia berwenang. Promosi ke `main` dan rilis produksi tetap manual dengan persetujuan masing-masing.
 
 Baseline regresi dan pemulihan aturan GitHub telah diverifikasi. Penutupan kolaborasi menunggu review serta merge PR dokumentasi. Verifikasi versi Cloudflare, referensi rollback, dan UAT adalah syarat rilis terpisah. Setelah disetujui, audit SEC-06 dengan data sintetis mendahului pilot baca-saja `PublishedProjects.list`. ARCH-03A dan MCFITUR-42B tetap terpisah.
+
+## Keputusan arsitektur — Workers Free dan target D1
+
+PR #101 mengintegrasikan ringkasan publik asesmen ke `development` pada `9998640`. Phase 0 tetap stabil dan asesmen sintetis SEC-06 selesai pada baseline `5837832`. Bukti rinci keamanan tetap lokal.
+
+D1 dipilih sebagai target relasional bertahap pada Cloudflare Workers Free. Notion dan KV tetap memiliki data produksinya hingga cutover per kelompok disetujui. Roadmap Phase 0–10, model kuota dan rancangan migrasi tersedia dalam [paket modernisasi](assessments/codebase-modernization/08-IMPLEMENTATION-ROADMAP.md). Keputusan ini tidak mencakup perubahan source, pembuatan database, migrasi data, atau deployment. ARCH-03A dan MCFITUR-42B masih ditunda.
