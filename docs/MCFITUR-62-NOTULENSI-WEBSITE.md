@@ -173,3 +173,5 @@ Respons yang berhasil tetap HTTP 200 dengan payload sebelumnya. Jika penyimpanan
 - Frontend menggunakan jalur error HTTP yang sudah ada. POST tidak diulang otomatis. Pesan parsial meminta pengguna memuat ulang dan menghindari pembuatan ulang.
 
 Verifikasi sintetis memakai suite MCFITUR-61 dan MCFITUR-62. Rollback kode memakai versi Worker sebelumnya dengan format data KV yang sama. Periksa tautan dan indeks untuk halaman yang sudah dibuat sebelum melakukan koreksi data tersendiri.
+
+> Lanjutan (20 Des 2026): hak lihat, notulensi proyek, kategori, dan filter diperbarui di `docs/MCFITUR-63-NOTULENSI-PROYEK.md`.
