@@ -77,23 +77,6 @@ async function dr(a, { dryRun: e = !1, force: i = !1 } = {}) {
     }
   } catch {}
   try {
-    let { results: h } = { results: [] };
-    for (let j of h.map(J)) {
-      let v = j.props["Tanggal Kajian"]?.start,
-        E = w(v);
-      if (!(!E || E === "late" || j.props["Status Pelaksanaan"] === "Done"))
-        for (let _ of ["Admin Zoom", "Livestreamer", "Operator OBS"])
-          for (let K of j.props[_] || [])
-            l(c(K), K.name, E, {
-              key: j.id + _,
-              title: `\u{1F39B}\uFE0F Piket ${_}: ${j.title}`,
-              meta: `${E === "today" ? "Hari ini" : "3 hari lagi (" + v.slice(0, 10) + ")"}${y(v) ? " \xB7 " + y(v) : ""}${j.props.Pemateri ? " \xB7 Pemateri " + j.props.Pemateri : ""}`,
-              warn: E === "today",
-              at: v,
-            });
-    }
-  } catch {}
-  try {
     let { results: h } = await t.query(Ce, { all: !0 });
     for (let j of h.map(J)) {
       let v = j.props.Tanggal?.start,
