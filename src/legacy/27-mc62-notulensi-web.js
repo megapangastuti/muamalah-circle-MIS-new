@@ -19,10 +19,8 @@ var MC62_MAX_ROWS = 60,
 var mc62Low = (s) => String(s || "").trim().toLowerCase(),
   mc62Id = (s) => String(s || "").replace(/-/g, "").toLowerCase(),
   mc62Str = (s, n) => String(s == null ? "" : s).slice(0, n);
-// Access metadata written when a notulensi is created (fragments 27 and 31). Best effort: a failed write leaves the
-// notulensi readable by division / Koordinator rules, and the chair can be re-established by a Koordinator.
+// Access metadata written when a notulensi is created (fragments 27 and 31).
 async function mc62SaveMeta(e, pageId, m) {
-  if (!pageId) return;
   let meta = {
     v: 1,
     title: mc62Str(m.title, 200),
@@ -34,8 +32,24 @@ async function mc62SaveMeta(e, pageId, m) {
     attendees: [...new Set((m.attendees || []).map(mc62Low).filter(Boolean))].slice(0, MC62_MAX_PEOPLE),
     notulen: [],
   };
-  await U(e, "ntl:" + mc62Id(pageId), [meta]);
-  await mc62IndexPut(e, mc62Id(pageId), meta);
+  return mc62WriteMeta(e, mc62Id(pageId), meta);
+}
+async function mc62WriteMeta(e, id, meta) {
+  let metadataSaved = !!id && await mc35Put(e, "ntl:" + id, [meta]);
+  return { metadataSaved, indexSaved: metadataSaved && await mc62IndexPut(e, id, meta) };
+}
+function mc62Incomplete(result) {
+  let partial = !!(result.pageCreated || result.metadataSaved);
+  return {
+    ok: !1,
+    partial,
+    error: result.pageCreated
+      ? "Halaman notulensi sudah dibuat, tetapi akses, daftar, atau tautan rapat belum lengkap. Jangan buat ulang. Muat ulang dan hubungi Koordinator bila diperlukan."
+      : partial
+        ? "Penugasan notulen sudah tersimpan, tetapi daftar notulensi belum diperbarui. Jangan kirim ulang. Muat ulang dan hubungi Koordinator bila diperlukan."
+        : "Penugasan notulen belum dapat dikonfirmasi. Daftar belum diperbarui. Muat ulang untuk memeriksa sebelum mencoba lagi.",
+    ...result,
+  };
 }
 // Listing index "ntlidx": [{ id, p: project, a: [chair, notulen, attendees] }], newest last, max MC62_INDEX_MAX entries.
 // Derived data only (the per-page "ntl:<id>" record stays authoritative for access checks). A failed or unreadable
@@ -49,11 +63,11 @@ function mc62IndexEntry(id, meta) {
   };
 }
 async function mc62IndexPut(e, id, meta) {
-  if (!e.MC_KV) return;
+  if (!e.MC_KV) return !1;
   let got = await mc35ReadList(e, "ntlidx"); // existing observable list read: failed get / bad JSON / bad shape → ok false
-  if (!got.ok) return;
+  if (!got.ok) return !1;
   let list = [...got.v.filter((x) => x && x.id !== id), mc62IndexEntry(id, meta)].slice(-MC62_INDEX_MAX);
-  await U(e, "ntlidx", list);
+  return mc35Put(e, "ntlidx", list);
 }
 // "ntl:<id>" holds a one-element list [meta] so the existing observable list read (mc35ReadList) can tell a missing
 // record from a failed read. Strict on the write paths: a KV failure must not be mistaken for "no metadata" (that
@@ -371,8 +385,8 @@ async function mc62Assign(e, t, n, id, body, r) {
     },
     added = emails.filter((x) => !(meta.notulen || []).includes(x));
   meta.notulen = emails;
-  await U(e, "ntl:" + id, [meta]);
-  await mc62IndexPut(e, id, meta);
+  let result = await mc62WriteMeta(e, id, meta);
+  if (!result.indexSaved) r.json(mc62Incomplete({ ...result, ...(result.metadataSaved ? { notulen: emails } : {}), notified: 0 }), 503);
   added.length &&
     (await Q(e, added, {
       kind: "info",

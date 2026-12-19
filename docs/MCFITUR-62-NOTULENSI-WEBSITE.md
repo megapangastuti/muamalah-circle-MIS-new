@@ -163,3 +163,13 @@ Isi persetujuan:
 - AP-A: digest aset tampilan baru (Fn) `a8bd22dc28e5…` (1.322.197 byte).
 - AP-B: call site `GET "notulensi/"+e+"/calon"` baru, dan call site POST notulen yang teksnya berubah.
 - AP-C: pin esbuild production `1b89de93c5fe…`/1.517.973 dan experimental `15954e167de6…`/1.445.189.
+
+## DI-01 — hasil penyimpanan KV
+
+Respons yang berhasil tetap HTTP 200 dengan payload sebelumnya. Jika penyimpanan metadata akses, indeks daftar, atau tautan rapat yang dibutuhkan tidak terkonfirmasi, server mengembalikan HTTP 503 dengan `ok: false`, pesan, dan `partial`. `metadataSaved`, `indexSaved`, dan `meetingLinkSaved` (bila relevan) menyatakan bagian yang terkonfirmasi. `indexSaved: false` juga mencakup indeks yang tidak dicoba sesudah kegagalan metadata. `meetingLinkSaved: null` berarti operasi tidak memiliki tautan Calendar untuk ditulis.
+
+- Penunjukan notulen menghentikan pembaruan indeks jika metadata tidak terkonfirmasi. Jika metadata terkonfirmasi dan indeks gagal, respons parsial membawa daftar penugasan yang tersimpan. Notifikasi penunjukan hanya dikirim bila kedua bagian selesai.
+- Pembuatan notulensi mempertahankan ID halaman dan informasi rapat yang sudah dibuat. Server masih mencoba menyimpan tautan ke halaman yang sudah ada untuk membantu pelacakan. Undangan atau pengumuman sukses in-app untuk pembuatan rapat tidak dikirim pada hasil parsial. Event atau undangan yang sudah dibuat oleh penyedia sebelum hasil KV diketahui tetap tercatat.
+- Frontend menggunakan jalur error HTTP yang sudah ada. POST tidak diulang otomatis. Pesan parsial meminta pengguna memuat ulang dan menghindari pembuatan ulang.
+
+Verifikasi sintetis memakai suite MCFITUR-61 dan MCFITUR-62. Rollback kode memakai versi Worker sebelumnya dengan format data KV yang sama. Periksa tautan dan indeks untuk halaman yang sudah dibuat sebelum melakukan koreksi data tersendiri.
