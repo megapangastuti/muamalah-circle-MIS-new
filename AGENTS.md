@@ -63,10 +63,11 @@ Do not silently override existing business requirements.
 
 The following technology decisions are mandatory unless explicitly changed by the developer:
 
-- Cloudflare Workers remains the primary backend runtime.
-- Notion remains the primary database and source of truth for existing Notion-managed business data.
-- Cloudflare KV remains available for caching, sessions, configuration, and existing legacy data.
-- Cloudflare Workers Static Assets may be used to serve frontend assets.
+- Cloudflare Workers remains the backend runtime. Workers Free is the operating cost target.
+- Cloudflare D1 is the selected relational database for staged migration. Start with one database.
+- Notion remains the current production source of truth for existing Notion-managed data until an approved cutover for its entity group.
+- Existing KV remains available for caching, sessions, configuration, and temporary legacy compatibility. Evaluate persistent KV business data for staged migration to D1.
+- Preserve vanilla HTML, CSS, and JavaScript and the Cloudflare Workers Static Assets direction. Preserve existing routes, authentication boundaries, and the current release workflow until a change is approved.
 - Google OAuth integration must be preserved.
 - Google Drive integration must be preserved.
 - Google Calendar integration must be preserved.
@@ -77,7 +78,6 @@ The following technology decisions are mandatory unless explicitly changed by th
 
 Do not:
 
-- Introduce Cloudflare D1.
 - Introduce PostgreSQL.
 - Introduce MySQL.
 - Introduce MongoDB.
@@ -92,7 +92,14 @@ Do not:
 - Introduce paid services or upgrade existing service plans without approval.
 - Introduce additional Cloudflare infrastructure products without approval.
 
-The preferred architecture is an incremental modular monolith running within the existing Cloudflare Workers ecosystem.
+The target architecture is an incremental modular monolith with explicit frontend, backend, and repository boundaries on Cloudflare Workers. Separate source boundaries first. Consider separate deployments only with demonstrated and approved benefits.
+
+### Staged Cloudflare D1 Policy
+
+- D1 selection authorizes architecture planning. Local implementation, remote database creation or bindings, production data export or backfill, read cutover, write cutover, and legacy cleanup each require approval for their scope.
+- Begin with Wrangler local development, synthetic fixtures, versioned SQL migrations, and repository contract tests. Use approved public fields for the first read-only pilot.
+- Assign one authoritative writer to each entity group. Reconcile stable IDs, references, counts, and values before cutover. Exercise quota and recovery gates and preserve writes accepted after cutover before rollback.
+- D1 transactions cover D1 operations. Coordinate Notion and KV operations with explicit checkpoints and recovery. Store attachment references and metadata, with binaries in the approved existing provider.
 
 Do not introduce unnecessary infrastructure or architectural complexity.
 
@@ -189,7 +196,7 @@ Any intentional behavior change requires explicit approval.
 
 ## 7. Data Integrity Rules
 
-Notion remains the primary database.
+Notion remains authoritative for its existing production data. Change ownership of an entity group only through an explicitly approved staged cutover. Existing KV business data retains its current ownership until its own approved cutover.
 
 ### Notion Data
 
@@ -228,7 +235,7 @@ Preserve:
 - Existing session compatibility.
 - Existing configuration values.
 
-Do not automatically migrate existing KV data to Notion.
+Evaluate persistent KV business data for D1 per entity group. Use an approved, idempotent backfill with reconciliation and recovery evidence.
 
 Do not delete or overwrite existing KV records without understanding their purpose and obtaining approval when necessary.
 
@@ -492,7 +499,7 @@ Do not reduce Worker requests by introducing disproportionately high KV read or 
 
 ## 13. Notion API Optimization
 
-Notion remains the primary database.
+Apply this guidance to Notion-managed data during coexistence and after migration for entities that remain in Notion.
 
 Centralize Notion API communication incrementally.
 
