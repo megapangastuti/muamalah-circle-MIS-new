@@ -1,8 +1,8 @@
 {
- "note": "ACTIVE reviewed call-site manifest (MCFITUR-62c, 60 entries). Entries 1–46 are the REC-02B manifest (entries 1–45 = REC-02A manifest: entries 1–44 = REC-01 manifest, owner authorization REC-01 AP-02, 2026-12-15; entry 45 = REC-02A AP-B, 2026-12-15; entry 46 = REC-02B AP-B, 2026-12-16), unchanged byte for byte. Entry 47 (T PATCH rows/:id in mc58Bind>onchange, PR #68 / MCFITUR-58) was added from docs/rec02d-approvals/AP-B-callsite-proposal.json; its identity was re-derived with --emit from the candidate Fn and its approval was filled from owner authorization REC-02D AP-B (2026-12-16). Entries 1–47 are the REC-02D manifest, unchanged byte for byte. Entries 48–52 (MCFITUR-59, PR #83: two relocated ke>onsubmit saves, upload in mc59Docs, konten/kandidat picker, konten/:id/assign with base) were added from docs/mcfitur59-approvals/AP-B-callsite-proposal.json unchanged except approval, filled from owner authorization MCFITUR-59-AP-B-OWNER-APPROVAL-2026-12-16. Bound to candidate Fn 650ba25d… (MCFITUR-59): any Fn change requires a re-reviewed manifest. Entries 53–59 (MCFITUR-62 notulensi on the website: GET/POST /api/notulensi…) were added from docs/mcfitur62-approvals/AP-B-callsite-proposal.json; identity re-derived with --emit from the candidate Fn; approval from owner authorization MCFITUR-62 AP-B (2026-12-17); entries 1–52 unchanged. MCFITUR-62c (owner authorization 2026-12-17): GET \"notulensi/\"+e+\"/calon\" added and the POST notulen entry re-derived (emails:n -> emails:[...s]) with --emit from candidate Fn a8bd22dc28e5; other entries unchanged.",
+ "note": "ACTIVE reviewed call-site manifest (MCFITUR-64, 62 entries). Entries 1–46 are the REC-02B manifest (entries 1–45 = REC-02A manifest: entries 1–44 = REC-01 manifest, owner authorization REC-01 AP-02, 2026-12-15; entry 45 = REC-02A AP-B, 2026-12-15; entry 46 = REC-02B AP-B, 2026-12-16), unchanged byte for byte. Entry 47 (T PATCH rows/:id in mc58Bind>onchange, PR #68 / MCFITUR-58) was added from docs/rec02d-approvals/AP-B-callsite-proposal.json; its identity was re-derived with --emit from the candidate Fn and its approval was filled from owner authorization REC-02D AP-B (2026-12-16). Entries 1–47 are the REC-02D manifest, unchanged byte for byte. Entries 48–52 (MCFITUR-59, PR #83: two relocated ke>onsubmit saves, upload in mc59Docs, konten/kandidat picker, konten/:id/assign with base) were added from docs/mcfitur59-approvals/AP-B-callsite-proposal.json unchanged except approval, filled from owner authorization MCFITUR-59-AP-B-OWNER-APPROVAL-2026-12-16. Bound to candidate Fn 650ba25d… (MCFITUR-59): any Fn change requires a re-reviewed manifest. Entries 53–59 (MCFITUR-62 notulensi on the website: GET/POST /api/notulensi…) were added from docs/mcfitur62-approvals/AP-B-callsite-proposal.json; identity re-derived with --emit from the candidate Fn; approval from owner authorization MCFITUR-62 AP-B (2026-12-17); entries 1–52 unchanged. MCFITUR-62c (owner authorization 2026-12-17): GET \"notulensi/\"+e+\"/calon\" added and the POST notulen entry re-derived (emails:n -> emails:[...s]) with --emit from candidate Fn a8bd22dc28e5; other entries unchanged. Entries 61–62 (MCFITUR-63: POST notulensi/kategori, POST notulensi/:id action kategori) were added from docs/mcfitur63-approvals/AP-B-callsite-proposal.json unchanged except approval, filled from owner authorization MCFITUR-63 AP-B (2026-12-20); candidate Fn 50a50291f443; entries 1–60 unchanged. MCFITUR-64: no call site added, removed or changed; candidateFn follows owner authorization MCFITUR-64 AP-A (2026-12-20).",
  "reference": "d8b59708417d5a96c2929a80ebd82c4c11c2b489",
  "referenceFn": "1dfa6e814bcac0cfd9488f1bb24a96fe1ac09de14c68ff745c2a65cccfc0581a",
- "candidateFn": "a8bd22dc28e502eb0a846baef8a86bc4fe92827d8dbe7e9b08a9e8a3d24c5733",
+ "candidateFn": "18ef2e46eac8f56bbe6313ac9ae76dd85d15d5697186003164107beb0415d4ed",
  "sites": [
   {
    "kind": "setTimeout",
@@ -1082,6 +1082,42 @@
    "resources": "1 Worker request; Notion 1 getPage + daftar anggota (cache isolate 120 s); KV 2 baca + 2 tulis (ntl:<id>, ntlidx) + notif per notulen baru. Perkiraan.",
    "securityNote": "server: /api/notulensi (fragment 27-mc62): hak lihat = divisi/proyek/peserta undangan/Koordinator/Pembina; hak kelola (tulis, foto, tunjuk notulen) = Koordinator, PIC divisi, pimpinan proyek; tulis juga ketua rapat dan notulen yang ditunjuk; tunjuk juga ketua rapat",
    "approval": "MCFITUR-62-AP-B-OWNER-APPROVAL-2026-12-17; MCFITUR-62c-AP-B-OWNER-APPROVAL-2026-12-17"
+  },
+  {
+   "kind": "T",
+   "owner": "mc63Kelola>i",
+   "guard": "a=(await ",
+   "expression": "T(\"notulensi/kategori\",{method:\"POST\",body:l})",
+   "method": "POST",
+   "endpoint": "\"notulensi/kategori\"",
+   "sha256": "9b51885b1e270cdd7bf9be13bb767f5abcbd71b85a1f9faf4b4b5d1cce520d44",
+   "feature": "MCFITUR-63 Notulensi proyek, kategori, filter",
+   "introducedBy": "feature/mcfitur-63-notulensi-proyek (belum di-commit)",
+   "purpose": "tambah / ganti nama / hapus kategori tambahan",
+   "trigger": "klik Tambah, Simpan, atau Hapus di Kelola kategori (tombol hanya untuk Koordinator)",
+   "execution": "sekali per klik/pilihan; tanpa retry; kegagalan ditampilkan",
+   "timerLifecycle": "tanpa timer",
+   "resources": "1 Worker request; KV ntlcat 1 baca + 1 tulis (hanya saat Koordinator mengubah). Perkiraan.",
+   "securityNote": "server: Koordinator saja (403 untuk peran lain); kategori hanya label, tidak mengubah hak akses",
+   "approval": "MCFITUR-63-AP-B-OWNER-APPROVAL-2026-12-20"
+  },
+  {
+   "kind": "T",
+   "owner": "mc63CatBox>onchange",
+   "guard": "const l=await ",
+   "expression": "T(\"notulensi/\"+e,{method:\"POST\",body:{action:\"kategori\",category:s.value}})",
+   "method": "POST",
+   "endpoint": "\"notulensi/\"+e",
+   "sha256": "0c1e696ee753327fe161db507d727ce65c16335c1e20f2db2e9f9c9aab601895",
+   "feature": "MCFITUR-63 Notulensi proyek, kategori, filter",
+   "introducedBy": "feature/mcfitur-63-notulensi-proyek (belum di-commit)",
+   "purpose": "memilih kategori satu notulensi",
+   "trigger": "pilihan Kategori diubah di pop-up notulensi",
+   "execution": "sekali per klik/pilihan; tanpa retry; kegagalan ditampilkan",
+   "timerLifecycle": "tanpa timer",
+   "resources": "1 Worker request; Notion 1 getPage; KV ntl:<id> + ntlcat baca, ntl:<id> + ntlidx tulis. Perkiraan.",
+   "securityNote": "server: hanya yang punya hak Atur notulen (ketua rapat, PIC divisi, pimpinan proyek, Koordinator); kategori hanya label",
+   "approval": "MCFITUR-63-AP-B-OWNER-APPROVAL-2026-12-20"
   }
  ]
 }

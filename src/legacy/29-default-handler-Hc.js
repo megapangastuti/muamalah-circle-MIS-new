@@ -530,7 +530,7 @@ async function Fo(a, e, i) {
   if (y === "sambutan" && a.method === "GET") return V(await mcSGet(e, o));
   if (y === "dashboard") return V(await o.cached("dash:" + f.email, 45, () => Wo(f, o)));
   if (y === "page" && d && g === "blocks" && c && a.method === "GET")
-    return (await an(f, o, d, "page"), V({ blocks: await Re(o, c) }));
+    return (await an(f, o, d, "page"), await mc63NoBypass(f, o, c, "block"), V({ blocks: await Re(o, c) })); // MCFITUR-63
   if (y === "page" && d && a.method === "GET") return Ho(f, o, d);
   let k = await Zo(a, e, t, f, o, r, s, w);
   if (a.method !== "GET" && k.status < 400) {
