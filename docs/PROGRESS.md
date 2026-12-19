@@ -2550,5 +2550,5 @@ D1 dipilih sebagai target relasional bertahap pada Cloudflare Workers Free. Noti
 
 - Branch `fix/menu-konten-divisi-media` dari `8d39796` (MCFITUR-63). Belum di-deploy.
 - Untuk Koordinator, menu `#/konten` hanya tampil di submenu Divisi Media. PIC dan Staff Media tidak berubah.
-- Tes menu 11/11 dan 7/7 mutan; 22/22 suite wajib dan tes unit lulus. `verify-all`: 8 PASS, 7 FAIL, daftar kegagalan sama persis dengan `8d39796`; Track A 11/11. AP-A (digest Fn) disetujui pengguna dan diterapkan.
+- Tes menu 11/11 dan 7/7 mutan; 22/22 suite wajib dan tes unit lulus. `verify-all`: 8 PASS, 7 FAIL, daftar kegagalan sama persis dengan `8d39796`; Track A 11/11. AP-A (digest Fn) dan AP-B (pin esbuild) disetujui pengguna dan diterapkan. PR #111 ke `development`.
 - Artefak `4655e9829c5f8d7f47d7f1080db4016798726d8d7682c47d4a42269e342eea82` (1.530.733 byte). Rincian: `docs/MCFITUR-64-MENU-KONTEN-DIVISI-MEDIA.md`.

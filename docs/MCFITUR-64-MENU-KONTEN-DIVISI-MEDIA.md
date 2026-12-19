@@ -1,6 +1,6 @@
 # MCFITUR-64 — Menu Kalender & Konten Sosmed di submenu Divisi Media
 
-Status: **Ready for Testing** (belum di-deploy). Branch `fix/menu-konten-divisi-media`, berbasis `8d39796` (MCFITUR-63, PR #110 masih terbuka).
+Status: **Ready for Testing** (belum di-deploy). Branch `fix/menu-konten-divisi-media`, berbasis `8d39796` (MCFITUR-63), lalu digabung dengan `development` `d23f995`. PR #111.
 Menu terkait: `#/konten` [MC-U07], submenu Divisi Media [MC-D04].
 
 ## Keputusan pengguna (20 Des 2026)
@@ -27,7 +27,7 @@ Menu terkait: `#/konten` [MC-U07], submenu Divisi Media [MC-D04].
 | Kode | Isi |
 | --- | --- |
 | AP-A (disetujui dan diterapkan 20 Des 2026) | `reviewedAssets.Fn` dan `candidateFn`: `50a50291f443715fea46417dc15b3ec08992c42259d13ca0450723ed22157554` → `18ef2e46eac8f56bbe6313ac9ae76dd85d15d5697186003164107beb0415d4ed` (1.329.437 byte) |
-| AP-B (belum) | Pin esbuild, dihitung setelah MCFITUR-63 selesai |
+| AP-B (disetujui dan diterapkan 20 Des 2026) | Pin esbuild: produksi `4655e982…` (1.530.733 byte), eksperimen `a97105144b11d325c92ce96a454caa38cea06497a58ab19e9dcb521d491a7112` (1.456.171 byte). Cara hitung yang sama menghasilkan nilai CI untuk MCFITUR-63 |
 
 ## Rollback
 
