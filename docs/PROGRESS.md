@@ -2555,3 +2555,10 @@ D1 dipilih sebagai target relasional bertahap pada Cloudflare Workers Free. Noti
 - Hak lihat sesuai matriks yang disetujui pengguna, jalur Pusat Data notulensi ditutup untuk PIC/Staf, serta kategori, filter, dan pengurutan ditambahkan.
 - Suite mcfitur62 110/110 unit, 14/14 skenario, 35/35 mutan; 22/22 suite wajib dan tes unit lulus. AP-A dan AP-B disetujui pengguna dan diterapkan. `verify-all`: 8 PASS, 7 FAIL, daftar kegagalan sama persis dengan baseline Mac; Track A 11/11, call site 44/0.
 - Artefak `3f50f0462270f224b4d3bd27180e3174d138ee7aa0d3f403d8445e6e6160be07` (1.530.425 byte). Rincian: `docs/MCFITUR-63-NOTULENSI-PROYEK.md`.
+
+## 20 Desember 2026 — MCFITUR-64, menu Kalender & Konten Sosmed di submenu Divisi Media
+
+- Branch `fix/menu-konten-divisi-media` dari `8d39796` (MCFITUR-63). Belum di-deploy.
+- Untuk Koordinator, menu `#/konten` hanya tampil di submenu Divisi Media. PIC dan Staff Media tidak berubah.
+- Tes menu 11/11 dan 7/7 mutan; 22/22 suite wajib dan tes unit lulus. `verify-all`: 8 PASS, 7 FAIL, daftar kegagalan sama persis dengan `8d39796`; Track A 11/11. AP-A (digest Fn) dan AP-B (pin esbuild) disetujui pengguna dan diterapkan. PR #111 ke `development`.
+- Artefak `4655e9829c5f8d7f47d7f1080db4016798726d8d7682c47d4a42269e342eea82` (1.530.733 byte). Rincian: `docs/MCFITUR-64-MENU-KONTEN-DIVISI-MEDIA.md`.
