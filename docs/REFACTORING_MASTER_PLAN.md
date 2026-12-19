@@ -129,11 +129,10 @@ Cloudflare Workers must remain the primary backend.
 
 ### 4.2 Database
 
-Notion must remain the primary database and organizational data source.
+Notion remains the production source of truth for its existing data until each entity group's approved cutover. Cloudflare D1 is the selected relational target, starting with one database and an isolated read-only pilot. Existing KV serves cache, sessions, configuration, and legacy compatibility. Evaluate persistent KV business data for D1.
 
 Do not introduce or migrate to:
 
-- Cloudflare D1.
 - PostgreSQL.
 - MySQL.
 - MongoDB.
@@ -142,9 +141,7 @@ Do not introduce or migrate to:
 - External relational databases.
 - External NoSQL databases.
 
-Do not recommend a database migration as a prerequisite for performance optimization or clean architecture.
-
-Optimize the existing Notion integration instead.
+Optimize existing Notion and KV access independently of D1. Use the [active modernization roadmap](assessments/codebase-modernization/08-IMPLEMENTATION-ROADMAP.md) for staged approval, parity, quota and recovery gates.
 
 Preserve the existing Notion workspace, database schemas, data source identifiers, property names, and select options.
 
@@ -467,7 +464,7 @@ Do not combine unrelated endpoints into oversized responses merely to reduce req
 
 ### 7.5 Notion API Performance Audit
 
-Notion must remain the primary database.
+Apply these objectives to data groups that remain authoritative in Notion.
 
 Therefore, optimizing Notion access is a critical requirement.
 
@@ -1255,7 +1252,7 @@ The refactoring is successful when:
 - Existing UI and styling remain unchanged.
 - Existing authorization rules remain intact.
 - Existing production data remains safe.
-- Notion remains the primary database.
+- Notion remains authoritative for its existing data groups until an explicitly approved cutover.
 - No new database is introduced.
 - Cloudflare Workers remains the backend.
 - Unnecessary Worker Requests are reduced.
