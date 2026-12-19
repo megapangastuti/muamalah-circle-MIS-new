@@ -1108,26 +1108,41 @@ async function mc57GuestId(e, a, rows, i, em) {
   if (!Array.isArray(us) || us.some((u) => u && x(u.id) === v)) return null; // guests only; unverifiable -> no match
   return v;
 }
-async function ke(a) {
-  return a.cached("access-list", 120, async () => {
-    let { results: e } = await a.query(Pe, { all: !0 });
-    return e
-      .map(J)
-      .map((i) => ({
-        name: i.props.Nama || "",
-        email: le(i.props.Email),
-        notionEmail: le(i.props["Email Notion"]),
-        notionId: (i.props["Akun Notion"] || [])[0]?.id || "",
-        level: i.props.Level || "Staff",
-        divisi: i.props.Divisi || "",
-        roles: i.props["Peran Khusus"] || [],
-        jabatan: i.props.Jabatan || "",
-        active: !!i.props.Aktif,
-        id: i.id,
-        jobdesk: i.props.Jobdesk || "",
-        wa: i.props.WhatsApp || "",
-      }));
-  });
+// SEC-06 (decision 19-12-2026): the isolate cache keeps the access list for 120 s, measured from the START of the Notion
+// read. A caller that passes maxAge (seconds) gets a list at most that old; an older entry is read again. A failed re-read
+// throws and leaves the cached entry in place for plain reads. mcAclAt: list object -> time its read started.
+var mcAclAt = new WeakMap();
+async function ke(a, maxAge = 120) {
+  let c = fr("access-list");
+  if (c && Date.now() - mcAclAt.get(c) <= maxAge * 1e3) return c;
+  let at = Date.now(),
+    epoch = mcAclEpoch,
+    v = await mcAclRead(a),
+    left = 120 - (Date.now() - at) / 1e3,
+    cur = fr("access-list");
+  mcAclAt.set(v, at);
+  // not stored when an access change was made meanwhile, or when a newer read already finished
+  epoch === mcAclEpoch && left > 0 && !(cur && mcAclAt.get(cur) > at) && gr("access-list", v, left);
+  return v;
+}
+async function mcAclRead(a) {
+  let { results: e } = await a.query(Pe, { all: !0 });
+  return e
+    .map(J)
+    .map((i) => ({
+      name: i.props.Nama || "",
+      email: le(i.props.Email),
+      notionEmail: le(i.props["Email Notion"]),
+      notionId: (i.props["Akun Notion"] || [])[0]?.id || "",
+      level: i.props.Level || "Staff",
+      divisi: i.props.Divisi || "",
+      roles: i.props["Peran Khusus"] || [],
+      jabatan: i.props.Jabatan || "",
+      active: !!i.props.Aktif,
+      id: i.id,
+      jobdesk: i.props.Jobdesk || "",
+      wa: i.props.WhatsApp || "",
+    }));
 }
 async function No(a, e, i, t) {
   let n = String(a.ADMIN_EMAILS || "")
