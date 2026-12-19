@@ -46,6 +46,15 @@ const MUTANTS = {
   "list-leaks": ["everyone ||\n          (divLabel", "!0 ||\n          (divLabel"],
   "picker-no-deny": ['L.rights.assign || r.deny("Hanya ketua rapat, PIC divisi, pimpinan proyek, atau Koordinator yang bisa menunjuk notulen");\n  let all', '0 && r.deny("x");\n  let all'],
   "picker-inactive": ["(await ke(n)).filter((g) => g.active && we(g.email))", "(await ke(n)).filter((g) => we(g.email))"],
+  // MCFITUR-63
+  "url-first-hex": ["/([0-9a-f]{32})\\/?$/i", "/([0-9a-f]{32})/i"],
+  "project-link-ignored": ["linked = !meta?.project && !meta?.chair?.email ? await mc63ProjectOf(e, id) : null", "linked = null"],
+  "bypass-open": ["if (mc62IsAll(t)) return;", "return;"],
+  "category-anyone": ['L.rights.assign || r.deny("Hanya ketua rapat, PIC divisi, pimpinan proyek, atau Koordinator yang bisa memilih kategori")', "0"],
+  "category-list-anyone": ['te(t) || r.deny("Hanya Koordinator yang bisa mengatur daftar kategori")', "0"],
+  "category-list-overwrites": ['got.ok || r.json({ ok: !1, error: "Daftar kategori belum bisa dibaca', '0 && r.json({ ok: !1, error: "Daftar kategori belum bisa dibaca'],
+  "category-unknown": ['r.bad("Kategori tidak dikenal. Muat ulang lalu pilih lagi.")', "0"],
+  "reissued-ignored": ["if (!next || next === id) throw x;", "throw x;"],
   "wrong-database": ['mc62Id(page.parent?.data_source_id) === mc62Id(Ee) ||', "!0 ||"],
 };
 
@@ -140,7 +149,7 @@ if (mutant) {
 }
 class HttpError extends Error { constructor(s, m) { super(m); this.status = s; } }
 const kvStore = new Map(), notified = [], projects = new Map();
-let kvFailGet = false;
+let kvFailGet = false, ntSeq = 0;
 const ctx = vm.createContext({
   Ee: EE, ze: HttpError, console,
   te: (u) => u.level === "Koordinator",
@@ -170,6 +179,8 @@ const ctx = vm.createContext({
   Nt: (p, u, isK) => isK(u) || String(p.owner || "").toLowerCase() === u.email,
   mcPjCan: (p, u, r, cap) => ((p.access || {})[u.email] || []).includes(cap),
   Re: async () => [{ type: "paragraph", text: "legacy" }],
+  nt: () => "n" + ++ntSeq,
+  Bo: async (n, id) => (st.pages.has(hex(id)) ? [ctx.x(id), ctx.x(st.pages.get(hex(id)).ds)] : [ctx.x(id)]),
   mr: "https://api.notion.test/v1", nn: "2025-09-03",
 });
 // same contract as fragment 19 mc35ReadList (missing → ok [], failed get / bad JSON / not an array → ok false)
@@ -183,7 +194,7 @@ ctx.mc35ReadList = async (e, k) => {
 };
 const ENV = { NOTION_TOKEN: "offline", MC_KV: { get: async (k) => { if (kvFailGet) throw new Error("kv down"); return kvStore.has(k) ? kvStore.get(k) : null; } } };
 try {
-  vm.runInContext(fs.readFileSync(FRAG61, "utf8") + "\n" + src + "\n;globalThis.__t = { mc62Candidates, mc62Names, mc62SaveMeta, mc62Rights, mc62Sections, mc62List, mc62Read, mc62Save, mc62Assign, mc62Photo, mc62Hash, mc62IndexPut, mc61Blocks };", ctx);
+  vm.runInContext(fs.readFileSync(FRAG61, "utf8") + "\n" + src + "\n;globalThis.__t = { mc62Candidates, mc62Names, mc62SaveMeta, mc62Rights, mc62Sections, mc62List, mc62Read, mc62Save, mc62Assign, mc62Photo, mc62Hash, mc62IndexPut, mc61Blocks, mc63UrlId, mc63NoBypass, mc63EditCats, mc63SetCat };", ctx);
 } catch (er) {
   console.log("FAIL  fragment loads — " + er.message);
   process.exit(1);
@@ -370,6 +381,65 @@ ck((await ids(projMember)) === PPRJ, "list: project member sees the project notu
 ck((await ids(stranger)) === P2, "list: unrelated member sees only their own division", await ids(stranger));
 const lk = (await T.mc62List(ENV, koor, notion)).items.find((i) => i.id === PPRJ);
 ck(lk.project === "pj1" && lk.projectName === "Pesantren Kilat" && (await T.mc62List(ENV, koor, notion)).items.find((i) => i.id === P1).number === "001/UND/MED/MC/I/2027", "list: project name and invitation number shown", JSON.stringify(lk));
+
+// ------------------------------------------------------------------ MCFITUR-63: project notulensi, categories, bypass
+const OLD = "b1".repeat(16), GONE = "b2".repeat(16), NEXT = "b3".repeat(16), KR = "b4".repeat(16);
+const link = (id, title = "Rapat-Panitia-2026-12-17-") => "https://www.notion.so/" + title + id;
+ck(T.mc63UrlId(link(OLD)) === OLD && T.mc63UrlId(link(OLD, "Rapat-Media-")) === OLD && T.mc63UrlId(link(OLD) + "?pvs=4") === OLD && T.mc63UrlId(OLD) === OLD && T.mc63UrlId("") === "", "link: page id taken from the end, also after a title ending with a date", T.mc63UrlId(link(OLD)));
+st.addPage(OLD, { title: "Rapat Panitia \u2014 2026-12-17", labels: [], body: body61([]) });
+st.addPage(GONE, { title: "Rapat Batal \u2014 2026-12-09", labels: [], body: body61([]), trashed: true });
+st.addPage(NEXT, { title: "Rapat Batal \u2014 2026-12-09", labels: [], body: body61([]) });
+st.addPage(KR, { title: "Rapat Inti \u2014 2026-12-20", labels: ["Koordinator"], ket: "No. Undangan: 001/UND/KOOR/MC/XII/2026", body: body61([]) });
+projects.get("pj1").rapat = [{ id: "r1", calId: "cal1", notulensiUrl: link(OLD) }, { id: "r2", calId: "cal2", notulensiUrl: link(GONE) }];
+const asLead = { email: "leader@example.test", name: "Leader", level: "Volunteer", divKey: null };
+const get = (u, id) => attempt(() => T.mc62Read(ENV, u, notion, id, r));
+for (const [u, want, edit, why] of [[koor, true, true, "Koordinator"], [pembina, true, false, "Pembina"], [projMember, true, false, "volunteer in the project"], [asLead, true, true, "project leader"], [stranger, false, false, "member outside the project"], [mediaVol, false, false, "volunteer outside the project"]]) {
+  const x = await get(u, OLD), listed = (await ids(u)).includes(OLD);
+  ck(x.ok === want && listed === want && (want ? x.v.canEdit === edit && x.v.canAssign === edit && x.v.projectName === "Pesantren Kilat" : x.status === 403), `project notulensi without metadata: ${why} → ${want ? "opens" : "denied"}, list and open agree`, JSON.stringify([x.ok, x.status, x.v?.canEdit, listed]));
+}
+const asg = await attempt(() => T.mc62Assign(ENV, asLead, notion, OLD, { emails: ["panitia@example.test"] }, r));
+const oldMeta = JSON.parse(kvStore.get("ntl:" + OLD) || "[{}]")[0];
+ck(asg.ok && oldMeta.project === "pj1" && oldMeta.projectName === "Pesantren Kilat" && (await get(projMember, OLD)).v?.canEdit === true, "project leader appoints a notulen on an older notulensi; the project is recorded", JSON.stringify(oldMeta));
+kvStore.set("meet:cal2", JSON.stringify({ notulensiId: ctx.x(NEXT) }));
+const re1 = await get(projMember, GONE), re2 = await get(stranger, GONE);
+ck(re1.ok === false && re1.status === 403 && re2.status === 403, "recreated notulensi: the access check runs on the valid page", JSON.stringify([re1.status, re2.status]));
+const re3 = await get(koor, GONE);
+ck(re3.ok && re3.v.id === NEXT, "recreated notulensi: the old project link opens the valid page", JSON.stringify(re3.v?.id || re3.msg));
+kvStore.delete("meet:cal2");
+const re4 = await get(koor, GONE);
+ck(!re4.ok && re4.status === 400, "deleted notulensi without a replacement stays closed", re4.status);
+
+// generic page/block routes
+for (const [u, kind, id, want] of [[mediaStaff, "page", P2, 403], [mediaPic, "page", P2, 403], [mediaStaff, "block", P2, 403], [mediaStaff, "block", "cc".repeat(16), 403], [mediaStaff, "page", POTHER, 0], [koor, "page", P2, 0], [pembina, "page", P2, 0]]) {
+  const x = await attempt(() => T.mc63NoBypass(u, notion, id, kind));
+  ck(want ? !x.ok && x.status === want : x.ok, `generic ${kind} route: ${u.name} on ${id === POTHER ? "another page" : id === P2 ? "a notulensi" : "an unresolved block"} → ${want || "allowed"}`, x.status);
+}
+
+// categories
+const cat = (u, b) => attempt(() => T.mc63EditCats(ENV, u, b, r));
+ck((await cat(mediaPic, { action: "add", name: "Evaluasi" })).status === 403 && !kvStore.has("ntlcat"), "category list: only Koordinator may change it");
+const c1 = await cat(koor, { action: "add", name: "  Evaluasi   Event " });
+ck(c1.ok && c1.v.categories[0].name === "Evaluasi Event", "category list: Koordinator adds a category", JSON.stringify(c1.v));
+ck((await cat(koor, { action: "add", name: "evaluasi event" })).status === 400 && (await cat(koor, { action: "add", name: "Koordinator" })).status === 400 && (await cat(koor, { action: "add", name: " " })).status === 400, "category list: duplicate, built-in and empty names refused");
+const cid = c1.v.categories[0].id, catsBefore = kvStore.get("ntlcat");
+kvFailGet = true;
+const c2 = await cat(koor, { action: "add", name: "Lain" });
+kvFailGet = false;
+ck(!c2.ok && c2.status === 503 && kvStore.get("ntlcat") === catsBefore, "category list: unreadable list is never overwritten", c2.status);
+const setCat = (u, id, category) => attempt(() => T.mc63SetCat(ENV, u, notion, id, { category }, r));
+ck((await setCat(mediaStaff, P1, cid)).status === 403 && (await setCat(stranger, P1, cid)).status === 403, "category: read-only and unrelated members cannot choose it");
+ck((await setCat(mediaPic, P1, "tidak-ada")).status === 400 && (await setCat(mediaPic, P1, "koordinator")).status === 400, "category: unknown id, and Koordinator on a division notulensi, refused");
+const s1 = await setCat(mediaPic, P1, cid), m1 = JSON.parse(kvStore.get("ntl:" + P1))[0];
+ck(s1.ok && m1.cat === cid && m1.chair.email === "ketua@example.test" && m1.notulen.includes(notulen.email), "category: division PIC sets it, chair and notulen kept", JSON.stringify(s1.msg || m1));
+const item = async (id) => (await T.mc62List(ENV, koor, notion)).items.find((i) => i.id === id);
+const [iP1, iKR, iOLD, iP2] = [await item(P1), await item(KR), await item(OLD), await item(P2)];
+ck(iP1.category === cid && iP1.kind === "divisi" && iKR.kind === "koordinator" && iOLD.kind === "proyek" && iP2.category === "", "list: automatic kind and chosen category", JSON.stringify([iP1, iKR.kind, iOLD.kind]));
+ck(iOLD.date === "2026-12-17" && iOLD.created.startsWith("2027"), "list: meeting date, not the creation date", iOLD.date);
+ck(!(await ids(stranger)).includes(P1) && !(await ids(mediaStaff)).includes(KR) && (await get(mediaStaff, KR)).status === 403, "category grants no access; Koordinator notulensi closed to division members");
+await cat(koor, { action: "rename", id: cid, name: "Evaluasi" });
+ck((await T.mc62List(ENV, koor, notion)).categories[0].name === "Evaluasi", "category list: rename");
+await cat(koor, { action: "remove", id: cid });
+ck((await item(P1)).category === "" && (await get(koor, P1)).v.category === "", "category list: removing a category returns its notulensi to the automatic one");
 
 console.log(`\nunit: ${total - failures}/${total} PASS`);
 if (process.argv.includes("--unit-only")) process.exit(failures ? 1 : 0);
@@ -559,6 +629,49 @@ for (const existing of [false, true]) {
     if (existing) ck2(sc.kv.json("meet:fixture")?.notulensiId === id, "existing meeting retains created page reference");
     ck2(!sc.kv.json("notif:" + volA.email)?.length, "incomplete operation sends no app success notification");
   }, { faults: { put: (key) => key === "ntlidx" } });
+}
+
+// MCFITUR-63: every role through the real routes
+const staffF = F.user(6, "Staff", "Program"), pembinaA = F.user(7, "Pembina", "");
+people.push(staffF, pembinaA);
+const PJ = newPage([]), FIN = newPage(["Finance & Business Development"]);
+const pjUrl = "https://www.notion.so/Rapat-Smart-Muamalah-Class-2026-12-17-" + PJ;
+const fnText = parseFragment(fs.readFileSync(path.join(ROOT, "src/legacy/11-asset-Fn-app-js.js"))).decoded.toString("utf8");
+const fnLine = (name) => fnText.split("\n").find((l) => l.startsWith("function " + name + "(")) || "";
+const ui = new Function("mc62Div", ["mc62IdOf", "mc63Name", "mc63Apply"].map(fnLine).join("\n") + ";return{mc62IdOf,mc63Name,mc63Apply}")((d) => ({ media: "Media", finance: "Finance" })[d] || "");
+await run("project-button-opens-notulensi", { projidx: ["pjuji"], "proj:pjuji": { id: "pjuji", name: "Smart Muamalah Class", owner: koorA.email, members: [{ email: volA.email, name: volA.name }], rapat: [{ id: "r1", calId: "c1", title: "Rapat", notulensiUrl: pjUrl, attendees: [] }], tasks: [], chat: [], links: [] } }, async (sc, ck2) => {
+  const open = async (u, p) => sc.call("GET", p, { cookie: await sc.as(u) });
+  const viaProject = await open(koorA, "/api/notulensi/" + ui.mc62IdOf(pjUrl));
+  const viaMenu = await open(koorA, "/api/notulensi/" + PJ);
+  ck2(viaProject.status === 200 && viaProject.text === viaMenu.text, "project button and menu return the same notulensi and rights", viaProject.status + " " + viaProject.text.slice(0, 120));
+  for (const [u, status] of [[volA, 200], [pembinaA, 200], [staffF, 403], [picA, 403]])
+    ck2((await open(u, "/api/notulensi/" + PJ)).status === status, `project notulensi: ${u.level} ${u.email} → ${status}`);
+  ck2((await open(staffA, "/api/notulensi/" + FIN)).status === 403, "other division denied");
+  const DS = "/api/db/" + EE;
+  for (const u of [staffA, picA, volA]) {
+    ck2((await open(u, "/api/page/" + FIN)).status === 403, `generic page route closed for ${u.level}`);
+    const d = await open(u, DS), sch = await open(u, DS + "?schema=1");
+    ck2(u === volA ? d.status === 403 : d.status === 200 && d.json.rows.length === 0 && d.json.canWrite === false && d.json.schema.some((x) => x.name === "Divisi/Event") && sch.json.rows.length === 0, `generic database route: ${u.level} gets no rows (PIC/Staff keep the column options)`, d.status + " " + d.text.slice(0, 120));
+    ck2((await sc.call("PATCH", "/api/rows/" + FIN, { cookie: await sc.as(u), body: { values: { Nama: "x" } } })).status === 403, `generic row edit closed for ${u.level}`);
+    ck2((await sc.call("POST", DS + "/rows", { cookie: await sc.as(u), body: { values: { Nama: "x" } } })).status === 403, `generic row creation closed for ${u.level}`);
+  }
+  ck2((await open(pembinaA, "/api/page/" + FIN)).status === 200 && (await open(koorA, DS)).json?.rows?.length > 0, "Pembina and Koordinator keep the generic routes");
+  const deny = await sc.call("POST", "/api/notulensi/kategori", { cookie: await sc.as(picA), body: { action: "add", name: "X" } });
+  const add = await sc.call("POST", "/api/notulensi/kategori", { cookie: await sc.as(koorA), body: { action: "add", name: "Evaluasi" } });
+  ck2(deny.status === 403 && add.status === 200 && (sc.kv.json("ntlcat") || []).length === 1, "category list: Koordinator only", deny.status + " " + add.text.slice(0, 120));
+});
+for (const [title, why] of [["Rapat-Smart-Muamalah-Class-2026-12-17-", "title ending with a date"], ["Rapat-Media-", "title ending with hex letters"], ["", "no title"]])
+  ck(ui.mc62IdOf("https://www.notion.so/" + title + PJ) === PJ, "UI: page id from a project link, " + why);
+ck(ui.mc62IdOf(PJ) === PJ && ui.mc62IdOf("bukan") === "" && ui.mc62IdOf(null) === "", "UI: plain id kept, anything else ignored");
+{
+  const base = { q: "", sort: "baru" }, rows = [
+    { id: "1", title: "Rapat B \u2014 2026-12-17", date: "2026-12-17", division: "media", kind: "divisi", category: "k1", number: "001/UND/MED" },
+    { id: "2", title: "[DIBATALKAN] Rapat A \u2014 2026-12-09", date: "2026-12-09", project: "p", projectName: "Smart", kind: "proyek", category: "", cancelled: true },
+    { id: "3", title: "Rapat 10 \u2014 2026-12-20", date: "2026-12-20", kind: "koordinator", category: "" },
+  ], pick = (f) => ui.mc63Apply(rows, { ...base, ...f }).map((x) => x.id).join("");
+  ck(pick({}) === "312" && pick({ sort: "lama" }) === "213" && pick({ sort: "az" }) === "321" && pick({ sort: "za" }) === "123", "UI: sorting by meeting date and title", [pick({}), pick({ sort: "lama" }), pick({ sort: "az" }), pick({ sort: "za" })].join());
+  ck(pick({ div: "media" }) === "1" && pick({ pj: "p" }) === "2" && pick({ cat: "koordinator" }) === "3" && pick({ cat: "k1" }) === "1" && pick({ st: "batal" }) === "2" && pick({ st: "aktif" }) === "31" && pick({ from: "2026-12-10", to: "2026-12-17" }) === "1" && pick({ q: "smart" }) === "2" && pick({ q: "und/med" }) === "1", "UI: search and every filter");
+  ck(ui.mc63Name(rows[1]) === "Rapat A", "UI: title shown without the date suffix and the cancelled prefix", ui.mc63Name(rows[1]));
 }
 
 const fn = parseFragment(fs.readFileSync(path.join(ROOT, "src/legacy/11-asset-Fn-app-js.js"))).decoded.toString("utf8");

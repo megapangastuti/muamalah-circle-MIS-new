@@ -11,6 +11,10 @@
 //                                       { action: "notulen", emails }
 //   GET  /api/notulensi/:id/calon       accounts to pick notulen from (assign right only)
 //   POST /api/notulensi/:id/foto        multipart: file (image, <= 5 MB), caption
+// MCFITUR-63 (owner 20-12-2026): notulensi opened from a project follow exactly the same rules; categories.
+//                                       { action: "kategori", category } (assign right)
+//   POST /api/notulensi/kategori        { action: "add" | "rename" | "remove", id, name } (Koordinator only)
+// KV "ntlcat": [{ id, name }] = extra categories. A category is a label only: it never grants or removes access.
 var MC62_MAX_ROWS = 60,
   MC62_MAX_PEOPLE = 200,
   MC62_MAX_PHOTO = 5 * 1024 * 1024,
@@ -59,6 +63,7 @@ function mc62IndexEntry(id, meta) {
   return {
     id,
     p: meta.project ? mc62Id(meta.project) : null,
+    ...(meta.cat ? { c: meta.cat } : {}),
     a: [...new Set([meta.chair?.email, ...(meta.notulen || []), ...(meta.attendees || [])].filter(Boolean))].slice(0, 60),
   };
 }
@@ -124,8 +129,101 @@ function mc62PageInfo(p) {
     titleProp = Object.values(props).find((x) => x && x.type === "title"),
     ket = mc62Plain(props.Keterangan?.rich_text),
     labels = (props["Divisi/Event"]?.multi_select || []).map((x) => x.name),
-    number = (/No\. Undangan: (\S+)/.exec(ket) || [])[1] || "";
-  return { title: mc62Plain(titleProp?.title), labels, number, created: p.created_time || "" };
+    number = (/No\. Undangan: (\S+)/.exec(ket) || [])[1] || "",
+    title = mc62Plain(titleProp?.title),
+    created = p.created_time || "",
+    // MCFITUR-63: the meeting date. Titles end with it and are rewritten when a meeting is rescheduled.
+    date = (/ \u2014 (\d{4}-\d{2}-\d{2})$/.exec(title) || [])[1] || String(props.Tanggal?.date?.start || "").slice(0, 10) || created;
+  return { title, labels, number, created, date };
+}
+// ---------------------------------------------------------------- MCFITUR-63: project link, categories, generic routes
+// Page id at the END of a Notion link: the title slug in front of it may end with a date or with other hex characters.
+function mc63UrlId(url) {
+  return ((/([0-9a-f]{32})\/?$/i.exec(String(url || "").split(/[?#]/)[0].replace(/-/g, "")) || [])[1] || "").toLowerCase();
+}
+// Project whose meeting list links to this notulensi (notulensi without access metadata, created before MCFITUR-62).
+async function mc63ProjectOf(e, id) {
+  return (await Fr(e)).find((p) => (p.rapat || []).some((x) => mc63UrlId(x.notulensiUrl) === id)) || null;
+}
+// A project keeps the link of the first notulensi of a meeting. When that page was cancelled and the notulensi created
+// again, the meeting record (meet:<calendar id>) knows the valid one. Read only after the linked page turns out trashed.
+async function mc63Reissued(e, id) {
+  for (let p of await Fr(e))
+    for (let q of p.rapat || [])
+      if (q.calId && mc63UrlId(q.notulensiUrl) === id) return mc62Id((await M(e, "meet:" + q.calId, null))?.notulensiId);
+  return "";
+}
+// Generic page/block routes must not serve notulensi: their per-notulensi access check lives in mc62Load.
+async function mc63NoBypass(t, n, id, kind) {
+  if (mc62IsAll(t)) return;
+  let chain = await Bo(n, id, kind);
+  if (chain.includes(x(Ee)) || (kind === "block" && chain.length < 2)) throw new ze(403, "Buka notulensi lewat menu Notulensi");
+}
+var MC63_KINDS = { divisi: "Divisi", proyek: "Proyek", koordinator: "Koordinator", umum: "Umum" },
+  MC63_MAX_CATS = 30;
+// Automatic category. Meetings without a division carry the KOOR invitation code (MCFITUR-61).
+function mc63Kind(x) {
+  return x.project
+    ? "proyek"
+    : x.division
+      ? "divisi"
+      : x.labels.includes("Koordinator") || /\/UND\/KOOR\//.test(x.number) || x.cat === "koordinator"
+        ? "koordinator"
+        : "umum";
+}
+async function mc63Cats(e) {
+  let v = await M(e, "ntlcat", []);
+  return (Array.isArray(v) ? v : []).filter((c) => c && c.id && c.name).map((c) => ({ id: c.id, name: c.name }));
+}
+async function mc63EditCats(e, t, body, r) {
+  te(t) || r.deny("Hanya Koordinator yang bisa mengatur daftar kategori");
+  let got = await mc35ReadList(e, "ntlcat");
+  got.ok || r.json({ ok: !1, error: "Daftar kategori belum bisa dibaca. Tidak ada perubahan yang disimpan. Coba lagi sebentar." }, 503);
+  let list = got.v.slice(),
+    name = mc62Str(body.name, 40).replace(/\s+/g, " ").trim(),
+    at = list.findIndex((c) => c.id === body.id);
+  if (body.action === "add" || body.action === "rename") {
+    name || r.bad("Nama kategori wajib diisi");
+    (Object.values(MC63_KINDS).some((k) => mc62Low(k) === mc62Low(name)) || list.some((c, i) => i !== (body.action === "add" ? -1 : at) && mc62Low(c.name) === mc62Low(name))) &&
+      r.bad("Kategori dengan nama itu sudah ada");
+  }
+  if (body.action === "add") {
+    list.length < MC63_MAX_CATS || r.bad("Maksimal " + MC63_MAX_CATS + " kategori tambahan");
+    list.push({ id: "k" + nt(), name });
+  } else {
+    (body.action === "rename" || body.action === "remove") || r.bad("Aksi tidak dikenal");
+    at >= 0 || r.bad("Kategori tidak ditemukan");
+    body.action === "rename" ? (list[at] = { ...list[at], name }) : list.splice(at, 1);
+  }
+  (await mc35Put(e, "ntlcat", list)) || r.json({ ok: !1, error: "Daftar kategori belum tersimpan. Muat ulang lalu coba lagi." }, 503);
+  return { ok: !0, categories: list };
+}
+// Metadata for a notulensi that has none yet: no known chair, so nobody gains rights from it.
+function mc63BaseMeta(L) {
+  return {
+    v: 1,
+    title: mc62Str(L.info.title, 200),
+    date: "",
+    division: L.divKey || null,
+    project: L.projectId || null,
+    projectName: L.projectName || null,
+    chair: { email: "", name: "" },
+    attendees: [],
+    notulen: [],
+  };
+}
+async function mc63SetCat(e, t, n, id, body, r) {
+  let L = await mc62Load(e, t, n, id, r, !0);
+  L.rights.assign || r.deny("Hanya ketua rapat, PIC divisi, pimpinan proyek, atau Koordinator yang bisa memilih kategori");
+  let cat = mc62Str(body.category, 40),
+    general = !L.projectId && !L.divKey;
+  !cat || (cat === "koordinator" && general) || (await mc63Cats(e)).some((c) => c.id === cat) || r.bad("Kategori tidak dikenal. Muat ulang lalu pilih lagi.");
+  let meta = { ...(L.meta || mc63BaseMeta(L)), project: L.projectId || null, projectName: L.projectName || null };
+  cat ? (meta.cat = cat) : delete meta.cat;
+  let w = await mc62WriteMeta(e, id, meta);
+  w.indexSaved ||
+    r.json({ ok: !1, partial: w.metadataSaved, error: w.metadataSaved ? "Kategori tersimpan, tetapi daftar notulensi belum diperbarui. Pilih lagi sebentar lagi." : "Kategori belum tersimpan. Coba lagi sebentar." }, 503);
+  return { ok: !0, category: cat, kind: mc63Kind({ project: L.projectId, division: L.divKey, labels: L.info.labels, number: L.info.number, cat }) };
 }
 // ---------------------------------------------------------------- list
 async function mc62List(e, t, n) {
@@ -144,10 +242,12 @@ async function mc62List(e, t, n) {
     projOf = new Map();
   for (let p of projects)
     for (let r of p.rapat || []) {
-      let m = /([0-9a-f]{32})(?:\?|$)/i.exec(String(r.notulensiUrl || "").replace(/-/g, ""));
-      m && projOf.set(m[1].toLowerCase(), mc62Id(p.id));
+      let m = mc63UrlId(r.notulensiUrl);
+      m && projOf.set(m, mc62Id(p.id));
     }
   let divLabel = t.level !== "Volunteer" && t.divKey ? Fe[t.divKey]?.notulensi : null,
+    cats = await mc63Cats(e),
+    catIds = new Set(cats.map((c) => c.id)),
     items = all
       .map((x) => ({ ...x, project: byId.get(x.id)?.p || projOf.get(x.id) || null }))
       .filter(
@@ -162,12 +262,16 @@ async function mc62List(e, t, n) {
         title: x.title,
         number: x.number,
         created: x.created,
+        date: x.date,
+        label: x.labels.find((l) => !ee.some((d) => Fe[d.key]?.notulensi === l)) || "",
+        kind: mc63Kind({ ...x, division: mc62DivFromLabels(x.labels), cat: byId.get(x.id)?.c }),
+        category: catIds.has(byId.get(x.id)?.c) ? byId.get(x.id).c : "",
         division: mc62DivFromLabels(x.labels),
         project: x.project,
         projectName: x.project ? names[x.project] || "" : "",
         cancelled: /^\[DIBATALKAN\]/.test(x.title),
       }));
-  return { ok: !0, items, divisions: ee.map((d) => ({ key: d.key, name: d.name || d.key })) };
+  return { ok: !0, items, divisions: ee.map((d) => ({ key: d.key, name: d.name || d.key })), kinds: MC63_KINDS, categories: cats, canManageCategories: te(t) };
 }
 // ---------------------------------------------------------------- structured read
 // Finds the MCFITUR-61 sections. Returns null for a page in another (older, free-form) layout.
@@ -254,18 +358,26 @@ async function mc62Load(e, t, n, id, r, strict) {
       throw new ze(x?.status === 404 ? 404 : 502, x?.status === 404 ? "Notulensi tidak ditemukan" : "Notulensi belum bisa dibuka dari Notion. Coba lagi sebentar.");
     });
   mc62Id(page.parent?.data_source_id) === mc62Id(Ee) || r.bad("Halaman ini bukan notulensi");
-  (page.in_trash || page.archived) && r.bad("Notulensi ini sudah dihapus di Notion");
+  if (page.in_trash || page.archived) throw Object.assign(new ze(400, "Notulensi ini sudah dihapus di Notion"), { mc63Trashed: !0 });
   let info = mc62PageInfo(page),
     divKey = meta?.division || mc62DivFromLabels(info.labels),
-    projectId = meta?.project || null,
+    // MCFITUR-63: notulensi without a recorded chair (created before MCFITUR-62) take their project from the meeting list
+    linked = !meta?.project && !meta?.chair?.email ? await mc63ProjectOf(e, id) : null,
+    projectId = meta?.project || linked?.id || null,
+    projectName = meta?.projectName || linked?.name || "",
     rights = mc62Rights(t, meta, divKey, await mc62ProjectRole(e, t, projectId, r));
   rights.view || r.deny("Notulensi ini hanya untuk anggota divisi/proyeknya, peserta rapat, dan Koordinator");
-  return { meta, page, info, divKey, projectId, rights };
+  return { meta, page, info, divKey, projectId, projectName, rights };
 }
 async function mc62Read(e, t, n, id, r) {
   // always fresh: getChildren is cached per isolate for 60 s and a stale read would make the next save conflict
-  let L = await mc62Load(e, t, n, id, r, !1),
+  let L = await mc62Load(e, t, n, id, r, !1).catch(async (x) => {
+      let next = x?.mc63Trashed ? await mc63Reissued(e, id) : "";
+      if (!next || next === id) throw x;
+      return mc62Load(e, t, n, (id = next), r, !1); // full access check on the valid notulensi
+    }),
     m = await mc62Model(n, id, !0),
+    cats = await mc63Cats(e),
     out = {
       ok: !0,
       id,
@@ -273,7 +385,10 @@ async function mc62Read(e, t, n, id, r) {
       number: L.info.number,
       division: L.divKey,
       project: L.projectId ? mc62Id(L.projectId) : null,
-      projectName: L.meta?.projectName || "",
+      projectName: L.projectName,
+      kind: mc63Kind({ project: L.projectId, division: L.divKey, labels: L.info.labels, number: L.info.number, cat: L.meta?.cat }),
+      category: L.meta?.cat === "koordinator" || cats.some((c) => c.id === L.meta?.cat) ? L.meta.cat : "",
+      categories: L.rights.assign ? cats : [],
       chair: L.meta?.chair || null,
       notulen: (L.meta?.notulen || []).slice(),
       notulenNames: await mc62Names(n, L.meta?.notulen),
@@ -372,17 +487,7 @@ async function mc62Assign(e, t, n, id, body, r) {
   let L = await mc62Load(e, t, n, id, r, !0);
   L.rights.assign || r.deny("Hanya ketua rapat, PIC divisi, pimpinan proyek, atau Koordinator yang bisa menunjuk notulen");
   let emails = [...new Set((Array.isArray(body.emails) ? body.emails : []).map(mc62Low).filter(we))].slice(0, 20),
-    meta = L.meta || {
-      v: 1,
-      title: mc62Str(L.info.title, 200),
-      date: "",
-      division: L.divKey || null,
-      project: L.projectId || null,
-      projectName: null,
-      chair: { email: "", name: "" },
-      attendees: [],
-      notulen: [],
-    },
+    meta = { ...(L.meta || mc63BaseMeta(L)), project: L.projectId || null, projectName: L.projectName || null },
     added = emails.filter((x) => !(meta.notulen || []).includes(x));
   meta.notulen = emails;
   let result = await mc62WriteMeta(e, id, meta);
@@ -442,6 +547,7 @@ async function mc62Api(a, e, t, n, o, y) {
     };
   try {
     if (!idRaw && a.method === "GET") return V(await mc62List(e, t, n));
+    if (idRaw === "kategori" && !sub && a.method === "POST") return V(await mc63EditCats(e, t, await a.json().catch(() => ({})), r));
     if (idRaw && !sub && a.method === "GET") return V(await mc62Read(e, t, n, id, r));
     if (idRaw && sub === "calon" && a.method === "GET") return V(await mc62Candidates(e, t, n, id, r));
     if (idRaw && sub === "foto" && a.method === "POST") return V(await mc62Photo(a, e, t, n, id, r));
@@ -449,6 +555,7 @@ async function mc62Api(a, e, t, n, o, y) {
       let body = await a.json().catch(() => ({}));
       if (body.action === "save") return V(await mc62Save(e, t, n, id, body, r));
       if (body.action === "notulen") return V(await mc62Assign(e, t, n, id, body, r));
+      if (body.action === "kategori") return V(await mc63SetCat(e, t, n, id, body, r));
       r.bad("Aksi tidak dikenal");
     }
   } catch (x) {

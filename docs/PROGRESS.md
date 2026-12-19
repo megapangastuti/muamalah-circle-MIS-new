@@ -2537,3 +2537,11 @@ Baseline regresi dan pemulihan aturan GitHub telah diverifikasi. Penutupan kolab
 PR #101 mengintegrasikan ringkasan publik asesmen ke `development` pada `9998640`. Phase 0 tetap stabil dan asesmen sintetis SEC-06 selesai pada baseline `5837832`. Bukti rinci keamanan tetap lokal.
 
 D1 dipilih sebagai target relasional bertahap pada Cloudflare Workers Free. Notion dan KV tetap memiliki data produksinya hingga cutover per kelompok disetujui. Roadmap Phase 0–10, model kuota dan rancangan migrasi tersedia dalam [paket modernisasi](assessments/codebase-modernization/08-IMPLEMENTATION-ROADMAP.md). Keputusan ini tidak mencakup perubahan source, pembuatan database, migrasi data, atau deployment. ARCH-03A dan MCFITUR-42B masih ditunda.
+
+## 20 Desember 2026 — MCFITUR-63, notulensi proyek, kategori, dan filter
+
+- Branch `feature/mcfitur-63-notulensi-proyek` dari `80a62c8`. Belum di-commit, belum di-deploy.
+- Tombol Notulensi di proyek salah membaca ID dari alamat Notion yang judulnya berakhiran tanggal. Kini ID diambil dari akhir alamat, dan notulensi proyek memakai isi serta hak yang sama dengan menu Notulensi.
+- Hak lihat sesuai matriks yang disetujui pengguna, jalur Pusat Data notulensi ditutup untuk PIC/Staf, serta kategori, filter, dan pengurutan ditambahkan.
+- Suite mcfitur62 110/110 unit, 14/14 skenario, 35/35 mutan; 22/22 suite wajib dan tes unit lulus. AP-A dan AP-B disetujui pengguna dan diterapkan. `verify-all`: 8 PASS, 7 FAIL, daftar kegagalan sama persis dengan baseline Mac; Track A 11/11, call site 44/0.
+- Artefak `3f50f0462270f224b4d3bd27180e3174d138ee7aa0d3f403d8445e6e6160be07` (1.530.425 byte). Rincian: `docs/MCFITUR-63-NOTULENSI-PROYEK.md`.
