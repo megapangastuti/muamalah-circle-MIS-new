@@ -382,7 +382,7 @@ function frontendChecks(app) {
     [fn("mc59Pick").includes('["PIC","Staff"].includes(m.level)') && fn("mc59Pick").includes("data-all") && fn("mc59Pick").includes("data-q") && fn("mc59Pick").includes("data-s"), "picker: PIC/Staff only, search, sort, select all"],
     [fn("mc59Pick").includes('T("konten/kandidat")') && !fn("mc59Pick").includes('T("members")'), "picker reads the data-minimised candidate endpoint, not /api/members"],
     [fn("mc59Pick").includes("Pilihan ini <b>menggantikan</b> seluruh daftar penugasan") && fn("mc59Pick").includes('base:cur.map(p=>String(p.id||""))'), "picker states replacement semantics and keeps the Assignee ids it showed (base)"],
-    [fn("mc59After").includes('if(now.join(",")===st.init)return;') && fn("mc59After").includes("konten/${N(id)}/assign") && fn("mc59After").includes("body:{emails:now,base:st.base}"), "assignment request only when the selection changed, with the base Assignee ids"],
+    [fn("mc59After").includes('if(now.join(",")===st.init&&!again.length)return;') && fn("mc59After").includes("konten/${N(id)}/assign") && fn("mc59After").includes("body:{emails:now,base:st.base,again}"), "assignment request only when the selection changed or someone was unticked and ticked again (MCFITUR-65), with the base Assignee ids"],
     [fn("mc59After").includes("j.notifyFailed?"), "notification failures are shown to the assigner (count only)"],
     [fn("mc59DocsHtml").includes('href="${k(Z(l.url))}"') && !fn("mc59DocsHtml").includes('href="${k(l.url)}"'), "document links pass through Z() (URL allowlist) and k() (attribute escaping)"],
     [has("var sv59=await T(") && has("await mc59After(l.target,sv59,e);"), "assignment sent after the save, with the saved row id"],
@@ -488,7 +488,7 @@ const MUTANTS = [
   ["pic-branch-unverified", 'return !!a && mcAclOk.has(a) && (te(a) || (a.level === "PIC" && a.divKey === "media"));', 'return !!a && ((te(a) && mcAclOk.has(a)) || (a.level === "PIC" && a.divKey === "media"));', [["stale-session", L.stalePic, [L.staleCand]]]],
   ["volunteers-pickable", '["PIC", "Staff"].includes(r.level)', '["PIC", "Staff", "Volunteer"].includes(r.level)', [["target-rules", L.volunteerRejected, []]]],
   ["inactive-pickable", '(r) => r.active && r.email && ["PIC", "Staff"]', '(r) => r.email && ["PIC", "Staff"]', [["target-rules", L.inactiveRejected, []]]],
-  ["notify-everyone", "added = pick.filter((p) => !prev.has(x(p.id)));", "added = pick;", [["notify-only-new", L.onlyNew, []]]],
+  ["notify-everyone", "added = pick.filter((p) => !prev.has(x(p.id)) || again.has(p.em));", "added = pick;", [["notify-only-new", L.onlyNew, []]]],
   // PF-2 mutants: re-introducing the rejected D5 delete / restore expansion must be detected
   ["pic-media-deletes", " || i === x(Ce)\n          ? !0", " || i === x(Ce) || (a.divKey === \"media\" && i === x(mcMedC))\n          ? !0", [["delete-permission", L.picMediaNoDelete, []]]],
   ["any-pic-deletes-content", " || i === x(Ce)\n          ? !0", " || i === x(Ce) || i === x(mcMedC)\n          ? !0", [["delete-permission", L.picMediaNoDelete, [L.otherPicNoDelete]]]],
