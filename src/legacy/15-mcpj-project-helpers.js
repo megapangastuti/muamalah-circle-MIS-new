@@ -205,7 +205,7 @@ async function mcPjRapatSave(e, p, t, o) {
   await U(e, "proj:" + c.id, c);
   let inv = new Set(x.attendees.map(re)),
     rest = c.members.map((m) => m.email).filter((m) => !inv.has(re(m)) && re(m) !== re(t.email) && !/@luar$/.test(m));
-  rest.length &&
+  !o.S.partial && rest.length &&
     (await Q(e, rest, {
       kind: "info",
       title: `\u{1F4C5} Rapat proyek "${c.name}": ${x.title}`,
