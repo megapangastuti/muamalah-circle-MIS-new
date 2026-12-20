@@ -2559,3 +2559,10 @@ D1 dipilih sebagai target relasional bertahap pada Cloudflare Workers Free. Noti
 - Penugasan konten yang dilepas lalu dicentang lagi kini mengirim notifikasi; teks pilihan "Mati" sesuai perilaku; pengingat check-out di lonceng dan blok pengingat piket kajian (tidak pernah terkirim) dikeluarkan.
 - Tes baru 12/12 dan 3/3 mutan; 22/22 suite wajib, mcfitur43 (satu skenario diubah sesuai penghapusan pengingat) dan tes unit lulus. `verify-all`: 9 PASS, 6 FAIL, daftar kegagalan sama persis dengan `889a8ef` di Mac ini; AP-A (digest Fn), AP-B (titik panggilan) dan AP-C (pin esbuild) disetujui pemilik dan diterapkan.
 - Artefak `8e1415a4b4d14d335c85602759de5a793763818d6365cef6da6286261f4e1a05` (1.529.942 byte). Rincian: `docs/MCFITUR-65-NOTIFIKASI-PENUGASAN-ULANG.md`.
+
+## 20 Desember 2026 — CI-03A, evidence kandidat artefak (Waiting for Approval)
+
+- Branch `ci/ci-03a-candidate-artifact-evidence` dari `origin/development` `889a8ef`, worktree `tmp/ci-03a-candidate-artifact-evidence`. Disinkronkan dengan `development` `51cb419` (MCFITUR-65). Risiko tinggi (CI/tooling), wajib review teknis, tanpa auto-merge.
+- Workflow pelengkap `esbuild-candidate-evidence.yml` (Linux dan Windows, dua build bersih per platform, job compare run+attempt yang sama) dengan `candidate-evidence.mjs` dan 53 tes. Hanya menghitung identitas kandidat. Pin `EXPECTED`, gate wajib, A4/A6, dan runtime tidak berubah.
+- Lokal Windows pada baseline `889a8ef`: tes 53/53, tes unit 16/16, `evidence.test.mjs` PASS, `verify-all` 15 PASS / 0 FAIL / 1 NOT APPLICABLE, feature suites 22/22, `run-ci.mjs` PASS 6/6. Identitas Worker `4655e982…` (1.530.733 byte) dan esbuild `a9710514…` (1.456.171 byte) sama dengan pin. Revalidasi pada `51cb419` dan hasil hosted Linux/Windows dicatat di draft PR.
+- Rincian, batas kepercayaan, dan rollback: `scripts/experiments/esbuild/CI-03A.md`.
