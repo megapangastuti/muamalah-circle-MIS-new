@@ -87,9 +87,16 @@ Sebelum merge, pastikan semua check wajib lulus pada commit terakhir, branch mut
 
 - **Risiko rendah** — dokumentasi biasa, perubahan UI lokal tanpa dampak keamanan atau data, tambahan tes yang memperkuat cakupan, atau ekstraksi fungsi murni dan helper terisolasi dengan bukti karakterisasi serta regresi. Manusia berwenang mengonfirmasi klasifikasi pada PR. Setelah semua syarat merge terpenuhi, tidak perlu approval independen untuk PR ke `development`.
 - **Risiko tinggi** — autentikasi, otorisasi, kebijakan keamanan, data bisnis persisten, perilaku database dan KV, logika bisnis bersama, infrastruktur runtime, konfigurasi deployment, dan kebijakan gate regresi. Perlu review teknis dari manusia yang kompeten selain penulis pada SHA terakhir. Tahan merge bila reviewer yang kompeten belum tersedia. AI dapat membantu analisis. PR campuran memakai tingkat risiko tertinggi.
-- **Auto-merge** — pengaturan GitHub berlaku untuk seluruh repo. Kebijakan tim membatasi penggunaannya pada PR ke `development` yang diklasifikasikan rendah oleh manusia berwenang. Jika diaktifkan saat check masih berjalan, GitHub baru menggabungkan ketika syarat terpenuhi. Matikan sebelum mengubah PR, lalu konfirmasi ulang klasifikasi pada SHA baru sebelum mengaktifkannya lagi.
-- **Promosi ke `main`** — ajukan PR dari `development` dan merge manual dengan persetujuan eksplisit. Wajib lulus `verify-all (generated artifact)`, `experimental (linux)`, `experimental (windows)`, dan `compare platform evidence`. GitHub sementara mewajibkan 0 approval. Catat approval independen sebelum merge bila reviewer kompeten tersedia. Persyaratan review teknis untuk risiko tinggi tetap berlaku. Deploy produksi memerlukan izin terpisah melalui `docs/RELEASE_CHECKLIST.md` §H.
-- **Transisi** — PR yang memperkenalkan kebijakan ini adalah perubahan risiko tinggi. Persetujuan kontributor lain yang berwenang dan izin merge eksplisit tetap diperlukan sesuai kebijakan sebelumnya. Terapkan kebijakan baru setelah PR tersebut di-merge.
+- **Auto-merge** — **dimatikan untuk seluruh repo** sejak 20 Des 2026 (`allow_auto_merge: false`). Semua merge dilakukan manual dan sengaja oleh manusia berwenang, setelah check wajib lulus pada commit terakhir.
+- **Promosi ke `main`** — ajukan PR dari `development` dan merge manual dengan persetujuan eksplisit. Wajib lulus `verify-all (generated artifact)`, `experimental (linux)`, `experimental (windows)`, dan `compare platform evidence`. GitHub mewajibkan 1 approval dari akun yang berwenang selain penulis, termasuk approval atas push terakhir. Approval lama gugur saat ada push baru. Persyaratan review teknis untuk risiko tinggi tetap berlaku. Deploy produksi memerlukan izin terpisah melalui `docs/RELEASE_CHECKLIST.md` §H.
+- **Tata kelola transisi (sejak 20 Des 2026)**
+  - *Ditegakkan GitHub:* auto-merge mati; `main` wajib 1 approval dan approval push terakhir; kedua ruleset tetap mewajibkan 4 check (strict), percakapan selesai, merge commit, tanpa force push, tanpa hapus branch, tanpa bypass.
+  - *Hanya prosedural:* `development` sementara 0 approval wajib karena reviewer independen yang kompeten belum selalu tersedia. Ini **tidak** menghapus kebijakan risiko di atas: perubahan risiko tinggi tetap perlu review teknis manusia yang kompeten, dan merge ditahan bila reviewer belum ada.
+  - Approval pemilik fitur tidak otomatis berarti approval teknis. Cross-review AI bukan approval manusia independen.
+  - Hanya penulis PR (atau identitas implementasi yang diizinkan eksplisit) yang push ke branch PR. Reviewer cukup berkomentar; push dari reviewer membuat approval push terakhir di `main` tidak bisa dipenuhi olehnya.
+  - AI tidak boleh approve, merge, promosi, atau deploy, dan tidak mengaktifkan auto-merge. Deploy produksi perlu izin eksplisit owner.
+  - Ditunda: approval wajib di `development`, CODEOWNERS, dan kredensial AI terpisah. Backup konfigurasi dan payload rollback: `E:/project/_backups/rulesets/2026-12-20-governance-transitional/` (di luar repo).
+- **Transisi kebijakan sebelumnya** — PR yang memperkenalkan kebijakan risiko ini adalah perubahan risiko tinggi. Persetujuan kontributor lain yang berwenang dan izin merge eksplisit tetap diperlukan sesuai kebijakan sebelumnya. Terapkan kebijakan baru setelah PR tersebut di-merge.
 
 **12. Setelah PR di-merge**
 ```
@@ -363,7 +370,7 @@ Prepare a Pull Request description containing:
 - Breaking changes, if any.
 - Deployment considerations, if any.
 
-Get explicit authorization to create a pull request and to merge it manually. For a low-risk `development` pull request, an authorized human's decision to enable auto-merge is the authorization for GitHub to merge after the required checks. Follow the risk-based review policy above.
+Get explicit authorization to create a pull request and to merge it manually. Auto-merge is disabled repository-wide; an authorized human merges deliberately after the required checks pass. Follow the risk-based review policy and the transitional governance above.
 
 ## 11. Strictly Prohibited Operations
 
