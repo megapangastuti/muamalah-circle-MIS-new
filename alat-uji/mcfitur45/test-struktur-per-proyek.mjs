@@ -78,7 +78,14 @@ report("compact-behaviour", [
 ]);
 
 // ---- landing team: volunteers shown generally
-const lp = src.slice(src.indexOf("async function mc26Team("), src.indexOf("function mc26St("));
+const teamBoundary = "async function mc26Team(";
+const projectBoundary = "async function mc26Proj(";
+const teamStart = src.indexOf(teamBoundary);
+const projectStart = src.indexOf(projectBoundary);
+if (src.split(teamBoundary).length !== 2 || src.split(projectBoundary).length !== 2 || projectStart <= teamStart) {
+  throw new Error("Expected one ordered pair of landing team and project function boundaries");
+}
+const lp = src.slice(teamStart, projectStart);
 report("landing-team", [
   [lp.includes('j: mc26Lv(m.level) === 5 ? "Volunteer" :') && lp.includes('mc26Lv(m.level) === 5 ? "Volunteer" : String(m.divisi'), "volunteer jabatan and division replaced by \"Volunteer\""],
   [lp.includes('p: /^https:\\/\\//.test(P[m.id]') && lp.includes("n: String(m.name).trim().slice(0, 80)"), "name and photo unchanged"],

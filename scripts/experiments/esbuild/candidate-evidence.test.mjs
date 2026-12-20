@@ -1,12 +1,14 @@
-// CI-03A — offline tests for candidate evidence validation (synthetic records only; no build, no network).
+// CI-03A / CI-03A.1 — offline tests for candidate evidence validation (synthetic records only; no build, no network).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { FORMAT, TRUST, ROUNDS, EVIDENCE_FILE, MAX_EVIDENCE_BYTES, compareRecords, validateRecord, integrationErrors, pinStatusOf, loadPlatformEvidence, comparison, renderSummary } from './candidate-evidence.mjs';
+import { execFileSync } from 'node:child_process';
+import { ROOT, FORMAT, TRUST, ROUNDS, EVIDENCE_FILE, MAX_EVIDENCE_BYTES, BUILD_TOOL_FILES, INVENTORY_PATHSPECS, TOOLING_PATHSPECS, compareRecords, validateRecord, integrationErrors, pinStatusOf, loadPlatformEvidence, comparison, renderSummary, digestFiles, buildInputPaths, buildInputDigest, buildInputs, sourceInventory, LEGACY_DIR, inventoryPaths, plainText } from './candidate-evidence.mjs';
+import { discoverBuildInputs, sourceIdentity, provenanceRecord, validateProvenance, MANIFEST_FORMAT, PUBLISHED_PROJECTS_MODULE } from '../../source-policy.mjs';
 
 const pins = { production: { sha256: '1'.repeat(64), bytes: 1000 }, experimental: { sha256: '2'.repeat(64), bytes: 900 } };
-const ctx = { runId: '12345', runAttempt: 2, event: 'pull_request', kind: 'pull-request-merge', headSha: 'a'.repeat(40), baseSha: 'b'.repeat(40), integrationCommit: 'c'.repeat(40), integrationTree: 'd'.repeat(40), node: 'v24.14.0', esbuild: '0.28.2', buildInputs: { digest: 'e'.repeat(64), files: 48 }, source: { manifestSha256: 'f'.repeat(64), fragments: 38, fragmentsDigest: '0'.repeat(64) }, lockfileSha256: '9'.repeat(64) };
+const ctx = { runId: '12345', runAttempt: 2, event: 'pull_request', kind: 'pull-request-merge', headSha: 'a'.repeat(40), baseSha: 'b'.repeat(40), integrationCommit: 'c'.repeat(40), integrationTree: 'd'.repeat(40), node: 'v24.14.0', esbuild: '0.28.2', buildInputs: { digest: 'e'.repeat(64), files: 48 }, sourceInventory: { digest: '8'.repeat(64), files: 120 }, source: { manifestSha256: 'f'.repeat(64), fragments: 38, fragmentsDigest: '0'.repeat(64) }, lockfileSha256: '9'.repeat(64) };
 const artifacts = { worker: { sha256: '3'.repeat(64), bytes: 1001 }, esbuild: { sha256: '4'.repeat(64), bytes: 901 } };
 const make = (platform) => ({
   format: FORMAT, trust: TRUST,
@@ -14,7 +16,7 @@ const make = (platform) => ({
   git: { kind: ctx.kind, headSha: ctx.headSha, baseSha: ctx.baseSha, integrationCommit: ctx.integrationCommit, integrationTree: ctx.integrationTree, sourceTree: ctx.integrationTree },
   platform: { os: platform, arch: 'x64', image: platform === 'linux' ? 'ubuntu24/20261201.1' : 'win25/20261201.1' },
   toolchain: { node: ctx.node, esbuild: ctx.esbuild, esbuildLocked: ctx.esbuild },
-  buildInputs: structuredClone(ctx.buildInputs), source: structuredClone(ctx.source), lockfileSha256: ctx.lockfileSha256,
+  buildInputs: structuredClone(ctx.buildInputs), sourceInventory: structuredClone(ctx.sourceInventory), source: structuredClone(ctx.source), lockfileSha256: ctx.lockfileSha256,
   artifacts: structuredClone(artifacts), rounds: Array.from({ length: ROUNDS }, () => structuredClone(artifacts)), deterministic: true,
   pinStatus: { worker: 'differ', esbuild: 'differ' },
 });
@@ -43,6 +45,15 @@ rejected('mismatched source tree', 'mismatched source tree', (r) => { r[1].git.s
 rejected('mismatched build input digest', 'mismatched build input digest', (r) => { r[0].buildInputs.digest = '0'.repeat(64); });
 rejected('mismatched build input count', 'mismatched build input digest', (r) => { r[0].buildInputs.files++; });
 rejected('mismatched source identity', 'mismatched source identity', (r) => { r[0].source.fragments++; });
+rejected('mismatched source inventory digest', 'mismatched source inventory digest', (r) => { r[1].sourceInventory.digest = '0'.repeat(64); });
+rejected('mismatched source inventory count', 'mismatched source inventory digest', (r) => { r[0].sourceInventory.files--; });
+rejected('unexpected sourceInventory field', 'unexpected field(s) in sourceInventory', (r) => { r[0].sourceInventory.paths = []; });
+rejected('source identity field added only by the candidate', 'mismatched source identity', (r) => { r[0].source.modulesDigest = '1'.repeat(64); });
+ok('source identity may gain module fields when sourceIdentity() reports them', () => {
+  const c = structuredClone(ctx); c.source.modulesDigest = '1'.repeat(64);
+  const records = structuredClone([linux, windows]); for (const x of records) x.source.modulesDigest = c.source.modulesDigest;
+  assert.deepEqual(compareRecords(records, c, pins), []);
+});
 rejected('mismatched lockfile digest', 'mismatched lockfile digest', (r) => { r[1].lockfileSha256 = '0'.repeat(64); });
 rejected('mismatched toolchain: Node', 'mismatched toolchain: Node', (r) => { r[0].toolchain.node = 'v24.11.1'; });
 rejected('mismatched toolchain: esbuild', 'mismatched toolchain: esbuild', (r) => { r[1].toolchain.esbuild = '0.27.0'; });
@@ -86,6 +97,121 @@ rejected('unexpected artifact field', 'unexpected field(s) in artifacts.worker',
 rejected('unexpected round field', 'unexpected field(s) in rounds[1]', (r) => { r[0].rounds[1].extra = structuredClone(artifacts.worker); });
 rejected('unexpected pinStatus field', 'unexpected field(s) in pinStatus', (r) => { r[0].pinStatus.approved = 'match'; });
 rejected('prototype key', 'unexpected field(s) in record', (r) => { r[0] = JSON.parse(JSON.stringify(r[0]).replace('{', '{"__proto__":{"x":1},')); });
+
+// F1 — input discovery: deterministic, normalized, build dependencies distinguished from the supplementary inventory.
+ok('digest is order-independent and path-normalized', () => {
+  const h = (p) => p.length.toString(16).padStart(64, '0');
+  const a = digestFiles(['src/b.js', 'src/a.js', 'scripts/build.mjs'], h);
+  assert.deepEqual(digestFiles(['scripts/build.mjs', 'src/a.js', 'src/b.js'], h), a);
+  assert.equal(a.files, 3);
+  assert.notEqual(digestFiles(['src/a.js', 'src/b.js'], h).digest, a.digest);
+  for (const bad of ['src\\a.js', '/src/a.js', 'C:/src/a.js', 'src/../a.js', 'src//a.js', './src/a.js', '']) assert.throws(() => digestFiles([bad], h), /unsafe input path/, bad);
+  assert.throws(() => digestFiles(['src/a.js', 'src/a.js'], h), /duplicate/);
+});
+const lsFiles = (specs) => execFileSync('git', ['ls-files', '-z', '--', ...specs], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\0').filter(Boolean);
+// MOD-01C integration — build inputs come only from the authoritative discoverBuildInputs().
+const fakeDiscovery = (fragments) => ({ manifest: { path: 'src/legacy/manifest.json', bytes: Buffer.from('{}') }, fragments: fragments.map(([name, text]) => ({ name, path: 'src/legacy/' + name, bytes: Buffer.from(text) })) });
+const MODULE_PATH = 'src/legacy/' + PUBLISHED_PROJECTS_MODULE;
+ok('build inputs are the discovery result plus the build tools (no second manifest parser)', () => {
+  const paths = buildInputPaths(fakeDiscovery([['01-header.js', 'a'], ['02-body.js', 'b']]));
+  assert.deepEqual(paths.slice(0, 3), ['src/legacy/manifest.json', 'src/legacy/01-header.js', 'src/legacy/02-body.js']);
+  for (const t of BUILD_TOOL_FILES) assert(paths.includes(t), t);
+  assert(BUILD_TOOL_FILES.includes('scripts/verify-artifact.mjs'), 'freshness verification is a build tool');
+  for (const bad of [null, {}, { manifest: { path: 'src/legacy/manifest.json' }, fragments: [] }, { manifest: {}, fragments: [{ path: 'x' }] }, { manifest: { path: 'm' }, fragments: [{}] }]) assert.throws(() => buildInputPaths(bad), /unexpected build input discovery result/);
+  const src = fs.readFileSync(path.join(ROOT, 'scripts/experiments/esbuild/candidate-evidence.mjs'), 'utf8');
+  assert(/import \{ discoverBuildInputs, sourceIdentity \} from '\.\.\/\.\.\/source-policy\.mjs';/.test(src), 'imports the authoritative discovery');
+  assert(!/build\?\.fragments|SAFE_FRAGMENT/.test(src), 'no competing manifest parsing or fragment validation');
+});
+ok('build input digest hashes the exact bytes discovery handed to the build', () => {
+  const tools = (p) => Buffer.from('tool:' + p);
+  const a = buildInputDigest(fakeDiscovery([['01-a.js', 'one'], ['24-m.js', 'module v1']]), tools);
+  const b = buildInputDigest(fakeDiscovery([['01-a.js', 'one'], ['24-m.js', 'module v2']]), tools);
+  assert.equal(a.files, 2 + 1 + BUILD_TOOL_FILES.length);
+  assert.notEqual(a.digest, b.digest, 'a module-only change changes buildInputs');
+  assert.deepEqual(buildInputDigest(fakeDiscovery([['01-a.js', 'one'], ['24-m.js', 'module v1']]), tools), a, 'deterministic');
+  assert.throws(() => buildInputDigest(fakeDiscovery([['01-a.js', 'x'], ['01-a.js', 'x']]), tools), /duplicate input path/);
+});
+ok('this checkout: the extracted projection module is an actual build input and in the source inventory', () => {
+  const discovered = discoverBuildInputs(LEGACY_DIR);
+  const paths = buildInputPaths(discovered);
+  assert(discovered.fragments.some((f) => f.path === MODULE_PATH), 'discovery lists the module');
+  assert(paths.includes(MODULE_PATH), 'buildInputs includes the module');
+  assert(lsFiles(INVENTORY_PATHSPECS).includes(MODULE_PATH), 'sourceInventory includes the module');
+  assert(!MODULE_PATH.startsWith('src/backend/'), 'module stays in src/legacy/ in this milestone');
+  assert.equal(buildInputs().files, paths.length);
+  assert.deepEqual(sourceIdentity(LEGACY_DIR), discovered.source, 'source identity is the discovery identity');
+  assert(sourceInventory().files >= paths.length);
+});
+ok('both build paths and the freshness check consume the same discovery', () => {
+  for (const f of ['scripts/build.mjs', 'scripts/experiments/esbuild/build.mjs']) assert(/discoverBuildInputs\(/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), f);
+  assert(/sourceIdentity|discoverBuildInputs/.test(fs.readFileSync(path.join(ROOT, 'scripts/verify-artifact.mjs'), 'utf8')), 'verify-artifact.mjs');
+});
+ok('workflow trigger covers module-only changes', () => {
+  const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/esbuild-candidate-evidence.yml'), 'utf8');
+  assert(/^\s+- "src\/\*\*"$/m.test(wf), 'src/** trigger');
+  assert(MODULE_PATH.startsWith('src/'));
+});
+ok('module change, missing, invalid, duplicate and untracked inputs fail closed', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ci03a-mod01c-'));
+  try {
+    const write = (fragments) => fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ format: MANIFEST_FORMAT, build: { fragments } }));
+    fs.writeFileSync(path.join(dir, '01-a.js'), 'const a = 1;\n');
+    fs.writeFileSync(path.join(dir, '24-m.js'), 'export function m() { return 1; }\n');
+    write(['01-a.js', '24-m.js']);
+    const before = discoverBuildInputs(dir);
+    const record = provenanceRecord(Buffer.from('artifact'), before.source);
+    assert.deepEqual(validateProvenance(record, Buffer.from('artifact'), before.source), []);
+    fs.writeFileSync(path.join(dir, '24-m.js'), 'export function m() { return 2; }\n');
+    const after = discoverBuildInputs(dir);
+    assert.notEqual(after.source.fragmentsDigest, before.source.fragmentsDigest, 'module change changes source identity');
+    assert(validateProvenance(record, Buffer.from('artifact'), after.source).some((e) => /stale artifact/.test(e)), 'stale provenance is rejected');
+    const e = make('linux'); e.source = before.source;
+    assert(validateRecord(e, { ...ctx, source: after.source }, pins).includes('mismatched source identity'), 'stale source identity is rejected');
+    write(['01-a.js', '99-missing.js']); assert.throws(() => buildInputPaths(discoverBuildInputs(dir)), /missing/);
+    write(['01-a.js', '../x.js']); assert.throws(() => buildInputPaths(discoverBuildInputs(dir)), /unsafe or invalid path/);
+    write(['01-a.js', '01-A.js']); assert.throws(() => buildInputPaths(discoverBuildInputs(dir)), /duplicate entry/);
+    write([]); assert.throws(() => buildInputPaths(discoverBuildInputs(dir)), /non-empty array/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  const paths = buildInputPaths(fakeDiscovery([['01-a.js', 'a'], ['24-m.js', 'm']]));
+  assert.deepEqual(inventoryPaths([...paths, 'src/legacy/README.md'], paths), [...paths, 'src/legacy/README.md']);
+  assert.throws(() => inventoryPaths(paths.filter((p) => p !== 'src/legacy/24-m.js'), paths), /build input not tracked: src\/legacy\/24-m.js/);
+});
+ok('inventory pathspecs cover all of src/, nested scripts and dependency config (this checkout)', () => {
+  const inventory = lsFiles(INVENTORY_PATHSPECS);
+  for (const p of lsFiles(['src'])) assert(inventory.includes(p), p);
+  for (const p of ['scripts/build.mjs', 'scripts/source-policy.mjs', 'scripts/experiments/esbuild/build.mjs', 'scripts/experiments/esbuild/candidate-evidence.mjs', 'package.json', '.gitattributes', 'alat-uji/local-dev/package.json', 'alat-uji/local-dev/package-lock.json', '.github/workflows/esbuild-candidate-evidence.yml']) assert(inventory.includes(p), p);
+  assert(!inventory.some((p) => p.endsWith('.md') && p.startsWith('scripts/')), 'documentation is not an input');
+  assert(!inventory.some((p) => p.startsWith('docs/')));
+});
+// F2 — tooling and dependency configuration changes are reported.
+ok('tooling warning covers lockfiles, package.json, .gitattributes and dependency config', () => {
+  for (const p of ['alat-uji/local-dev/package-lock.json', 'alat-uji/local-dev/package.json', 'package.json', 'package-lock.json', '.gitattributes', '.npmrc', '.nvmrc', '.node-version', 'alat-uji/local-dev/.npmrc', 'scripts/*.mjs', '.github/workflows/esbuild-candidate-evidence.yml']) assert(TOOLING_PATHSPECS.includes(p), p);
+  const tooling = lsFiles(TOOLING_PATHSPECS);
+  for (const p of ['alat-uji/local-dev/package-lock.json', 'alat-uji/local-dev/package.json', '.gitattributes', 'package.json', 'scripts/build.mjs', 'scripts/experiments/esbuild/build.mjs', 'scripts/experiments/esbuild/candidate-evidence.test.mjs']) assert(tooling.includes(p), p);
+  assert(!tooling.some((p) => p.startsWith('src/')), 'application source is not tooling');
+  for (const p of TOOLING_PATHSPECS) assert(INVENTORY_PATHSPECS.includes(p), 'tooling is part of the inventory: ' + p);
+});
+// F3 — untrusted text cannot add Markdown links, HTML or table cells; diagnostics stay readable.
+ok('plain text keeps diagnostics and neutralizes Markdown, HTML and tables', () => {
+  const diagnostic = 'stale base SHA: merge commit base parent differs from the pull request base SHA; record 0: format (' + 'a'.repeat(40) + ')';
+  assert.equal(plainText(diagnostic), diagnostic);
+  const hostile = 'x [click](https://evil.example) <img src=x onerror=alert(1)> | cell | `code` ![i](u)\n## heading';
+  const clean = plainText(hostile);
+  assert.doesNotMatch(clean, /[[\]<>|`!#\n]/);
+  assert.equal(plainText('a'.repeat(5000)).length, 2000);
+});
+rejected('hostile field name is neutralized', 'unexpected field(s) in record: ?click?', (r) => { r[0]['[click](https://evil.example)<b>|'] = 1; });
+ok('hostile field names never reach the error text verbatim', () => {
+  const r = structuredClone([linux, windows]); r[0]['[a](http://e)<i>|`'] = 1;
+  for (const e of compareRecords(r, ctx, pins)) assert.doesNotMatch(e, /[[\]<>|`]/, e);
+});
+ok('summary neutralizes candidate-controlled tooling paths', () => {
+  const c = comparison([linux, windows], ['scripts/x.mjs', 'scripts/[a](https:/e.example)<b>|`.mjs']);
+  const line = renderSummary(c).split('\n').find((l) => l.includes('Warning'));
+  assert.match(line, /scripts\/x\.mjs/);
+  assert.doesNotMatch(line.replace(/`[^`]*`/g, (m) => m.slice(1, -1)), /[[\]<>|]/);
+  assert.equal((line.match(/`/g) || []).length, 4, 'one code span per path');
+});
 
 ok('pin status reflects the approved pins', () => {
   assert.deepEqual(pinStatusOf(artifacts, pins), { worker: 'differ', esbuild: 'differ' });
