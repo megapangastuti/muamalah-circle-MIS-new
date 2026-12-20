@@ -378,13 +378,16 @@ async function Fo(a, e, i) {
   let m = await en(a, e);
   if (!m) return V({ error: "Silakan masuk terlebih dahulu" }, 401);
   if (a.method !== "GET" && a.headers.get("X-MC") !== "1") return V({ error: "Permintaan tidak valid" }, 400);
-  let l = await mcAclUser(a, e, m, (age) => ke(o, age), Xe, n);
+  let strictAcl;
+  let l = await mcAclUser(a, e, m, (age) => age === MC_ACL_STRICT
+    ? ke(o, age).then((list) => (strictAcl = list))
+    : ke(o, age), Xe, n);
+  let aclStop = mcAclGate(a, l, strictAcl);
+  if (aclStop) return V(aclStop, 503, { "Retry-After": "30" });
   if (!l)
     return V({ error: "Akun Anda sudah tidak aktif. Hubungi Koordinator." }, 401, {
       "Set-Cookie": Ma(Qt, "", { maxAge: 0, secure: u }),
     });
-  let aclStop = mcAclGate(a, l); // SEC-05: access list unreadable -> no write / Koordinator-level request on session claims
-  if (aclStop) return V(aclStop, 503, { "Retry-After": "30" });
   let w = n.split("/").filter(Boolean).slice(1),
     [y, d, g, c] = w;
   if (y === "usage" && a.method === "POST")

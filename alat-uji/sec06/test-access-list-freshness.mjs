@@ -106,12 +106,14 @@ const session = (u, extra = {}) => ({ email: u.email, name: u.name, level: u.lev
 async function runCase(mod, id, world, body) {
   const iso = await mod(id), iso2 = await mod(id); // two isolates: separate module state, one Notion world
   W = { rows: [S1, KO], tasks: [task(1, [[S1.notionId, S1.email]])], accessFault: false, hold: null, log: [], unexpected: [], writes: 0, ...world };
-  const env = { ...F.newEnv(F.createKV({})), ADMIN_EMAILS: AD.email };
+  const kv = F.createKV({});
+  const env = { ...F.newEnv(kv), ADMIN_EMAILS: AD.email };
   const checks = [];
   const ck = (ok, label, info = "") => (checks.push({ ok: !!ok, label, info: String(info) }), !!ok);
   const req = async (u, method, p, o = {}) => F.call(o.second ? iso2 : iso, env, method, p, { cookie: await F.sessionCookie(session(u, o.claim)), ...(o.body !== undefined ? { body: o.body } : {}), headers: o.headers || {} });
   const api = {
     ck,
+    kvMutations: () => kv.stats.ops.put.attempt + kv.stats.ops.delete.attempt,
     fault: (on) => { W.accessFault = on; },
     reset: () => { W.log.length = 0; W.writes = 0; },
     patchTask: (u, n, o = {}) => req(u, "PATCH", "/api/tasks/" + norm(tid(n)), { body: { status: "Done" }, ...o }),
@@ -140,6 +142,14 @@ const refused = (r) => r.status === 503 && MSG.test((r.json && r.json.error) || 
 const EXC = "case completed without an exception";
 const B = { second: true };
 const off = (u) => ({ ...u, active: false });
+async function completeAclRead(elapsedMs, request) {
+  const hold = holdNext();
+  const response = request();
+  await hold.seen;
+  F.advance(elapsedMs);
+  hold.release();
+  return response;
+}
 const L = {
   write: "31 s after a deactivation in Notion, a write is refused (401) in both isolates",
   noWrite: "the refused writes changed no page",
@@ -241,6 +251,56 @@ const CASES = {
     const r = await patchTask(S1, 1);
     ck(r.status === 401, L.age, st(r));
   }],
+  "direct-write-at-boundary": [{}, async ({ ck, patchTask }) => {
+    const before = await completeAclRead(29_999, () => patchTask(S1, 1));
+    const at = await completeAclRead(30_000, () => patchTask(S1, 1, B));
+    ck(before.status === 200 && at.status === 200 && W.writes === 2 && accessQueries() === 2,
+      "cold writes with evidence aged 29,999 ms or exactly 30,000 ms succeed across two isolates", [st(before), st(at), W.writes]);
+  }],
+  "expired-direct-write": [{}, async ({ ck, patchTask, kvMutations }) => {
+    const result = await completeAclRead(30_001, () => patchTask(S1, 1));
+    ck(refused(result) && W.log.length === 1 && accessQueries() === 1 && W.writes === 0 && kvMutations() === 0,
+      "expired direct evidence rejects the write before handler I/O, without another ACL attempt", st(result));
+  }],
+  "inactive-or-deleted-direct-write": [{}, async ({ ck, patchTask, kvMutations }) => {
+    W.rows = [off(S1), KO];
+    const inactive = await completeAclRead(30_000, () => patchTask(S1, 1));
+    W.rows = [KO];
+    const deleted = await completeAclRead(30_001, () => patchTask(S1, 1, B));
+    ck(inactive.status === 401 && refused(deleted) && W.log.length === 2 && accessQueries() === 2 && W.writes === 0 && kvMutations() === 0,
+      "fresh evidence denies an inactive account; expired evidence for a deleted account denies before handler I/O", [st(inactive), st(deleted)]);
+  }],
+  "expired-coordinator-refresh": [{}, async ({ ck, usageGet, kvMutations }) => {
+    ck((await usageGet(KO)).status === 200 && (await usageGet(KO, B)).status === 200, "both isolates warmed as Koordinator");
+    W.rows = [S1, { ...KO, level: "Staff" }];
+    F.advance(31_000);
+    const mutations = kvMutations();
+    const before = accessQueries();
+    const fresh = await completeAclRead(30_000, () => usageGet(KO));
+    const expired = await completeAclRead(30_001, () => usageGet(KO, B));
+    ck(fresh.status === 403 && refused(expired) && accessQueries() - before === 2 && kvMutations() === mutations,
+      "fresh evidence enforces role downgrade; expired strict evidence returns 503 even if it indicates Staff", [st(fresh), st(expired)]);
+  }],
+  "invalidated-direct-write": [{}, async ({ ck, patchTask, refresh, kvMutations }) => {
+    const hold = holdNext();
+    const pending = patchTask(S1, 1);
+    await hold.seen;
+    const refreshResult = await refresh(KO);
+    const calls = W.log.length;
+    const mutations = kvMutations();
+    hold.release();
+    const result = await pending;
+    ck(refreshResult.status === 200 && refused(result) && W.log.length === calls && W.writes === 0 && kvMutations() === mutations,
+      "a same-isolate invalidation before the decision rejects the pending strict read without handler I/O or retry", [st(refreshResult), st(result)]);
+  }],
+  "clock-rewind-refresh": [{}, async ({ ck, mine, patchTask }) => {
+    F.advance(60_000);
+    const warmed = await mine(S1);
+    F.advance(-60_000);
+    const first = await patchTask(S1, 1), second = await patchTask(S1, 1);
+    ck(warmed.status === 200 && first.status === 200 && second.status === 200 && accessQueries() === 2,
+      "after a clock rewind, one fresh read replaces future-dated evidence and is reused", [st(first), st(second), accessQueries()]);
+  }],
 };
 
 // ---------------------------------------------------------------- run on the exact artifact (controls)
@@ -251,16 +311,16 @@ for (const [id, [world, body]] of Object.entries(CASES)) { const r = await runCa
 // ---------------------------------------------------------------- mutants
 // [name, anchor, replacement, [[case, label]]]
 const MUTANTS = [
-  ["no-age-limit", "<= maxAge * 1e3) return c;", "<= 120 * 1e3) return c;", [["revoked-write-window", L.write], ["demoted-koordinator-window", L.koor], ["strict-read-fails", L.failWrite]]],
+  ["no-age-limit", "age <= maxAge * 1e3", "age <= 120 * 1e3", [["revoked-write-window", L.write], ["demoted-koordinator-window", L.koor], ["strict-read-fails", L.failWrite]]],
   ["write-not-strict", "return Ei(m, e, () => read(MC_ACL_STRICT), t);", "return Ei(m, e, () => read(), t);", [["revoked-write-window", L.write]]],
   ["koordinator-not-strict", "if (telemetry || !l || l.level", "return l; if (telemetry || !l || l.level", [["demoted-koordinator-window", L.koor], ["strict-read-fails", L.failKoor]]],
   ["strict-for-all-reads", "let l = await Ei(m, e, () => read(), t);", "let l = await Ei(m, e, () => read(MC_ACL_STRICT), t);", [["plain-read-window", L.readCached]]],
   ["telemetry-strict", "let telemetry = path === \"/api/usage\" && a.method === \"POST\";", "let telemetry = !1;", [["plain-read-window", L.telemetry]]],
   ["session-level-fallback", "mcAclVerified.has(k) ? k : { ...l };", "mcAclVerified.has(k) ? k : k;", [["strict-read-fails", L.failClaim]]],
   ["marker-left-over", "let k = await Ei({ ...m }, e,", "let k = await Ei(m, e,", [["strict-read-fails", L.failAdmin]]],
-  ["epoch-ignored", "epoch === mcAclEpoch && left > 0", "left > 0", [["in-flight-during-change", L.race]]],
-  ["older-overwrites-newer", "!(cur && mcAclAt.get(cur) > at) && ", "", [["older-read-finishes-late", L.newer]]],
-  ["age-from-read-end", "mcAclAt.set(v, at);", "mcAclAt.set(v, Date.now());", [["slow-read-age", L.age]]],
+  ["epoch-ignored", "&& mcAclEpoch++;", "&& void 0;", [["in-flight-during-change", L.race]]],
+  ["older-overwrites-newer", "!(cachedAt > at && cachedAt <= finishedAt) && ", "", [["older-read-finishes-late", L.newer]]],
+  ["age-from-read-end", "mcAclEvidence.set(v, { startedAt: at, epoch });", "mcAclEvidence.set(v, { startedAt: Date.now(), epoch });", [["slow-read-age", L.age]]],
 ];
 const pick = (r, label) => r.checks.filter((c) => c.label === label);
 for (const [name, from, to, targets] of MUTANTS) {

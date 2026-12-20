@@ -813,8 +813,9 @@ async function mcAclUser(a, e, m, read, t, path) {
 }
 // SEC-05: fail closed for writes and Koordinator-level requests when the access list could not be read in this request.
 // Returns null when the request may proceed. Plain reads by other levels keep the previous behaviour (owner option B).
-function mcAclGate(a, l) {
-  if (mcAclVerified.has(l) || (a.method === "GET" && l.level !== "Koordinator")) return null;
+function mcAclGate(a, l, strictAcl) {
+  if ((!strictAcl || mcAclFresh(strictAcl, MC_ACL_STRICT)) &&
+      (!l || mcAclVerified.has(l) || (a.method === "GET" && l.level !== "Koordinator"))) return null;
   return { error: "Daftar akses sedang tidak bisa dibaca. Coba lagi sebentar." };
 }
 var As = {

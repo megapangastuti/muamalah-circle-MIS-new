@@ -58,10 +58,29 @@ export const SUITES = Object.freeze([
   // mandatory suite — notulensi read/written on the website, notulen appointment, photo upload —
   // docs/MCFITUR-62-NOTULENSI-WEBSITE.md
   "alat-uji/mcfitur62/test-notulensi-web.mjs",
-  // SEC-06 (user approval 19-12-2026 in the session, "Ya, daftarkan"): 23rd mandatory suite — writes and
-  // Koordinator-level requests use an access list at most 30 s old — docs/SEC-06-ACCESS-LIST-FRESHNESS.md
+  // CI-04B (owner approval 20-12-2026, CI-04A assessment): 23rd–28th mandatory suites — recently integrated features and
+  // the published-projects public endpoint / MOD-01C module, previously run by no CI job.
+  // MCFITUR-64: Kalender & Konten Sosmed menu placement per role (runs with --mutants, see SUITE_ARGS)
+  "alat-uji/mcfitur64/test-menu-konten.mjs",
+  // MCFITUR-65: re-ticked content assignees notified again, "Mati" e-mail text (runs with --mutants, see SUITE_ARGS)
+  "alat-uji/mcfitur65/test-notifikasi.mjs",
+  // MCFITUR-47 revision 5: Rapot & Apresiasi only for Koordinator; slim leaderboard rows for every other role
+  "alat-uji/mcfitur47/test-rapot-peringkat.mjs",
+  // MCFITUR-43: daily check-in / check-out popup
+  "alat-uji/mcfitur43/test-checkin-popup.mjs",
+  // published projects: GET /api/public/landing behaviour, public field allowlist, cache (built artifact)
+  "alat-uji/published-projects/test-landing-projection.mjs",
+  // MOD-01C: the extracted projection module src/legacy/24-published-projects-projection.js, called directly
+  "alat-uji/published-projects/test-project-landing-items.mjs",
+  // SEC-06A: authorization evidence freshness and fail-closed behavior.
   "alat-uji/sec06/test-access-list-freshness.mjs",
 ]);
+// Extra arguments for a registered suite. "--mutants" runs the suite's normal checks AND its mutation checks in the same
+// process, so each suite still runs exactly once. Keys must be registered suites.
+export const SUITE_ARGS = Object.freeze({
+  "alat-uji/mcfitur64/test-menu-konten.mjs": Object.freeze(["--mutants"]),
+  "alat-uji/mcfitur65/test-notifikasi.mjs": Object.freeze(["--mutants"]),
+});
 export const SUITE_TIMEOUT_MS = 20 * 60e3;
 // environment overrides that would point a suite at another artifact or registry (same list verify-all clears)
 export const CLEARED_ENV = ["MC34_DIST", "MC34_RESOURCE_BASELINE", "MC34_KNOWN_ISSUES", "MC34_GZIP_LOG", "MC34_GZIP_CONTEXT", "MC34_LEGACY_REGISTRY", "MC34_PROVENANCE", "MC34_SUITE", "MC36_MUTANT", "MC36_POLLING_OUT"];
@@ -116,16 +135,17 @@ export function classify(suite, r) {
   return { suite, ok: true, reason: "exit 0" };
 }
 
-export function runSuites(suites, { root = ROOT, exists = fs.existsSync, spawn = spawnSync, env = process.env, log = console.log, afterEach = () => null } = {}) {
+export function runSuites(suites, { root = ROOT, exists = fs.existsSync, spawn = spawnSync, env = process.env, log = console.log, afterEach = () => null, args = SUITE_ARGS } = {}) {
   if (!Array.isArray(suites) || !suites.length) throw new Error("empty suite inventory");
   const childEnv = { ...env };
   for (const k of CLEARED_ENV) delete childEnv[k];
   const results = [];
   for (const suite of suites) {
     const file = path.join(root, suite);
-    log(`\n=== ${suite}`);
+    const extra = Object.hasOwn(args, suite) ? args[suite] : [];
+    log(`\n=== ${suite}${extra.length ? " " + extra.join(" ") : ""}`);
     if (!exists(file)) { results.push({ suite, ok: false, reason: "suite file missing" }); log(`FAIL  ${suite}: suite file missing`); continue; }
-    const res = classify(suite, spawn(process.execPath, [file], { cwd: root, env: childEnv, stdio: "inherit", timeout: SUITE_TIMEOUT_MS }));
+    const res = classify(suite, spawn(process.execPath, [file, ...extra], { cwd: root, env: childEnv, stdio: "inherit", timeout: SUITE_TIMEOUT_MS }));
     const drift = afterEach(suite);
     if (drift) { res.ok = false; res.reason += `; ${drift}`; }
     results.push(res);

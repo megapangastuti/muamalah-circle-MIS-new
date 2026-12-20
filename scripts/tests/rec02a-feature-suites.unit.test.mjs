@@ -5,18 +5,17 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { SUITES, CLEARED_ENV, ROOT, classify, runSuites, summarize, checkArtifact } from '../run-feature-suites.mjs';
+import { SUITES, SUITE_ARGS, CLEARED_ENV, ROOT, classify, runSuites, summarize, checkArtifact } from '../run-feature-suites.mjs';
 import { provenanceRecord } from '../source-policy.mjs';
 
 const quiet = () => {};
 const ok = () => ({ status: 0, signal: null });
 const run = (suites, o = {}) => runSuites(suites, { root: '/repo', exists: () => true, spawn: ok, log: quiet, ...o });
 
-test('inventory: the 23 approved suites, explicit, unique, present in the repository', () => {
-  assert.equal(SUITES.length, 23);
-  assert.equal(new Set(SUITES).size, 23);
+test('inventory: the 29 approved suites, explicit, unique, present in the repository', () => {
+  assert.equal(SUITES.length, 29);
+  assert.equal(new Set(SUITES).size, 29);
   assert.ok(SUITES.includes('alat-uji/sec05/test-access-list-fail-closed.mjs'));
-  assert.ok(SUITES.includes('alat-uji/sec06/test-access-list-freshness.mjs'));
   assert.ok(SUITES.includes('alat-uji/mcfitur61/test-format-notulensi.mjs'));
   assert.ok(SUITES.includes('alat-uji/mcfitur62/test-notulensi-web.mjs'));
   assert.ok(Object.isFrozen(SUITES));
@@ -24,6 +23,35 @@ test('inventory: the 23 approved suites, explicit, unique, present in the reposi
   for (const s of SUITES) assert.ok(fs.existsSync(path.join(ROOT, s)), `missing: ${s}`);
   // already covered by the mandatory gate (A4 active equivalents), deliberately not duplicated here
   assert.ok(!SUITES.includes('alat-uji/rec01/test-volunteer-report.mjs') && !SUITES.includes('alat-uji/rec01/test-listener-lifecycle.mjs'));
+});
+
+const CI04B = ['alat-uji/mcfitur64/test-menu-konten.mjs', 'alat-uji/mcfitur65/test-notifikasi.mjs', 'alat-uji/mcfitur47/test-rapot-peringkat.mjs', 'alat-uji/mcfitur43/test-checkin-popup.mjs', 'alat-uji/published-projects/test-landing-projection.mjs', 'alat-uji/published-projects/test-project-landing-items.mjs'];
+
+test('inventory: the 22 suites before CI-04B are kept, in order, and the six CI-04B suites follow', () => {
+  assert.deepEqual(SUITES.slice(22, 28), CI04B);
+  assert.equal(SUITES[28], 'alat-uji/sec06/test-access-list-freshness.mjs');
+  for (const s of ['alat-uji/rec02a/test-attendance-sessions.mjs', 'alat-uji/mcfitur44/test-feedback-ui.mjs', 'alat-uji/mcfitur45/test-struktur-per-proyek.mjs', 'alat-uji/mcfitur46/test-sppa-kalender.mjs', 'alat-uji/mcfitur47/test-lembar-kerja-relawan.mjs', 'alat-uji/mcfitur48/test-drive-proyek.mjs', 'alat-uji/mcfitur49/test-peserta-rapat-proyek.mjs', 'alat-uji/mcfitur50/test-rapat-proyek-relawan.mjs', 'alat-uji/mcfitur51/test-tab-event.mjs', 'alat-uji/rec01/test-sppa-submit.mjs', 'alat-uji/rec01/test-sppa-backend.mjs']) assert.ok(SUITES.slice(0, 22).includes(s), s);
+  assert.equal(SUITES[21], 'alat-uji/mcfitur62/test-notulensi-web.mjs');
+});
+
+test('suite arguments: MCFITUR-64 and MCFITUR-65 run with --mutants; only registered suites take arguments', () => {
+  assert.deepEqual(Object.keys(SUITE_ARGS).sort(), ['alat-uji/mcfitur64/test-menu-konten.mjs', 'alat-uji/mcfitur65/test-notifikasi.mjs']);
+  for (const [s, a] of Object.entries(SUITE_ARGS)) { assert.ok(SUITES.includes(s), s); assert.deepEqual([...a], ['--mutants']); assert.ok(Object.isFrozen(a)); }
+  assert.ok(Object.isFrozen(SUITE_ARGS));
+  for (const f of Object.keys(SUITE_ARGS)) assert.match(fs.readFileSync(path.join(ROOT, f), 'utf8'), /process\.argv\.includes\("--mutants"\)/, f);
+  const seen = [];
+  run(['plain.mjs', 'mut.mjs'], { args: { 'mut.mjs': ['--mutants'] }, spawn: (cmd, a) => (seen.push(a), ok()) });
+  assert.deepEqual(seen, [[path.join('/repo', 'plain.mjs')], [path.join('/repo', 'mut.mjs'), '--mutants']]);
+  const real = [];
+  run(SUITES, { spawn: (cmd, a) => (real.push(a), ok()) });
+  assert.equal(real.length, 29, 'each suite runs exactly once');
+  assert.deepEqual(real.filter((a) => a.length > 1).map((a) => a.slice(1)), [['--mutants'], ['--mutants']]);
+});
+
+test('a failing mutant run fails the suite like any other non-zero exit', () => {
+  const r = run(['mut.mjs'], { args: { 'mut.mjs': ['--mutants'] }, spawn: () => ({ status: 1, signal: null }) });
+  assert.equal(r[0].ok, false);
+  assert.equal(summarize(r).ok, false);
 });
 
 test('classify: only a clean exit 0 passes', () => {
@@ -82,6 +110,7 @@ test('suites run with the current Node binary, from the repository root, artifac
   run(['a.mjs'], { env: { PATH: 'x', MC34_DIST: '/other/worker.js', MC36_MUTANT: '1' }, spawn: (cmd, args, o) => (seen = { cmd, args, o }, ok()) });
   assert.equal(seen.cmd, process.execPath);
   assert.equal(seen.args[0], path.join('/repo', 'a.mjs'));
+  assert.equal(seen.args.length, 1, 'no extra arguments for a suite without SUITE_ARGS');
   assert.equal(seen.o.cwd, '/repo');
   assert.equal(seen.o.stdio, 'inherit');
   assert.ok(seen.o.timeout > 0);

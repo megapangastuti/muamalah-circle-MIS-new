@@ -1109,20 +1109,28 @@ async function mc57GuestId(e, a, rows, i, em) {
   return v;
 }
 // SEC-06 (decision 19-12-2026): the isolate cache keeps the access list for 120 s, measured from the START of the Notion
-// read. A caller that passes maxAge (seconds) gets a list at most that old; an older entry is read again. A failed re-read
-// throws and leaves the cached entry in place for plain reads. mcAclAt: list object -> time its read started.
-var mcAclAt = new WeakMap();
+// read. Refresh older cache entries; the dispatcher checks strict evidence again before authorizing the request.
+// A failed refresh leaves the cached entry in place for plain reads.
+var mcAclEvidence = new WeakMap();
+function mcAclFresh(list, maxAge) {
+  let evidence = mcAclEvidence.get(list);
+  if (!evidence || evidence.epoch !== mcAclEpoch) return false;
+  let age = Date.now() - evidence.startedAt;
+  return age >= 0 && age <= maxAge * 1e3;
+}
 async function ke(a, maxAge = 120) {
   let c = fr("access-list");
-  if (c && Date.now() - mcAclAt.get(c) <= maxAge * 1e3) return c;
+  if (c && (maxAge === 120 ? Date.now() - mcAclEvidence.get(c).startedAt <= 120_000 : mcAclFresh(c, maxAge))) return c;
   let at = Date.now(),
     epoch = mcAclEpoch,
     v = await mcAclRead(a),
-    left = 120 - (Date.now() - at) / 1e3,
-    cur = fr("access-list");
-  mcAclAt.set(v, at);
-  // not stored when an access change was made meanwhile, or when a newer read already finished
-  epoch === mcAclEpoch && left > 0 && !(cur && mcAclAt.get(cur) > at) && gr("access-list", v, left);
+    finishedAt = Date.now(),
+    left = 120 - (finishedAt - at) / 1e3,
+    cur = fr("access-list"),
+    cachedAt = cur && mcAclEvidence.get(cur).startedAt;
+  mcAclEvidence.set(v, { startedAt: at, epoch });
+  // Keep newer evidence only if its timestamp is usable. A clock rewind must not pin a future-dated cache entry.
+  epoch === mcAclEpoch && finishedAt >= at && left > 0 && !(cachedAt > at && cachedAt <= finishedAt) && gr("access-list", v, left);
   return v;
 }
 async function mcAclRead(a) {
