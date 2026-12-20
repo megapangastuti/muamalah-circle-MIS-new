@@ -73,10 +73,14 @@ async function mc26Team(a, e) {
     .slice(0, 150);
 }
 async function mc26Proj(a) {
-  const overrides = (await M(a, "lp_proj", { items: [] })).items || [];
-  const projects = await Fr(a);
-  const todayWib = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
-  return projectLandingItems(projects, overrides, todayWib, { fe, mc24Pub });
+  // MOD-02C: wiring only — KV read ports, clock and projection (src/legacy/24-published-projects-source.js)
+  const readJson = (key, fallback) => M(a, key, fallback);
+  return buildPublishedProjects({
+    catalog: createKvProjectCatalog(readJson),
+    curation: createKvLandingCuration(readJson),
+    now: () => Date.now(),
+    project: (projects, overrides, todayWib) => projectLandingItems(projects, overrides, todayWib, { fe, mc24Pub }),
+  });
 }
 async function mc26LpSet(e, p, k) {
   k = k || {};
