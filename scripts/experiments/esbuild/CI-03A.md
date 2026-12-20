@@ -1,6 +1,6 @@
-# CI-03A — evidence kandidat artefak (pelengkap, bukan persetujuan)
+# CI-03A / CI-03A.1 — evidence kandidat artefak (pelengkap, bukan persetujuan)
 
-Workflow `.github/workflows/esbuild-candidate-evidence.yml` menghitung identitas **kandidat** dua artefak hasil build pada setiap pull request yang menyentuh input build:
+Workflow `.github/workflows/esbuild-candidate-evidence.yml` menghitung identitas **kandidat** dua artefak hasil build pada setiap pull request yang menyentuh `src/**`, `scripts/**`, workflow ini, atau konfigurasi dependensi (`.gitattributes`, `.npmrc`, `.nvmrc`, `.node-version`, `package.json`/`package-lock.json` root dan `alat-uji/local-dev/`):
 
 | Artefak | Dibangun oleh | Pin disetujui (hanya dibaca) |
 |---|---|---|
@@ -11,7 +11,7 @@ Workflow ini **tidak** menyetujui apa pun, **tidak** mengubah pin, tidak menulis
 
 ## Klasifikasi risiko
 
-**Risiko tinggi (perubahan CI/tooling), wajib review teknis manusia.** Risiko runtime aplikasi rendah, karena tidak ada perubahan `src/`, pin, atau gate wajib. Namun perubahan ini menyentuh eksekusi GitHub Actions, pembuatan identitas artefak, provenance build, verifikasi rantai pasok, dan pemrosesan kode PR yang tidak tepercaya. Auto-merge tidak boleh diaktifkan untuk PR CI-03A atau perubahan berikutnya pada file-file ini.
+**Risiko tinggi (perubahan CI/tooling), wajib review teknis manusia.** Risiko runtime aplikasi rendah, karena tidak ada perubahan `src/`, pin, atau gate wajib. Namun perubahan ini menyentuh eksekusi GitHub Actions, pembuatan identitas artefak, provenance build, verifikasi rantai pasok, dan pemrosesan kode PR yang tidak tepercaya. Auto-merge tidak boleh diaktifkan untuk PR CI-03A atau perubahan berikutnya pada file-file ini. Klasifikasi yang sama berlaku untuk CI-03A.1: wajib review teknis independen oleh manusia sebelum merge.
 
 ## Cara kerja
 
@@ -27,26 +27,29 @@ PR (pull_request, token read-only)
  └─ compare (linux)     : unduh 2 metadata run+attempt ini → validasi ketat → bandingkan → ringkasan
 ```
 
-## Skema metadata `ci-03a-candidate-evidence/1`
+## Skema metadata `ci-03a-candidate-evidence/2`
 
-Semua field wajib, field lain ditolak. Tidak ada waktu, host, atau path absolut.
+Semua field wajib, field lain ditolak. Tidak ada waktu, host, atau path absolut. CI-03A.1 menaikkan format dari `/1` ke `/2` (perbandingan: `ci-03a-candidate-comparison/2`); record `/1` ditolak oleh validator `/2`. Ini tidak berdampak karena metadata selalu dibuat dan dibandingkan dalam run yang sama, tetapi artifact run lama tidak bisa divalidasi ulang dengan tooling baru.
 
 | Field | Isi |
 |---|---|
-| `format`, `trust` | `ci-03a-candidate-evidence/1`, `candidate-consistency-only` |
+| `format`, `trust` | `ci-03a-candidate-evidence/2`, `candidate-consistency-only` |
 | `run` | `id` (run ID), `attempt`, `event` |
 | `git` | `kind` (`pull-request-merge` atau `ref`), `headSha`, `baseSha` (null untuk `ref`), `integrationCommit` (merge commit sintetis GitHub), `integrationTree`, `sourceTree` (tree dari file di disk yang benar-benar dibangun) |
 | `platform` | `os` (`linux`/`win32`), `arch` (`x64`), `image` (image runner, informatif) |
 | `toolchain` | `node`, `esbuild` (terpasang), `esbuildLocked` (lockfile) |
-| `buildInputs` | `digest` SHA-256 atas `path\0sha256\n` dari manifest, setiap fragmen di manifest, `.gitattributes`, skrip build/policy/esbuild/evidence, generator, workflow, `package.json` dan lockfile local-dev; `files` jumlahnya |
-| `source` | `sourceIdentity()` yang sama dengan provenance `dist/worker.js` |
+| `buildInputs` | **Dependensi build yang sebenarnya dibaca**: `digest` SHA-256 atas `path\0sha256\n` dari manifest, setiap fragmen di manifest, `.gitattributes`, skrip build/policy/esbuild/evidence, generator, workflow, `package.json` dan lockfile local-dev; `files` jumlahnya |
+| `sourceInventory` | **Inventori pelengkap**, bukan bukti dependensi: digest yang sama atas semua file terlacak Git di `src/`, `scripts/**/*.mjs`, workflow ini, dan konfigurasi dependensi; `files` jumlahnya. Setiap build input wajib terlacak Git |
+| `source` | `sourceIdentity()` yang sama dengan provenance `dist/worker.js`; harus **sama persis** (tanpa field tambahan atau hilang) dengan nilai yang dihitung ulang oleh job compare dari checkout-nya |
 | `lockfileSha256` | SHA-256 `alat-uji/local-dev/package-lock.json` |
 | `artifacts` | `worker` dan `esbuild`, masing-masing `sha256` dan `bytes` |
 | `rounds` | dua pasangan identitas dari dua build bersih |
 | `deterministic` | `true` hanya jika semua ronde identik |
 | `pinStatus` | `worker`/`esbuild`: `match` atau `differ` terhadap pin disetujui |
 
-Evidence otomatis tidak berlaku ketika head, base, merge tree, input build, lockfile, Node, esbuild, run ID atau attempt berubah.
+Path di `buildInputs` dan `sourceInventory` diurutkan, unik, dan memakai `/`; path absolut, huruf drive, `\`, serta segmen kosong, `.` atau `..` ditolak, sehingga digest sama di Linux dan Windows.
+
+Evidence otomatis tidak berlaku ketika head, base, merge tree, input build, inventori sumber, lockfile, Node, esbuild, run ID atau attempt berubah.
 
 ## Tanggung jawab
 
@@ -58,11 +61,11 @@ Evidence otomatis tidak berlaku ketika head, base, merge tree, input build, lock
 - **Melihat hasil**: tab PR → *Checks* → `esbuild candidate evidence` → halaman run; ringkasan ada di bagian *Summary*. File lengkap ada di artifact `ci03a-comparison-<run>-<attempt>`.
 - **Evidence kandidat vs pin disetujui**: `pinStatus: differ` hanya berarti identitas kandidat berbeda dari `EXPECTED` di `evidence.mjs`. Itu bukan persetujuan. Pin diubah manual, dalam commit yang direview, setelah diff sumber diperiksa. Sesudahnya `esbuild experimental` dan `regression` harus lulus pada commit final.
 - **Evidence basi**: bandingkan `git.headSha` dengan commit terakhir PR, dan `run.id`/`attempt` dengan run terbaru. Push baru atau base yang bergerak menghasilkan run baru. Pakai hanya run terbaru yang hijau untuk head PR saat ini.
-- **Peringatan tooling**: jika ringkasan menyebut PR mengubah tooling evidence, evidence itu dilaporkan oleh tooling yang diubah kandidat. Tinjau diff tooling dulu, atau hitung ulang secara lokal dari checkout tepercaya.
+- **Peringatan tooling**: mencakup `scripts/**/*.mjs`, workflow ini, `.gitattributes`, `.npmrc`, `.nvmrc`, `.node-version`, `package.json` dan `package-lock.json` (root dan local-dev). Jika ringkasan menyebut PR mengubah tooling evidence atau konfigurasi dependensi, evidence itu dilaporkan oleh tooling yang diubah kandidat. Tinjau diff tooling dulu, atau hitung ulang secara lokal dari checkout tepercaya.
 - **Linux dan Windows berbeda**: jangan pilih salah satu. Periksa `buildInputs`/`lockfileSha256` (CRLF, `.gitattributes`, lockfile), versi Node/esbuild, dan diff artefak. Perbedaan harus dijelaskan dan diperbaiki sebelum pin diperbarui.
 - **Build tidak deterministik**: `repeated-build nondeterminism` berarti dua build pada platform yang sama berbeda. Itu cacat build, bukan alasan memperbarui pin. Cari sumber waktu, urutan, atau path dalam proses build.
 - **Base/head basi**: `stale base SHA` atau `stale head SHA` berarti merge commit yang di-checkout tidak cocok dengan event. Push commit baru atau tutup-buka PR agar GitHub membuat merge commit baru. *Re-run* memakai payload event yang sama.
-- **Menjalankan ulang**: gunakan *Re-run all jobs* (attempt baru; metadata attempt lama tidak diterima), atau *Actions → esbuild candidate evidence → Run workflow* pada branch (mode `ref`, tanpa base). *Re-run failed jobs* sengaja gagal tertutup. Job platform yang sukses tidak diulang dan metadatanya tetap bernama attempt lama, sehingga compare pada attempt baru menolak karena evidence platform hilang. Jika build platform gagal atau dibatalkan, compare tidak berjalan (`needs`), jadi tidak ada perbandingan sukses.
+- **Menjalankan ulang**: gunakan *Re-run all jobs* (attempt baru; metadata attempt lama tidak diterima), atau *Actions → esbuild candidate evidence → Run workflow* pada branch (mode `ref`, tanpa base; trigger `workflow_dispatch` tersedia karena workflow aktif di branch default `main`, diverifikasi 20 Des 2026, tetapi belum pernah dijalankan). *Re-run failed jobs* sengaja gagal tertutup. Job platform yang sukses tidak diulang dan metadatanya tetap bernama attempt lama, sehingga compare pada attempt baru menolak karena evidence platform hilang. Jika build platform gagal atau dibatalkan, compare tidak berjalan (`needs`), jadi tidak ada perbandingan sukses.
 - **Lokal** (perlu commit bersih dan dependensi local-dev dari lockfile):
 
 ```powershell
@@ -77,7 +80,28 @@ Get-Content tmp/ci-03a/candidate-evidence.json
 
 - Kode PR berjalan dengan token read-only tanpa secret (`pull_request`, bukan `pull_request_target`). Nilai event hanya lewat `env`, tidak diinterpolasi ke script.
 - Kode kandidat dapat mengubah generator dan workflow ini, sehingga metadata adalah **bukti konsistensi yang dilaporkan sendiri**, bukan bukti tepercaya. Job compare menandai perubahan tooling, tetapi tanda itu juga dapat dihapus oleh PR yang berniat buruk. Pemelihara wajib melihat daftar file PR.
+- Checkout kandidat maupun job compare **tidak** tepercaya secara independen: keduanya menjalankan kode dari merge commit PR. Validasi ketat dan sanitasi hanya menangkap kesalahan dan inkonsistensi, bukan kandidat yang sengaja mengubah tooling.
 - Hash yang cocok tidak membuktikan aplikasi aman, benar, atau disetujui.
+
+## Teks tidak tepercaya di Summary dan log (CI-03A.1)
+
+Nama field asing, path dari diff tooling kandidat, dan pesan FAIL disaring dengan `plainText()` sebelum ditulis ke *Summary* atau log: hanya huruf, angka, spasi, dan `.,:;=/'"()_+-` yang dipertahankan; karakter lain (termasuk `[ ] < > | ` dan baris baru) menjadi `?`, dan panjangnya dibatasi. Link Markdown, HTML, sel tabel, dan backtick dari kandidat tidak dapat muncul di ringkasan, sementara teks diagnostik tetap terbaca.
+
+## Kompatibilitas modular dan kontrak MOD-01C (CI-03A.1)
+
+Status F1: **sebagian**. Trigger kini mencakup `src/**`, dan `sourceInventory` berubah bila ada file modul yang ditambah atau diubah. Namun `sourceInventory` saja **tidak** membuktikan bahwa modul benar-benar masuk ke artefak: `buildInputs` hanya mencakup manifest dan fragmen `src/legacy/` yang dibaca build saat ini. F1 belum tuntas sampai MOD-01C memasukkan modul ke kedua jalur build dan provenance-nya terverifikasi.
+
+Kontrak integrasi:
+
+1. Satu daftar input deterministik dibaca oleh `scripts/build.mjs` dan `assemble()`.
+2. `sourceIdentity()` dan provenance mencakup digest modul, sehingga A2 gagal bila modul berubah tanpa build ulang.
+3. Kedua artefak memuat modul yang sama dan tetap deterministik di Linux dan Windows.
+4. Pembaruan pin `EXPECTED` disetujui manusia di PR MOD-01C.
+5. Tindak lanjut kecil CI-03A: `buildInputPaths()` membaca daftar build yang sama, dan `BUILD_TOOL_FILES` memuat skrip build baru.
+
+Verifikasi kompatibilitas sebelum integrasi MOD-01C: trigger untuk perubahan yang hanya menyentuh modul, modul benar-benar ada di `buildInputs`, kesegaran `sourceIdentity()`/provenance, kedua jalur build, dan determinisme lintas platform.
+
+Urutan merge yang diusulkan: **CI-03A.1 → MOD-01C → tindak lanjut poin 5**. Jika MOD-01C masuk lebih dulu, workflow tetap terpicu dan inventori berubah, tetapi `buildInputs` belum memuat modul.
 - Tindak lanjut usulan (CI-03B): workflow `workflow_run` dari branch default yang hanya mengunduh metadata (tanpa mengeksekusi kode PR) dan memvalidasinya dengan tooling dari base tepercaya, atau perhitungan ulang lokal oleh pemelihara dari checkout tepercaya.
 
 ## Biaya dan retensi
@@ -86,4 +110,4 @@ Perkiraan per run: Linux 2–3 menit, Windows 4–6 menit (sebagian besar `npm c
 
 ## Rollback
 
-Hapus `.github/workflows/esbuild-candidate-evidence.yml`, `candidate-evidence.mjs`, `candidate-evidence.test.mjs` dan dokumen ini melalui PR biasa, atau nonaktifkan workflow di *Actions → esbuild candidate evidence → Disable workflow*. Tidak ada pin, gate wajib, ruleset, atau data yang perlu dipulihkan.
+Hapus `.github/workflows/esbuild-candidate-evidence.yml`, `candidate-evidence.mjs`, `candidate-evidence.test.mjs` dan dokumen ini melalui PR biasa, atau nonaktifkan workflow di *Actions → esbuild candidate evidence → Disable workflow*. Tidak ada pin, gate wajib, ruleset, atau data yang perlu dipulihkan. CI-03A.1 saja dapat dibatalkan dengan revert commit-nya melalui PR; skema kembali ke `/1`.

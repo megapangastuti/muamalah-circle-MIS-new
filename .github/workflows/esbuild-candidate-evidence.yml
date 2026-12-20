@@ -1,4 +1,4 @@
-# CI-03A — supplementary candidate artifact evidence (scripts/experiments/esbuild/CI-03A.md).
+# CI-03A / CI-03A.1 — supplementary candidate artifact evidence (scripts/experiments/esbuild/CI-03A.md).
 # Computes candidate identities of dist/worker.js and the experimental esbuild bundle on Linux and Windows (two clean
 # builds each), then compares both platforms from the same run and attempt. Consistency evidence only: it never
 # approves, never changes the approved pins in evidence.mjs, never writes to the repository and never deploys.
@@ -11,16 +11,21 @@ name: esbuild candidate evidence
 on:
   pull_request:
     branches: [development, main]
-    # Every input that can change either artifact identity, plus this workflow and its tooling.
+    # CI-03A.1: all application source (src/**, including future backend/frontend modules), every script and the
+    # dependency and line-ending configuration; same coverage as INVENTORY_PATHSPECS in candidate-evidence.mjs.
     paths:
-      - "src/legacy/**"
-      - "scripts/build.mjs"
-      - "scripts/source-policy.mjs"
-      - "scripts/experiments/esbuild/**"
+      - "src/**"
+      - "scripts/**"
+      - ".github/workflows/esbuild-candidate-evidence.yml"
+      - ".gitattributes"
+      - ".npmrc"
+      - ".nvmrc"
+      - ".node-version"
+      - "package.json"
+      - "package-lock.json"
       - "alat-uji/local-dev/package.json"
       - "alat-uji/local-dev/package-lock.json"
-      - ".gitattributes"
-      - ".github/workflows/esbuild-candidate-evidence.yml"
+      - "alat-uji/local-dev/.npmrc"
   workflow_dispatch:
 
 permissions:
