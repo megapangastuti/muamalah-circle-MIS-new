@@ -142,3 +142,97 @@ await check("cache and invalidation through program settings", {
   assert.equal(saved(), 2, "new landing snapshot stored");
   return { coldNotion, projectReads: count("proj:example"), snapshotReads: count("landing_cache_v3"), snapshotWrites: saved() };
 });
+
+// ---------- MOD-02B: characterization of the current read path (docs/MOD-02B-PUBLISHED-PROJECTS-CONTRACT.md) ----------
+// Pins what /api/public/landing does today, before the ProjectCatalogReader / LandingCurationReader extraction (MOD-02C).
+// The KV mock logs every call that reaches the raw binding (after the Worker's isolate read cache), keyed by a pseudonymous
+// tag; only the Published Projects keys are named here, every other key is reported by its category.
+const trackedKeys = ["landing_cache_v3", "lp_proj", "projidx", "proj:a", "proj:b"];
+const keyNames = new Map(trackedKeys.map((key) => [F.tag(key), key]));
+const kvLog = (sc, from) => sc.kv.stats.log.slice(from).map(({ op, key, cat, ok }) => `${op}:${keyNames.get(key) || cat}${ok ? "" : "!"}`);
+const tracked = (entries) => entries.filter((entry) => trackedKeys.includes(entry.replace(/^\w+:|!$/g, "")));
+const pair = () => projectSeed([publicProject("a"), publicProject("b")]);
+// requests that only read per-request configuration before the landing cache is consulted (not Published Projects data)
+const configReads = ["get:kendali_db", "get:admin_div", "get:admin_remind"];
+
+const coldIsolate = await reload("mod02b-cold"), snapshotIsolate = await reload("mod02b-snapshot");
+await check("MOD-02B cold build, memory hit and KV snapshot hit: exact KV operations", { ...pair(), lp_proj: { items: [] } }, async (sc) => {
+  const notion0 = sc.net.n.notion || 0, fetch0 = sc.counters.fetch;
+  let mark = sc.kv.stats.log.length;
+  const cold = await landing(sc, {}, coldIsolate);
+  const coldLog = kvLog(sc, mark);
+  assert.deepEqual(cold.projects.map(({ id }) => id), ["a", "b"]);
+  // verified: three sections read the project catalog (agenda, statistics, projection); projidx and proj:* are strict keys,
+  // so the isolate read cache never answers them. lp_proj is read by programs (ys) and again by mc26Proj; the second
+  // logical read is answered by the isolate read cache (30 s), so only one get reaches KV.
+  assert.deepEqual(tracked(coldLog), [
+    "get:landing_cache_v3",
+    "get:projidx", "get:proj:a", "get:proj:b",
+    "get:projidx", "get:proj:a", "get:proj:b",
+    "get:lp_proj",
+    "get:projidx", "get:proj:a", "get:proj:b",
+    "put:landing_cache_v3",
+  ]);
+  assert.deepEqual(coldLog, [...configReads, "get:landing_cache_v3", "get:landing_cfg",
+    "get:projidx", "get:proj:a", "get:proj:b", "get:projidx", "get:proj:a", "get:proj:b",
+    "get:lp_proj", "get:photos", "get:projidx", "get:proj:a", "get:proj:b", "put:landing_cache_v3"], "whole cold build: 16 gets, 1 put");
+  assert.equal(coldLog.filter((entry) => entry.startsWith("delete:") || entry.startsWith("list:")).length, 0);
+  const coldNotion = (sc.net.n.notion || 0) - notion0;
+  assert.equal(coldNotion, 8, "cold build Notion requests (agenda, statistics, team sections; none for the project list)");
+
+  mark = sc.kv.stats.log.length;
+  await landing(sc, {}, coldIsolate);
+  assert.deepEqual(kvLog(sc, mark), [], "memory hit (same isolate, < 60 s): no KV operation at all");
+
+  mark = sc.kv.stats.log.length;
+  const fromSnapshot = await landing(sc, { env: F.newEnv(sc.kv) }, snapshotIsolate);
+  assert.deepEqual(fromSnapshot.projects, cold.projects);
+  assert.deepEqual(kvLog(sc, mark), [...configReads, "get:landing_cache_v3"], "KV snapshot hit: no project or curation read");
+  assert.equal((sc.net.n.notion || 0) - notion0, coldNotion, "memory and snapshot hits make no Notion request");
+  return { coldGets: coldLog.filter((entry) => entry.startsWith("get:")).length, coldPuts: 1, coldNotion, coldFetch: sc.counters.fetch - fetch0 };
+});
+
+const emptyIsolate = await reload("mod02b-empty");
+await check("MOD-02B empty catalog: index read, no row read, snapshot still written", { projidx: [], lp_proj: { items: [] } }, async (sc) => {
+  const mark = sc.kv.stats.log.length;
+  const data = await landing(sc, {}, emptyIsolate);
+  assert.deepEqual(data.projects, []);
+  assert.deepEqual(tracked(kvLog(sc, mark)), ["get:landing_cache_v3", "get:projidx", "get:projidx", "get:lp_proj", "get:projidx", "put:landing_cache_v3"]);
+});
+
+const rowIsolate = await reload("mod02b-row-fault");
+await check("MOD-02B tolerant row read: a failing proj:<id> get drops only that project", pair(), async (sc) => {
+  const mark = sc.kv.stats.log.length;
+  const data = await landing(sc, {}, rowIsolate);
+  assert.deepEqual(data.projects.map(({ id }) => id), ["a"]);
+  assert.ok(tracked(kvLog(sc, mark)).includes("get:proj:b!"), "the failed read is attempted, then treated as missing");
+}, { kvOpts: { faults: { get: (key) => key === "proj:b" } } });
+
+// Recorded defect D-1 (current behaviour, NOT a requirement): a failed catalog index read is indistinguishable from an
+// empty catalog, and the resulting landing (projects: []) is stored as the shared KV snapshot, so other isolates serve
+// the empty list after the fault has cleared. Changing this is a behaviour change that needs separate approval; this
+// assertion is expected to change together with that fix.
+let indexFault = true;
+const faultIsolate = await reload("mod02b-index-fault"), afterIsolate = await reload("mod02b-after-fault");
+await check("MOD-02B recorded defect D-1: index read failure is cached as an empty project list", pair(), async (sc) => {
+  let mark = sc.kv.stats.log.length;
+  const failed = await landing(sc, {}, faultIsolate);
+  assert.deepEqual(failed.projects, []);
+  assert.deepEqual(tracked(kvLog(sc, mark)), ["get:landing_cache_v3", "get:projidx!", "get:projidx!", "get:lp_proj", "get:projidx!", "put:landing_cache_v3"]);
+  indexFault = false;
+  mark = sc.kv.stats.log.length;
+  const after = await landing(sc, { env: F.newEnv(sc.kv) }, afterIsolate);
+  assert.deepEqual(after.projects, [], "the empty snapshot is served after the fault cleared");
+  assert.deepEqual(kvLog(sc, mark), [...configReads, "get:landing_cache_v3"]);
+  return { defect: "D-1" };
+}, { kvOpts: { faults: { get: (key) => indexFault && key === "projidx" } } });
+
+// WIB date boundary through the public route: todayWib = UTC + 7 h, compared with the first 10 characters of start.
+for (const [at, expected] of [["2027-03-01T16:59:59.000Z", "segera"], ["2027-03-01T17:00:00.000Z", "berjalan"]]) {
+  const isolate = await reload("mod02b-wib-" + expected);
+  await check("MOD-02B WIB boundary " + at, projectSeed([publicProject("wib", { start: "2027-03-02T09:00:00+07:00" })]), async (sc) => {
+    F.resetRuntime(at);
+    const data = await landing(sc, {}, isolate);
+    assert.deepEqual(data.projects.map(({ id, status, start }) => ({ id, status, start })), [{ id: "wib", status: expected, start: "2027-03-02" }]);
+  });
+}
