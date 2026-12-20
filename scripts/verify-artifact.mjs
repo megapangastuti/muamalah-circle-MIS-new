@@ -34,7 +34,7 @@ import zlib from "node:zlib";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { BASELINE, ROOT, sha256 } from "./extract-artifact.mjs";
-import { assembleFragment, discoverBuildInputs, HISTORICAL_SOURCE, exportHistoricalSource, sourceIdentity, readProvenance, validateProvenance, provenancePath } from "./source-policy.mjs";
+import { assembleBuildFragment, discoverBuildInputs, HISTORICAL_SOURCE, exportHistoricalSource, sourceIdentity, readProvenance, validateProvenance, provenancePath } from "./source-policy.mjs";
 
 const LEGACY_DIR = path.join(ROOT, "src", "legacy");
 const MANIFEST = path.join(LEGACY_DIR, "manifest.json");
@@ -304,7 +304,7 @@ function activeTrack() {
   let inputs = null, source = null;
   try { inputs = discoverBuildInputs(LEGACY_DIR); source = inputs.source; }
   catch (error) { check(false, "current source inputs readable", error.message); }
-  const total = inputs?.fragments.reduce((n, { name, bytes }) => n + assembleFragment(name, bytes).length, 0);
+  const total = inputs?.fragments.reduce((n, fragment) => n + assembleBuildFragment(fragment).length, 0);
   check(!!inputs && total === art.length, "every listed fragment exists and the fragment sizes sum to the artifact size", `${inputs?.fragments.length || 0} fragments, ${total ?? 0} bytes`);
 
   section(`Provenance (${path.basename(provenancePath(ARTIFACT))})`);

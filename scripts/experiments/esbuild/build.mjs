@@ -4,7 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { assembleFragment, discoverBuildInputs, validateProvenance } from '../../source-policy.mjs';
+import { assembleBuildFragment, discoverBuildInputs, validateProvenance } from '../../source-policy.mjs';
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 export const outputDir = path.join(root, 'tmp/esbuild-poc');
@@ -19,7 +19,7 @@ export async function assemble({ inspectAssets = false } = {}) {
   const { manifest, fragments, source } = discoverBuildInputs(path.join(root, 'src/legacy'));
   const index = fragments.findIndex(({ name }) => name === fragment);
   if (index < 0) throw Error('Missing reviewed mcPjU fragment');
-  const parts = fragments.map(({ name, bytes }) => assembleFragment(name, bytes));
+  const parts = fragments.map(assembleBuildFragment);
   const helper = parts[index].toString('utf8');
   if (sha(parts[index]) !== reviewedHelperSha256 || !/^function mcPjU\(u\) \{[\s\S]*\}\r?\n$/.test(helper) || helper.includes('export ')) throw Error('Unexpected mcPjU fragment: review purity and transformation before proceeding');
   const module = 'export ' + helper;

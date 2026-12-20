@@ -1,6 +1,6 @@
 {
   "format": "mcfitur-legacy-fragments/1",
-  "description": "Ordered legacy source fragments of the MCFITUR-31 Worker. Fragments are build inputs that are concatenated byte-for-byte; they are NOT independent ES modules. The historical release artifact remains the authoritative release baseline.",
+  "description": "Ordered legacy source fragments of the MCFITUR-31 Worker. Build inputs are assembled in order; the frontend HTML source is packaged as the Jn fragment. The historical release artifact remains the authoritative release baseline.",
   "build": {
     "purpose": "Normal build input (scripts/build.mjs reads only this section).",
     "fragmentDir": "src/legacy",
@@ -14,7 +14,7 @@
       "06-legacy-de.js",
       "07-legacy-W.js",
       "08-legacy-fn-object.js",
-      "09-asset-Jn-index-html.js",
+      "src/frontend/index.html",
       "10-asset-zn-css.js",
       "11-asset-Fn-app-js.js",
       "12-asset-gi-png.js",
@@ -31,6 +31,7 @@
       "22-legacy-ms.js",
       "23-legacy-ls.js",
       "24-published-projects-projection.js",
+      "24-published-projects-source.js",
       "24-mc23-mc27-sections.js",
       "24-mc46-sppa-calendar.js",
       "25-mc28-project-docs.js",

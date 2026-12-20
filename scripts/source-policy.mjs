@@ -17,6 +17,7 @@
 // Before G5 (active = false) worker-v2-MCFITUR-31.js was the authoritative release reference, P1 had to PASS (14 PASS)
 // and release.mjs refused every snapshot. Changing this value is always a reviewed change.
 import fs from "node:fs";
+import { gzipSync } from "node:zlib";
 import path from "node:path";
 import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -93,14 +94,40 @@ const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
 export const sha256 = sha;
 export const provenancePath = (artifact) => artifact + ".provenance.json";
 export const PUBLISHED_PROJECTS_MODULE = "24-published-projects-projection.js";
+export const PUBLISHED_PROJECTS_SOURCE = "24-published-projects-source.js";
 
-// The standalone projection has one ESM export. The self-contained Worker already owns the enclosing module.
+// Fragments that are standalone ES modules (importable by tests), with their exact exported function names. The
+// self-contained Worker already owns the enclosing module, so assembly removes "export " from each listed declaration.
+// Each name must be declared exactly once as "export function <name>(" or "export async function <name>(" at the start
+// of a line; afterwards no line of the fragment may start with an import or export statement. Anything else fails
+// closed. Fragments not listed are returned unchanged (byte-identical).
+export const ES_MODULE_FRAGMENTS = Object.freeze({
+  [PUBLISHED_PROJECTS_MODULE]: Object.freeze(["projectLandingItems"]),
+  [PUBLISHED_PROJECTS_SOURCE]: Object.freeze(["createKvProjectCatalog", "createKvLandingCuration", "buildPublishedProjects"]),
+});
+
 export function assembleFragment(file, bytes) {
-  if (file !== PUBLISHED_PROJECTS_MODULE) return bytes;
-  const source = bytes.toString("utf8");
-  const declaration = "\nexport function projectLandingItems(";
-  if (source.split(declaration).length !== 2) throw new Error(`Invalid projection export in ${file}`);
-  return Buffer.from(source.replace(declaration, "\nfunction projectLandingItems("));
+  if (!Object.hasOwn(ES_MODULE_FRAGMENTS, file)) return bytes;
+  let source = bytes.toString("utf8");
+  for (const name of ES_MODULE_FRAGMENTS[file]) {
+    const forms = [`\nexport function ${name}(`, `\nexport async function ${name}(`];
+    const found = forms.filter((form) => source.includes(form));
+    if (found.length !== 1 || source.split(found[0]).length !== 2) throw new Error(`Invalid export of ${name} in ${file}: exactly one "export [async] function ${name}(" declaration required`);
+    source = source.replace(found[0], found[0].replace("\nexport ", "\n"));
+  }
+  if (/(^|\n)[ \t]*(export|import)\b/.test(source)) throw new Error(`Unsupported import or export in ${file}`);
+  return Buffer.from(source);
+}
+
+const HTML_SOURCE = "src/frontend/index.html";
+const HTML_FRAGMENT = "09-asset-Jn-index-html.js";
+
+export function assembleBuildFragment({ name, path: sourcePath, bytes }) {
+  if (sourcePath !== HTML_SOURCE) return assembleFragment(name, bytes);
+  const gzip = gzipSync(bytes, { level: 9 });
+  // Match the original Jn gzip OS marker (Unix), independently of the build host.
+  gzip[9] = 3;
+  return Buffer.from('var Jn = [\n    "' + gzip.toString("base64") + '",\n  ].join(""),\n');
 }
 
 // Authoritative ordered Worker inputs. Paths are repository-relative even for an isolated historical fragment directory.
@@ -115,17 +142,21 @@ export function discoverBuildInputs(fragmentDir) {
   if (!Array.isArray(list) || !list.length) throw new Error("manifest build.fragments must be a non-empty array");
   const seen = new Set();
   const h = crypto.createHash("sha256");
-  const fragments = list.map((name, index) => {
+  const fragments = list.map((input, index) => {
+    const html = input === HTML_SOURCE;
+    const name = html ? HTML_FRAGMENT : input;
     if (typeof name !== "string" || !/^[0-9]{2}-[A-Za-z0-9][A-Za-z0-9.-]*\.js$/.test(name))
       throw new Error(`fragment ${index + 1}: unsafe or invalid path ${JSON.stringify(name)}`);
     const key = name.toLowerCase();
     if (seen.has(key)) throw new Error(`fragment ${index + 1}: duplicate entry ${name}`);
     seen.add(key);
     let bytes;
-    try { bytes = fs.readFileSync(path.join(fragmentDir, name)); }
-    catch (error) { throw new Error(`fragment ${name}: ${error.code === "ENOENT" ? "missing" : "unreadable (" + (error.code || error.message) + ")"}`); }
-    h.update(`${name}\0${sha(bytes)}\n`);
-    return { name, path: "src/legacy/" + name, bytes };
+    const sourcePath = html ? HTML_SOURCE : "src/legacy/" + name;
+    const diskPath = html ? path.join(fragmentDir, "..", "frontend", "index.html") : path.join(fragmentDir, name);
+    try { bytes = fs.readFileSync(diskPath); }
+    catch (error) { throw new Error(`fragment ${html ? sourcePath : name}: ${error.code === "ENOENT" ? "missing" : "unreadable (" + (error.code || error.message) + ")"}`); }
+    h.update(`${html ? sourcePath : name}\0${sha(bytes)}\n`);
+    return { name, path: sourcePath, bytes };
   });
   return {
     manifest: { path: manifestPath, bytes: manifestBytes },
