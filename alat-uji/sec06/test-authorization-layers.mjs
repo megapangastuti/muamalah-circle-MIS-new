@@ -54,6 +54,7 @@ await scenario("dispatcher-identity-401", [owner], {}, async ({ resetInvite, unc
 for (const [name, options] of [
   ["dispatcher-unavailable-503", { fault: (category) => category === "POST /data_sources/:id/query" ? { status: 503 } : null }],
   ["dispatcher-expired-503", { delay: 30_001 }],
+  ["dispatcher-direct-clock-rollback-503", { delay: -1 }],
 ]) {
   await scenario(name, [owner], options, async ({ resetInvite, unchanged, kv }) => {
     const response = await resetInvite(owner);
