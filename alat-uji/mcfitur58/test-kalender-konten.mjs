@@ -427,7 +427,8 @@ const exactIso = (name) => artifact.reload(`${name}-${++isoN}`);
 // SEC-05 layer isolation: cases listed here exercise the REC-02D inner guard, which the SEC-05 dispatcher gate now
 // shadows. They (and their mutants) run on a copy of the artifact where ONLY that gate is neutralized; their assertions
 // are unchanged. The gate itself is covered on the exact artifact ("stale-session-fallback-sec05", alat-uji/sec05).
-const GATE_FROM = "let aclStop = mcAclGate(a, l);", GATE_TO = "let aclStop = null;";
+// SEC-06A: the gate call also receives the strict access-list evidence; neutralizing it removes both dispatcher checks.
+const GATE_FROM = "let aclStop = mcAclGate(a, l, strictAcl);", GATE_TO = "let aclStop = null;";
 const INNER_CASES = new Set(["stale-session-fallback"]);
 const gateOcc = TEXT.split(GATE_FROM).length - 1;
 const INNER_TEXT = TEXT.replace(GATE_FROM, () => GATE_TO);

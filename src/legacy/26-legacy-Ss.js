@@ -796,10 +796,26 @@ async function Ei(a, e, i, t) {
   }
   return n.includes(a.email) ? (mcAclVerified.add(a), a) : null;
 }
+// SEC-06 (decision 19-12-2026): the request user for /api. Writes and Koordinator-level requests are decided from an access
+// list at most 30 s old, so a revoked or demoted account keeps those rights for about 30 s at most; plain reads by other
+// levels keep the 120 s isolate cache, and so does the usage counter (POST /api/usage, telemetry). When the stricter read
+// fails, the returned user carries no mcAclVerified marker and mcAclGate() answers 503.
+// read: (maxAgeSeconds?) => access list
+var MC_ACL_STRICT = 30;
+async function mcAclUser(a, e, m, read, t, path) {
+  let telemetry = path === "/api/usage" && a.method === "POST";
+  if (a.method !== "GET" && !telemetry) return Ei(m, e, () => read(MC_ACL_STRICT), t);
+  let l = await Ei(m, e, () => read(), t);
+  if (telemetry || !l || l.level !== "Koordinator" || !mcAclVerified.has(l)) return l;
+  let k = await Ei({ ...m }, e, () => read(MC_ACL_STRICT), t);
+  // a failed re-read must not fall back to the level claimed by the session: keep Koordinator, without the marker
+  return !k || mcAclVerified.has(k) ? k : { ...l };
+}
 // SEC-05: fail closed for writes and Koordinator-level requests when the access list could not be read in this request.
 // Returns null when the request may proceed. Plain reads by other levels keep the previous behaviour (owner option B).
-function mcAclGate(a, l) {
-  if (mcAclVerified.has(l) || (a.method === "GET" && l.level !== "Koordinator")) return null;
+function mcAclGate(a, l, strictAcl) {
+  if ((!strictAcl || mcAclFresh(strictAcl, MC_ACL_STRICT)) &&
+      (!l || mcAclVerified.has(l) || (a.method === "GET" && l.level !== "Koordinator"))) return null;
   return { error: "Daftar akses sedang tidak bisa dibaca. Coba lagi sebentar." };
 }
 var As = {
