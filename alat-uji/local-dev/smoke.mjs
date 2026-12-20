@@ -74,15 +74,20 @@ console.log(`local-dev smoke — Phase 1 (Node ${process.version}, ${process.pla
 
 const PROTECTED = ["dist/worker.js", "dist/worker.js.provenance.json", "src/legacy/manifest.json", "worker-v2-MCFITUR-31.js", "worker-v2-MCFITUR-30.js"];
 const protectedSnapshot = () => Object.fromEntries(PROTECTED.map((f) => [f, fs.existsSync(path.join(ROOT, f)) ? shaFile(path.join(ROOT, f)) : null]));
-const legacySnapshot = () => fs.readdirSync(path.join(ROOT, "src", "legacy")).sort().map((f) => f + ":" + shaFile(path.join(ROOT, "src", "legacy", f))).join("|");
-const protectedBefore = protectedSnapshot(), legacyBefore = legacySnapshot();
+const sourceDir = path.join(ROOT, "src");
+const sourceSnapshot = () => JSON.stringify(fs.readdirSync(sourceDir, { recursive: true, withFileTypes: true })
+  .filter((entry) => !entry.isDirectory())
+  .map(({ parentPath, name }) => path.join(parentPath, name))
+  .sort()
+  .map((file) => [path.relative(sourceDir, file), shaFile(file)]));
+const protectedBefore = protectedSnapshot(), sourceBefore = sourceSnapshot();
 
 // ---------------------------------------------------------------- P: artifact preparation
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "mc-local-dev-smoke-"));
 function fixture(name) {
   const root = path.join(TMP, name);
   fs.mkdirSync(path.join(root, "dist"), { recursive: true });
-  fs.cpSync(path.join(ROOT, "src", "legacy"), path.join(root, "src", "legacy"), { recursive: true });
+  fs.cpSync(sourceDir, path.join(root, "src"), { recursive: true });
   for (const f of ["worker.js", "worker.js.provenance.json"]) fs.copyFileSync(path.join(ROOT, "dist", f), path.join(root, "dist", f));
   return { root, outDir: path.join(root, "out"), dist: path.join(root, "dist", "worker.js"), prov: path.join(root, "dist", "worker.js.provenance.json") };
 }
@@ -392,7 +397,7 @@ record("E7", "NOT VERIFIED", "workerd-internal DNS/UDP and continuous egress", "
 
 const after = protectedSnapshot();
 const changed = PROTECTED.filter((f) => after[f] !== protectedBefore[f]);
-check("G1", changed.length === 0 && legacySnapshot() === legacyBefore, "dist/, src/legacy/ and historical artifacts unchanged by this run", changed.join(", "));
+check("G1", changed.length === 0 && sourceSnapshot() === sourceBefore, "dist/, src/ and historical artifacts unchanged by this run", changed.join(", "));
 fs.rmSync(TMP, { recursive: true, force: true });
 
 const sum = { PASS: 0, FAIL: 0, "NOT VERIFIED": 0 };
@@ -750,7 +755,7 @@ const ownLan2 = new Set(Object.values(os.networkInterfaces()).flat().filter((i) 
 const outside2 = nodeEgress.slice(egressBefore2).filter((x) => !LOOPBACK(x.host) && !(x.via === "socket" && ownLan2.has(x.host)));
 ck2("A51", outside2.length === 0, "Phase 2 Node process: no non-loopback socket connect or DNS lookup", outside2.length ? `${outside2.length} event(s)` : "hooks active");
 const after2 = protectedSnapshot();
-ck2("A52", PROTECTED.every((f) => after2[f] === protectedBefore[f]) && legacySnapshot() === legacyBefore, "dist/, src/legacy/ and historical artifacts unchanged by the Phase 2 run");
+ck2("A52", PROTECTED.every((f) => after2[f] === protectedBefore[f]) && sourceSnapshot() === sourceBefore, "dist/, src/ and historical artifacts unchanged by the Phase 2 run");
 
 const sum2 = { PASS: 0, FAIL: 0, "NOT VERIFIED": 0 };
 for (const r of results2) sum2[r.status]++;
