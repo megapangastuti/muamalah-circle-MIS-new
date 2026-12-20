@@ -6,7 +6,7 @@
 //
 // The build:
 // - reads ONLY src/legacy/manifest.json ("build" section) and the fragment files it lists, in that order;
-// - concatenates the fragment bytes exactly (no separators, no newline changes, no formatting, no minification);
+// - concatenates fragment bytes, removing the standalone projection's export for Worker assembly;
 // - writes the result through a temporary file + rename, so a failed build never leaves a partial artifact;
 // - never reads the historical release artifact, never uses Git, never runs extraction, never writes to src/;
 // - writes a deterministic provenance record next to the artifact (<out>.provenance.json, e.g.
@@ -17,53 +17,18 @@
 // Node.js built-in modules only.
 import fs from "node:fs";
 import path from "node:path";
-import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { provenancePath, provenanceRecord, MANIFEST_FORMAT } from "./source-policy.mjs";
+import { assembleFragment, discoverBuildInputs, provenancePath, provenanceRecord } from "./source-policy.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FRAGMENT_DIR = path.join(ROOT, "src", "legacy");
-const MANIFEST = path.join(FRAGMENT_DIR, "manifest.json");
 const DEFAULT_OUT = path.join(ROOT, "dist", "worker.js");
-const FORMAT = MANIFEST_FORMAT; // "mcfitur-legacy-fragments/1"
-const SAFE_NAME = /^[0-9]{2}-[A-Za-z0-9][A-Za-z0-9.-]*\.js$/;
 
 class BuildError extends Error {
   constructor(errors) {
     super(errors.join("\n"));
     this.errors = errors;
   }
-}
-
-function readManifest() {
-  let text;
-  try {
-    text = fs.readFileSync(MANIFEST, "utf8");
-  } catch (e) {
-    throw new BuildError([`cannot read ${path.relative(ROOT, MANIFEST)}: ${e.code || e.message}`]);
-  }
-  let m;
-  try {
-    m = JSON.parse(text);
-  } catch (e) {
-    throw new BuildError([`manifest is not valid JSON: ${e.message}`]);
-  }
-  if (!m || m.format !== FORMAT) throw new BuildError([`unsupported manifest format ${JSON.stringify(m && m.format)} (expected ${FORMAT})`]);
-  return { m, sha256: crypto.createHash("sha256").update(text, "utf8").digest("hex") };
-}
-
-// Validate the ordered fragment list: non-empty, plain safe file names, no duplicates (case-insensitive for Windows).
-function fragmentList(m) {
-  const list = m.build && m.build.fragments;
-  if (!Array.isArray(list) || !list.length) throw new BuildError(["manifest build.fragments must be a non-empty array"]);
-  const errors = [], seen = new Set();
-  list.forEach((f, i) => {
-    if (typeof f !== "string" || !SAFE_NAME.test(f)) errors.push(`fragment ${i + 1}: unsafe or invalid path ${JSON.stringify(f)} (expected a plain name like 01-header.js)`);
-    else if (seen.has(f.toLowerCase())) errors.push(`fragment ${i + 1}: duplicate entry ${f}`);
-    else seen.add(f.toLowerCase());
-  });
-  if (errors.length) throw new BuildError(errors);
-  return list;
 }
 
 function resolveOut(argv) {
@@ -80,22 +45,9 @@ function resolveOut(argv) {
 
 export function build(argv = []) {
   const out = resolveOut(argv);
-  const manifest = readManifest();
-  const list = fragmentList(manifest.m);
-  const errors = [], parts = [];
-  for (const f of list) {
-    try {
-      parts.push(fs.readFileSync(path.join(FRAGMENT_DIR, f)));
-    } catch (e) {
-      errors.push(`fragment ${f}: ${e.code === "ENOENT" ? "missing" : "unreadable (" + (e.code || e.message) + ")"}`);
-    }
-  }
-  if (errors.length) throw new BuildError(errors);
-  const bytes = Buffer.concat(parts);
-  const h = (b) => crypto.createHash("sha256").update(b).digest("hex");
-  const digest = crypto.createHash("sha256");
-  list.forEach((f, i) => digest.update(`${f}\0${h(parts[i])}\n`));
-  const record = provenanceRecord(bytes, { manifestSha256: manifest.sha256, fragments: list.length, fragmentsDigest: digest.digest("hex") });
+  const { fragments, source } = discoverBuildInputs(FRAGMENT_DIR);
+  const bytes = Buffer.concat(fragments.map(({ name, bytes }) => assembleFragment(name, bytes)));
+  const record = provenanceRecord(bytes, source);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   const prov = provenancePath(out);
   fs.rmSync(prov, { force: true }); // never leave a record that describes other bytes
@@ -112,7 +64,7 @@ export function build(argv = []) {
   writeAtomic(out, bytes);
   writeAtomic(prov, JSON.stringify(record, null, 1) + "\n");
   const relOf = (p) => { const r = path.relative(ROOT, p).split(path.sep).join("/"); return r.startsWith("..") ? p : r; };
-  return { output: relOf(out), fragments: list.length, bytes: bytes.length, sha256: record.artifact.sha256, provenance: relOf(prov) };
+  return { output: relOf(out), fragments: fragments.length, bytes: bytes.length, sha256: record.artifact.sha256, provenance: relOf(prov) };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

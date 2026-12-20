@@ -2569,3 +2569,29 @@ D1 dipilih sebagai target relasional bertahap pada Cloudflare Workers Free. Noti
 - Penugasan konten yang dilepas lalu dicentang lagi kini mengirim notifikasi; teks pilihan "Mati" sesuai perilaku; pengingat check-out di lonceng dan blok pengingat piket kajian (tidak pernah terkirim) dikeluarkan.
 - Tes baru 12/12 dan 3/3 mutan; 22/22 suite wajib, mcfitur43 (satu skenario diubah sesuai penghapusan pengingat) dan tes unit lulus. `verify-all`: 9 PASS, 6 FAIL, daftar kegagalan sama persis dengan `889a8ef` di Mac ini; AP-A (digest Fn), AP-B (titik panggilan) dan AP-C (pin esbuild) disetujui pemilik dan diterapkan.
 - Artefak `8e1415a4b4d14d335c85602759de5a793763818d6365cef6da6286261f4e1a05` (1.529.942 byte). Rincian: `docs/MCFITUR-65-NOTIFIKASI-PENUGASAN-ULANG.md`.
+
+## 20 Desember 2026 — CI-03A, evidence kandidat artefak (Waiting for Approval)
+
+- Branch `ci/ci-03a-candidate-artifact-evidence` dari `origin/development` `889a8ef`, worktree `tmp/ci-03a-candidate-artifact-evidence`. Disinkronkan dengan `development` `51cb419` (MCFITUR-65). Risiko tinggi (CI/tooling), wajib review teknis, tanpa auto-merge.
+- Workflow pelengkap `esbuild-candidate-evidence.yml` (Linux dan Windows, dua build bersih per platform, job compare run+attempt yang sama) dengan `candidate-evidence.mjs` dan 53 tes. Hanya menghitung identitas kandidat. Pin `EXPECTED`, gate wajib, A4/A6, dan runtime tidak berubah.
+- Lokal Windows pada baseline `889a8ef`: tes 53/53, tes unit 16/16, `evidence.test.mjs` PASS, `verify-all` 15 PASS / 0 FAIL / 1 NOT APPLICABLE, feature suites 22/22, `run-ci.mjs` PASS 6/6. Identitas Worker `4655e982…` (1.530.733 byte) dan esbuild `a9710514…` (1.456.171 byte) sama dengan pin. Revalidasi pada `51cb419` dan hasil hosted Linux/Windows dicatat di draft PR.
+- Rincian, batas kepercayaan, dan rollback: `scripts/experiments/esbuild/CI-03A.md`.
+
+## 20 Desember 2026 — CI-03A.1, input evidence modular dan penguatan metadata (Waiting for Approval)
+
+- Branch `ci/ci-03a1-modular-evidence-inputs` dari `origin/development` `ee7651a` (CI-03A sudah merge, PR #115). Risiko tinggi (CI/tooling), wajib review teknis independen oleh manusia, tanpa auto-merge.
+- F1 (sebagian): trigger `src/**`, `scripts/**` dan konfigurasi dependensi; skema `/2` memisahkan `buildInputs` (dependensi build yang sebenarnya dibaca) dari `sourceInventory` (inventori pelengkap semua file terlacak di `src/`, `scripts/**/*.mjs`, workflow, konfigurasi dependensi); path deterministik dan dinormalisasi; `source` harus sama persis dengan `sourceIdentity()` hitungan job compare. F1 belum tuntas sampai MOD-01C memasukkan modul ke kedua jalur build dan provenance-nya terverifikasi; urutan merge: CI-03A.1 → MOD-01C → tindak lanjut `buildInputPaths()`.
+- F2: peringatan tooling mencakup lockfile, `package.json`, `.gitattributes`, `.npmrc`, `.nvmrc`, `.node-version`. F3: teks kandidat di Summary dan log disaring `plainText()`.
+- Verifikasi lokal (Windows, diff yang sama): tes kandidat 66/66, actionlint 0 temuan. Verifikasi manual pemelihara: `verify-all` 15 PASS / 0 FAIL / 0 NOT RUN / 1 NOT APPLICABLE, feature suites 22/22, Worker `8e1415a4…` (1.529.942 byte) = pin, determinisme Worker (A2) PASS. Identitas esbuild, `run-ci.mjs` dan `generate` end-to-end diverifikasi di hosted run draft PR.
+- Pin `EXPECTED`, `build.mjs`, `assemble()`, `sourceIdentity()`, registry suite, dan `src/` tidak berubah. Evidence tetap dilaporkan oleh kode kandidat (tidak tepercaya secara independen). Rincian: `scripts/experiments/esbuild/CI-03A.md`.
+
+## MOD-01C — Modul proyeksi Published Projects
+
+Implementasi lokal memindahkan proyeksi ke modul ES dengan input eksplisit. Worker dan esbuild memakai discovery input terurut yang sama. Baseline development: ee7651a. Rincian build, verifikasi, dan rollback tersedia dalam [catatan MOD-01C](MOD-01C-PUBLISHED-PROJECTS.md). Integrasi menunggu CI-03A.1, peninjauan, dan persetujuan pin. MOD-02 diusulkan sebagai milestone berikutnya.
+
+## 20 Desember 2026 — MOD-01C, kandidat integrasi gabungan dengan evidence CI-03A.1 (Waiting for Approval)
+
+- Branch `integration/mod-01c-candidate-evidence` dari `origin/development` `b48074f` (CI-03A.1, PR #117, sudah merge), menggabungkan checkpoint MOD-01C asli `784216c` (tree `98734e16…`, tidak diubah) dengan merge commit. Konflik hanya di `docs/PROGRESS.md`; kedua entri dipertahankan. Risiko tinggi (arsitektur, build, tooling), wajib review teknis independen oleh manusia, tanpa auto-merge.
+- Kompatibilitas: `candidate-evidence.mjs` memakai `discoverBuildInputs()` dari `scripts/source-policy.mjs` sebagai satu-satunya sumber daftar input aplikasi (parser manifest dan validasi fragmen lokal dihapus) dan menambahkan `scripts/verify-artifact.mjs` ke input tooling. `sourceInventory` tetap inventori pelengkap. Modul tetap di `src/legacy/24-published-projects-projection.js`.
+- Urutan integrasi yang benar (mengoreksi entri CI-03A.1 di atas): CI-03A.1 → verifikasi kompatibilitas gabungan (branch ini) → integrasi MOD-01C setelah review dan persetujuan pin.
+- Identitas artefak berubah karena MOD-01C; pin `EXPECTED` tidak diubah di sini dan memerlukan persetujuan manusia terpisah. Hasil verifikasi lokal dan hosted dicatat di draft PR.

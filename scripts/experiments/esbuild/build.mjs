@@ -4,7 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { sourceIdentity, validateProvenance } from '../../source-policy.mjs';
+import { assembleFragment, discoverBuildInputs, validateProvenance } from '../../source-policy.mjs';
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 export const outputDir = path.join(root, 'tmp/esbuild-poc');
@@ -12,16 +12,14 @@ export const sha = bytes => crypto.createHash('sha256').update(bytes).digest('he
 const read = name => fs.readFileSync(path.join(root, name));
 const fragment = '15-mcpj-url.js';
 const reviewedHelperSha256 = 'a0fc5c2412eba3e0474a003c420c250fa06065f5a89b27bba6a2dff60d127d8f';
-const manifestPath = 'src/legacy/manifest.json';
 const options = Object.freeze({ bundle: true, format: 'esm', platform: 'neutral', target: 'esnext', minify: false, treeShaking: false, legalComments: 'inline', charset: 'utf8', sourcemap: false, write: false, metafile: true });
 const require = createRequire(path.join(root, 'alat-uji/local-dev/package.json'));
 
 export async function assemble({ inspectAssets = false } = {}) {
-  const manifest = JSON.parse(read(manifestPath));
-  const names = manifest.build.fragments;
-  if (!Array.isArray(names) || names.filter(n => n === fragment).length !== 1 || new Set(names.map(n => n.toLowerCase())).size !== names.length || names.some(n => !/^[0-9]{2}-[A-Za-z0-9][A-Za-z0-9.-]*\.js$/.test(n))) throw Error('Unexpected legacy manifest');
-  const parts = names.map(n => read('src/legacy/' + n));
-  const index = names.indexOf(fragment);
+  const { manifest, fragments, source } = discoverBuildInputs(path.join(root, 'src/legacy'));
+  const index = fragments.findIndex(({ name }) => name === fragment);
+  if (index < 0) throw Error('Missing reviewed mcPjU fragment');
+  const parts = fragments.map(({ name, bytes }) => assembleFragment(name, bytes));
   const helper = parts[index].toString('utf8');
   if (sha(parts[index]) !== reviewedHelperSha256 || !/^function mcPjU\(u\) \{[\s\S]*\}\r?\n$/.test(helper) || helper.includes('export ')) throw Error('Unexpected mcPjU fragment: review purity and transformation before proceeding');
   const module = 'export ' + helper;
@@ -29,7 +27,7 @@ export async function assemble({ inspectAssets = false } = {}) {
   const baseline = Buffer.concat(parts);
   const dist = read('dist/worker.js');
   const prodProvenance = JSON.parse(read('dist/worker.js.provenance.json'));
-  const errors = validateProvenance(prodProvenance, dist, sourceIdentity(path.join(root, 'src/legacy')));
+  const errors = validateProvenance(prodProvenance, dist, source);
   if (errors.length || !baseline.equals(dist)) throw Error('Production baseline is stale or differs from active sources: ' + errors.join('; '));
   const esbuild = require('esbuild');
   const lock = JSON.parse(read('alat-uji/local-dev/package-lock.json'));
@@ -40,8 +38,9 @@ export async function assemble({ inspectAssets = false } = {}) {
   let firstDifference = 0;
   while (firstDifference < Math.min(bytes.length, dist.length) && bytes[firstDifference] === dist[firstDifference]) firstDifference++;
   if (firstDifference === bytes.length && firstDifference === dist.length) firstDifference = null;
-  const inputs = [manifestPath, ...names.map(n => 'src/legacy/' + n), 'alat-uji/local-dev/package.json', 'alat-uji/local-dev/package-lock.json', 'scripts/experiments/esbuild/build.mjs', 'scripts/experiments/esbuild/verify.mjs', 'scripts/source-policy.mjs'];
-  const provenance = { format: 'mcfitur-41-esbuild-poc/1', source: sourceIdentity(path.join(root, 'src/legacy')), inputs: inputs.map(p => ({ path: p, bytes: read(p).length, sha256: sha(read(p)) })), transform: { rule: 'prefix-export-and-replace-one-fragment-with-static-import/1', fragment, position: index, moduleSha256: sha(module), entrySha256: sha(entry) }, tools: { node: process.version, esbuild: esbuild.version, lockfileSha256: sha(read('alat-uji/local-dev/package-lock.json')) }, options, artifact: { bytes: bytes.length, sha256: sha(bytes) }, production: { bytes: dist.length, sha256: sha(dist), identical: bytes.equals(dist), byteDelta: bytes.length - dist.length, firstDifference, provenanceSha256: sha(read('dist/worker.js.provenance.json')) }, bundle: { inputs: Object.keys(result.metafile.inputs).sort(), exports: Object.values(result.metafile.outputs)[0].exports, externalImports: [] } };
+  const tooling = ['alat-uji/local-dev/package.json', 'alat-uji/local-dev/package-lock.json', 'scripts/experiments/esbuild/build.mjs', 'scripts/experiments/esbuild/verify.mjs', 'scripts/source-policy.mjs'];
+  const inputs = [manifest, ...fragments, ...tooling.map(p => ({ path: p, bytes: read(p) }))];
+  const provenance = { format: 'mcfitur-41-esbuild-poc/1', source, inputs: inputs.map(({ path: p, bytes: raw }) => ({ path: p, bytes: raw.length, sha256: sha(raw) })), transform: { rule: 'prefix-export-and-replace-one-fragment-with-static-import/1', fragment, position: index, moduleSha256: sha(module), entrySha256: sha(entry) }, tools: { node: process.version, esbuild: esbuild.version, lockfileSha256: sha(read('alat-uji/local-dev/package-lock.json')) }, options, artifact: { bytes: bytes.length, sha256: sha(bytes) }, production: { bytes: dist.length, sha256: sha(dist), identical: bytes.equals(dist), byteDelta: bytes.length - dist.length, firstDifference, provenanceSha256: sha(read('dist/worker.js.provenance.json')) }, bundle: { inputs: Object.keys(result.metafile.inputs).sort(), exports: Object.values(result.metafile.outputs)[0].exports, externalImports: [] } };
   return { bytes, entry, module, provenance, baseline };
 }
 

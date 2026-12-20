@@ -34,7 +34,7 @@ import zlib from "node:zlib";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { BASELINE, ROOT, sha256 } from "./extract-artifact.mjs";
-import { HISTORICAL_SOURCE, exportHistoricalSource, sourceIdentity, readProvenance, validateProvenance, provenancePath } from "./source-policy.mjs";
+import { assembleFragment, discoverBuildInputs, HISTORICAL_SOURCE, exportHistoricalSource, sourceIdentity, readProvenance, validateProvenance, provenancePath } from "./source-policy.mjs";
 
 const LEGACY_DIR = path.join(ROOT, "src", "legacy");
 const MANIFEST = path.join(LEGACY_DIR, "manifest.json");
@@ -301,13 +301,11 @@ function activeTrack() {
   assetSection(lines);
 
   section("Source structure (current src/legacy/manifest.json build section)");
-  let manifest = null, source = null;
-  try { manifest = JSON.parse(fs.readFileSync(MANIFEST, "utf8")); } catch (e) { check(false, "manifest readable", e.message); }
-  const list = manifest?.build?.fragments || [];
-  const missing = list.filter((f) => !fs.existsSync(path.join(LEGACY_DIR, f)));
-  const total = list.reduce((n, f) => n + (fs.existsSync(path.join(LEGACY_DIR, f)) ? fs.statSync(path.join(LEGACY_DIR, f)).size : 0), 0);
-  check(list.length > 0 && !missing.length && total === art.length, "every listed fragment exists and the fragment sizes sum to the artifact size", missing.length ? "missing: " + missing.join(", ") : `${list.length} fragments, ${total} bytes`);
-  try { source = sourceIdentity(LEGACY_DIR); } catch (e) { check(false, "current source identity computed", e.message); }
+  let inputs = null, source = null;
+  try { inputs = discoverBuildInputs(LEGACY_DIR); source = inputs.source; }
+  catch (error) { check(false, "current source inputs readable", error.message); }
+  const total = inputs?.fragments.reduce((n, { name, bytes }) => n + assembleFragment(name, bytes).length, 0);
+  check(!!inputs && total === art.length, "every listed fragment exists and the fragment sizes sum to the artifact size", `${inputs?.fragments.length || 0} fragments, ${total ?? 0} bytes`);
 
   section(`Provenance (${path.basename(provenancePath(ARTIFACT))})`);
   const p = readProvenance(ARTIFACT);
