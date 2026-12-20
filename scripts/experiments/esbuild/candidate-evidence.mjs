@@ -18,7 +18,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { sourceIdentity } from '../../source-policy.mjs';
+import { discoverBuildInputs, sourceIdentity } from '../../source-policy.mjs';
 import { EXPECTED as APPROVED_PINS } from './evidence.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -32,12 +32,12 @@ export const OUT_DIR = path.join(ROOT, 'tmp/ci-03a');
 export const EVIDENCE_FILE = 'candidate-evidence.json';
 export const MAX_EVIDENCE_BYTES = 64 * 1024;
 const LOCKFILE = 'alat-uji/local-dev/package-lock.json';
-const SAFE_FRAGMENT = /^[0-9]{2}-[A-Za-z0-9][A-Za-z0-9.-]*\.js$/;
-// buildInputs: the files the current build actually reads, discovered the way the build discovers them. scripts/build.mjs
-// and sourceIdentity() read src/legacy/manifest.json and the fragments its build section lists; the tools below are the
-// scripts and toolchain files those builds run with. When a modular build reads further files (e.g. src/backend/**), its
-// own discovery and sourceIdentity() must report them (MOD-01C contract, CI-03A.md); the record's source field follows.
-export const BUILD_TOOL_FILES = Object.freeze(['.gitattributes', 'scripts/build.mjs', 'scripts/source-policy.mjs', 'scripts/experiments/esbuild/build.mjs', 'scripts/experiments/esbuild/evidence.mjs', 'scripts/experiments/esbuild/candidate-evidence.mjs', '.github/workflows/esbuild-candidate-evidence.yml', 'alat-uji/local-dev/package.json', LOCKFILE]);
+export const LEGACY_DIR = path.join(ROOT, 'src/legacy');
+// buildInputs: the files the build actually reads. Application sources come only from the authoritative
+// discoverBuildInputs() in scripts/source-policy.mjs (MOD-01C), which scripts/build.mjs, assemble() and the freshness
+// check also use: src/legacy/manifest.json and the fragments of its build section, in manifest order, validated there.
+// No second manifest parser lives here. The tools below are the scripts and toolchain files those builds run with.
+export const BUILD_TOOL_FILES = Object.freeze(['.gitattributes', 'scripts/build.mjs', 'scripts/source-policy.mjs', 'scripts/verify-artifact.mjs', 'scripts/experiments/esbuild/build.mjs', 'scripts/experiments/esbuild/evidence.mjs', 'scripts/experiments/esbuild/candidate-evidence.mjs', '.github/workflows/esbuild-candidate-evidence.yml', 'alat-uji/local-dev/package.json', LOCKFILE]);
 // sourceInventory: supplementary — every tracked file matched by these Git pathspecs ('*' also matches '/'): all of src/
 // (legacy fragments, future backend/frontend modules), every script module, and the dependency and line-ending
 // configuration. It does not depend on a manifest, so an added module changes it even before the build reads it.
@@ -237,10 +237,17 @@ export function digestFiles(paths, hashOf) {
   return { digest: digest.digest('hex'), files: files.length };
 }
 
-// Pure: the files the build reads, from the manifest's build section (same rule as scripts/build.mjs).
-export function buildInputPaths(fragments) {
-  if (!Array.isArray(fragments) || !fragments.length || fragments.some((f) => typeof f !== 'string' || !SAFE_FRAGMENT.test(f))) throw Error('unexpected legacy manifest');
-  return ['src/legacy/manifest.json', ...fragments.map((f) => 'src/legacy/' + f), ...BUILD_TOOL_FILES];
+// Pure: the files the build reads — the manifest and fragment paths of a discoverBuildInputs() result, then the tools.
+export function buildInputPaths(discovered) {
+  const { manifest, fragments } = discovered || {};
+  if (typeof manifest?.path !== 'string' || !Array.isArray(fragments) || !fragments.length || fragments.some((f) => typeof f?.path !== 'string')) throw Error('unexpected build input discovery result');
+  return [manifest.path, ...fragments.map((f) => f.path), ...BUILD_TOOL_FILES];
+}
+
+// Pure: build input digest. Source inputs are hashed from the exact bytes discovery handed to the build; tools from disk.
+export function buildInputDigest(discovered, readFile) {
+  const bytes = new Map([[discovered.manifest.path, discovered.manifest.bytes], ...discovered.fragments.map((f) => [f.path, f.bytes])]);
+  return digestFiles(buildInputPaths(discovered), (p) => sha(bytes.has(p) ? bytes.get(p) : readFile(p)));
 }
 
 // Pure: every build input must also be a tracked inventory file, otherwise the build reads something Git does not track.
@@ -251,16 +258,14 @@ export function inventoryPaths(tracked, buildPaths) {
 }
 
 export function buildInputs() {
-  const fragments = JSON.parse(read('src/legacy/manifest.json').toString('utf8'))?.build?.fragments;
-  return digestFiles(buildInputPaths(fragments), (p) => sha(read(p)));
+  return buildInputDigest(discoverBuildInputs(LEGACY_DIR), read);
 }
 
 // Tracked paths come from Git (an added module is found without being registered here); bytes are read from disk, and
 // untracked or modified files are rejected separately by the working-tree check.
 export function sourceInventory() {
-  const fragments = JSON.parse(read('src/legacy/manifest.json').toString('utf8'))?.build?.fragments;
   const tracked = git(['ls-files', '-z', '--', ...INVENTORY_PATHSPECS]).split('\0').filter(Boolean);
-  return digestFiles(inventoryPaths(tracked, buildInputPaths(fragments)), (p) => sha(read(p)));
+  return digestFiles(inventoryPaths(tracked, buildInputPaths(discoverBuildInputs(LEGACY_DIR))), (p) => sha(read(p)));
 }
 
 // Tree hash of the files actually on disk (tracked and untracked, ignored files excluded), via a temporary index;

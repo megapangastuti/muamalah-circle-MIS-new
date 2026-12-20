@@ -82,27 +82,24 @@ Get-Content tmp/ci-03a/candidate-evidence.json
 - Kode kandidat dapat mengubah generator dan workflow ini, sehingga metadata adalah **bukti konsistensi yang dilaporkan sendiri**, bukan bukti tepercaya. Job compare menandai perubahan tooling, tetapi tanda itu juga dapat dihapus oleh PR yang berniat buruk. Pemelihara wajib melihat daftar file PR.
 - Checkout kandidat maupun job compare **tidak** tepercaya secara independen: keduanya menjalankan kode dari merge commit PR. Validasi ketat dan sanitasi hanya menangkap kesalahan dan inkonsistensi, bukan kandidat yang sengaja mengubah tooling.
 - Hash yang cocok tidak membuktikan aplikasi aman, benar, atau disetujui.
+- Tindak lanjut usulan (CI-03B): workflow `workflow_run` dari branch default yang hanya mengunduh metadata (tanpa mengeksekusi kode PR) dan memvalidasinya dengan tooling dari base tepercaya, atau perhitungan ulang lokal oleh pemelihara dari checkout tepercaya.
 
 ## Teks tidak tepercaya di Summary dan log (CI-03A.1)
 
 Nama field asing, path dari diff tooling kandidat, dan pesan FAIL disaring dengan `plainText()` sebelum ditulis ke *Summary* atau log: hanya huruf, angka, spasi, dan `.,:;=/'"()_+-` yang dipertahankan; karakter lain (termasuk `[ ] < > | ` dan baris baru) menjadi `?`, dan panjangnya dibatasi. Link Markdown, HTML, sel tabel, dan backtick dari kandidat tidak dapat muncul di ringkasan, sementara teks diagnostik tetap terbaca.
 
-## Kompatibilitas modular dan kontrak MOD-01C (CI-03A.1)
+## Kompatibilitas modular dan kontrak MOD-01C
 
-Status F1: **sebagian**. Trigger kini mencakup `src/**`, dan `sourceInventory` berubah bila ada file modul yang ditambah atau diubah. Namun `sourceInventory` saja **tidak** membuktikan bahwa modul benar-benar masuk ke artefak: `buildInputs` hanya mencakup manifest dan fragmen `src/legacy/` yang dibaca build saat ini. F1 belum tuntas sampai MOD-01C memasukkan modul ke kedua jalur build dan provenance-nya terverifikasi.
+Modul hasil ekstraksi MOD-01C berada di `src/legacy/24-published-projects-projection.js`, sebagai fragmen manifest (bukan di `src/backend/`; pemisahan direktori backend belum dilakukan). `buildInputs` mengambil sumber aplikasi **hanya** dari `discoverBuildInputs(fragmentDir)` di `scripts/source-policy.mjs`, fungsi yang juga dipakai `scripts/build.mjs`, `assemble()`, `sourceIdentity()` dan pemeriksaan freshness: `[manifest, ...fragments]` dalam urutan manifest, divalidasi di sana (path aman, tidak hilang, tidak duplikat). `candidate-evidence.mjs` tidak lagi mem-parse manifest sendiri. Byte sumber di-hash dari byte yang diserahkan discovery ke build; file tooling (`BUILD_TOOL_FILES`, termasuk `scripts/verify-artifact.mjs`) ditambahkan terpisah. `sourceInventory` tetap inventori pelengkap dan tidak membuktikan dependensi artefak.
 
 Kontrak integrasi:
 
-1. Satu daftar input deterministik dibaca oleh `scripts/build.mjs` dan `assemble()`.
-2. `sourceIdentity()` dan provenance mencakup digest modul, sehingga A2 gagal bila modul berubah tanpa build ulang.
+1. Satu daftar input deterministik (`discoverBuildInputs`) dibaca oleh `scripts/build.mjs`, `assemble()` dan `candidate-evidence.mjs`.
+2. `sourceIdentity()` dan provenance mencakup digest modul, sehingga provenance basi ditolak bila modul berubah tanpa build ulang.
 3. Kedua artefak memuat modul yang sama dan tetap deterministik di Linux dan Windows.
-4. Pembaruan pin `EXPECTED` disetujui manusia di PR MOD-01C.
-5. Tindak lanjut kecil CI-03A: `buildInputPaths()` membaca daftar build yang sama, dan `BUILD_TOOL_FILES` memuat skrip build baru.
+4. Pembaruan pin `EXPECTED` disetujui manusia dalam perubahan terpisah yang direview.
 
-Verifikasi kompatibilitas sebelum integrasi MOD-01C: trigger untuk perubahan yang hanya menyentuh modul, modul benar-benar ada di `buildInputs`, kesegaran `sourceIdentity()`/provenance, kedua jalur build, dan determinisme lintas platform.
-
-Urutan merge yang diusulkan: **CI-03A.1 → MOD-01C → tindak lanjut poin 5**. Jika MOD-01C masuk lebih dulu, workflow tetap terpicu dan inventori berubah, tetapi `buildInputs` belum memuat modul.
-- Tindak lanjut usulan (CI-03B): workflow `workflow_run` dari branch default yang hanya mengunduh metadata (tanpa mengeksekusi kode PR) dan memvalidasinya dengan tooling dari base tepercaya, atau perhitungan ulang lokal oleh pemelihara dari checkout tepercaya.
+Urutan integrasi: **CI-03A.1 (PR #117, sudah merge) → verifikasi kompatibilitas gabungan (branch `integration/mod-01c-candidate-evidence`: MOD-01C + discovery bersama di evidence) → integrasi MOD-01C setelah review dan persetujuan pin**. Tes terarah di `candidate-evidence.test.mjs` memeriksa modul ada di `buildInputs` dan `sourceInventory`, trigger `src/**`, identitas sumber dan provenance basi, serta input hilang, tidak valid, duplikat, atau tidak terlacak.
 
 ## Biaya dan retensi
 

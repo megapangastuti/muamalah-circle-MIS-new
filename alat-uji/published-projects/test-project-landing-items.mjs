@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { F, instrument, loadArtifact, scenario, tmpDir } from "../mcfitur34/lib.mjs";
+import { F, loadArtifact, scenario, tmpDir } from "../mcfitur34/lib.mjs";
+import { projectLandingItems as projectItems } from "../../src/legacy/24-published-projects-projection.js";
 
-const artifact = await loadArtifact();
-const boundary = "function projectLandingItems(projects, overrides, todayWib) {";
-const testCopy = path.join(tmpDir(), "projection.mjs");
-fs.writeFileSync(testCopy, instrument(artifact.bytes, ["projectLandingItems"], { projectLandingItems: boundary }).buffer);
-const { __mc34projectLandingItems: projectLandingItems } = await import(pathToFileURL(testCopy).href);
+const projectLandingItems = (projects, overrides, todayWib) => projectItems(projects, overrides, todayWib, {
+  fe: (value, limit) => String(value ?? "").trim().slice(0, limit),
+  mc24Pub: (item) => item.jenis === "relawan" || (!item.jenis && item.vol === true),
+});
 const fields = ["end", "icon", "id", "jenis", "link", "recruit", "start", "status", "team", "text", "title"];
 const project = (id, values = {}) => ({ id, name: "Project " + id, ...values });
 const day = "2027-01-02";
@@ -49,6 +49,7 @@ for (const row of rows) assert.deepEqual(Object.keys(row).sort(), fields);
 console.log("PASS pure projection: historical records, eligibility, overrides, defaults, WIB boundary, caps, ties, allowlist and inputs");
 
 if (process.argv[2]) {
+  const artifact = await loadArtifact();
   const baselineCopy = path.join(tmpDir(), "baseline.mjs");
   fs.copyFileSync(process.argv[2], baselineCopy);
   const baseline = await import(pathToFileURL(baselineCopy).href);

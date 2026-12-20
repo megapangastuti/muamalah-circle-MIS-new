@@ -2574,3 +2574,14 @@ D1 dipilih sebagai target relasional bertahap pada Cloudflare Workers Free. Noti
 - F2: peringatan tooling mencakup lockfile, `package.json`, `.gitattributes`, `.npmrc`, `.nvmrc`, `.node-version`. F3: teks kandidat di Summary dan log disaring `plainText()`.
 - Verifikasi lokal (Windows, diff yang sama): tes kandidat 66/66, actionlint 0 temuan. Verifikasi manual pemelihara: `verify-all` 15 PASS / 0 FAIL / 0 NOT RUN / 1 NOT APPLICABLE, feature suites 22/22, Worker `8e1415a4…` (1.529.942 byte) = pin, determinisme Worker (A2) PASS. Identitas esbuild, `run-ci.mjs` dan `generate` end-to-end diverifikasi di hosted run draft PR.
 - Pin `EXPECTED`, `build.mjs`, `assemble()`, `sourceIdentity()`, registry suite, dan `src/` tidak berubah. Evidence tetap dilaporkan oleh kode kandidat (tidak tepercaya secara independen). Rincian: `scripts/experiments/esbuild/CI-03A.md`.
+
+## MOD-01C — Modul proyeksi Published Projects
+
+Implementasi lokal memindahkan proyeksi ke modul ES dengan input eksplisit. Worker dan esbuild memakai discovery input terurut yang sama. Baseline development: ee7651a. Rincian build, verifikasi, dan rollback tersedia dalam [catatan MOD-01C](MOD-01C-PUBLISHED-PROJECTS.md). Integrasi menunggu CI-03A.1, peninjauan, dan persetujuan pin. MOD-02 diusulkan sebagai milestone berikutnya.
+
+## 20 Desember 2026 — MOD-01C, kandidat integrasi gabungan dengan evidence CI-03A.1 (Waiting for Approval)
+
+- Branch `integration/mod-01c-candidate-evidence` dari `origin/development` `b48074f` (CI-03A.1, PR #117, sudah merge), menggabungkan checkpoint MOD-01C asli `784216c` (tree `98734e16…`, tidak diubah) dengan merge commit. Konflik hanya di `docs/PROGRESS.md`; kedua entri dipertahankan. Risiko tinggi (arsitektur, build, tooling), wajib review teknis independen oleh manusia, tanpa auto-merge.
+- Kompatibilitas: `candidate-evidence.mjs` memakai `discoverBuildInputs()` dari `scripts/source-policy.mjs` sebagai satu-satunya sumber daftar input aplikasi (parser manifest dan validasi fragmen lokal dihapus) dan menambahkan `scripts/verify-artifact.mjs` ke input tooling. `sourceInventory` tetap inventori pelengkap. Modul tetap di `src/legacy/24-published-projects-projection.js`.
+- Urutan integrasi yang benar (mengoreksi entri CI-03A.1 di atas): CI-03A.1 → verifikasi kompatibilitas gabungan (branch ini) → integrasi MOD-01C setelah review dan persetujuan pin.
+- Identitas artefak berubah karena MOD-01C; pin `EXPECTED` tidak diubah di sini dan memerlukan persetujuan manusia terpisah. Hasil verifikasi lokal dan hosted dicatat di draft PR.

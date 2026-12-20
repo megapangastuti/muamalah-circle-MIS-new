@@ -92,15 +92,50 @@ export const LINEAGE = Object.freeze({ base: "MCFITUR-31", stage: "T2c", source:
 const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
 export const sha256 = sha;
 export const provenancePath = (artifact) => artifact + ".provenance.json";
+export const PUBLISHED_PROJECTS_MODULE = "24-published-projects-projection.js";
 
-// Identity of a fragment source directory: manifest digest + ordered fragment digest. Throws on unreadable input.
-export function sourceIdentity(fragmentDir) {
+// The standalone projection has one ESM export. The self-contained Worker already owns the enclosing module.
+export function assembleFragment(file, bytes) {
+  if (file !== PUBLISHED_PROJECTS_MODULE) return bytes;
+  const source = bytes.toString("utf8");
+  const declaration = "\nexport function projectLandingItems(";
+  if (source.split(declaration).length !== 2) throw new Error(`Invalid projection export in ${file}`);
+  return Buffer.from(source.replace(declaration, "\nfunction projectLandingItems("));
+}
+
+// Authoritative ordered Worker inputs. Paths are repository-relative even for an isolated historical fragment directory.
+export function discoverBuildInputs(fragmentDir) {
+  const manifestPath = "src/legacy/manifest.json";
   const manifestBytes = fs.readFileSync(path.join(fragmentDir, "manifest.json"));
-  const m = JSON.parse(manifestBytes.toString("utf8"));
-  const list = (m.build && m.build.fragments) || [];
+  let manifest;
+  try { manifest = JSON.parse(manifestBytes.toString("utf8")); }
+  catch (error) { throw new Error(`manifest is not valid JSON: ${error.message}`); }
+  if (manifest?.format !== MANIFEST_FORMAT) throw new Error(`unsupported manifest format ${JSON.stringify(manifest?.format)}`);
+  const list = manifest.build?.fragments;
+  if (!Array.isArray(list) || !list.length) throw new Error("manifest build.fragments must be a non-empty array");
+  const seen = new Set();
   const h = crypto.createHash("sha256");
-  for (const f of list) h.update(`${f}\0${sha(fs.readFileSync(path.join(fragmentDir, f)))}\n`);
-  return { manifestSha256: sha(manifestBytes), fragments: list.length, fragmentsDigest: h.digest("hex") };
+  const fragments = list.map((name, index) => {
+    if (typeof name !== "string" || !/^[0-9]{2}-[A-Za-z0-9][A-Za-z0-9.-]*\.js$/.test(name))
+      throw new Error(`fragment ${index + 1}: unsafe or invalid path ${JSON.stringify(name)}`);
+    const key = name.toLowerCase();
+    if (seen.has(key)) throw new Error(`fragment ${index + 1}: duplicate entry ${name}`);
+    seen.add(key);
+    let bytes;
+    try { bytes = fs.readFileSync(path.join(fragmentDir, name)); }
+    catch (error) { throw new Error(`fragment ${name}: ${error.code === "ENOENT" ? "missing" : "unreadable (" + (error.code || error.message) + ")"}`); }
+    h.update(`${name}\0${sha(bytes)}\n`);
+    return { name, path: "src/legacy/" + name, bytes };
+  });
+  return {
+    manifest: { path: manifestPath, bytes: manifestBytes },
+    fragments,
+    source: { manifestSha256: sha(manifestBytes), fragments: fragments.length, fragmentsDigest: h.digest("hex") },
+  };
+}
+
+export function sourceIdentity(fragmentDir) {
+  return discoverBuildInputs(fragmentDir).source;
 }
 
 // Provenance record written next to a generated artifact. Deterministic: no time, host or path information.
