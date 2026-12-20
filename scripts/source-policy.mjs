@@ -93,14 +93,29 @@ const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
 export const sha256 = sha;
 export const provenancePath = (artifact) => artifact + ".provenance.json";
 export const PUBLISHED_PROJECTS_MODULE = "24-published-projects-projection.js";
+export const PUBLISHED_PROJECTS_SOURCE = "24-published-projects-source.js";
 
-// The standalone projection has one ESM export. The self-contained Worker already owns the enclosing module.
+// Fragments that are standalone ES modules (importable by tests), with their exact exported function names. The
+// self-contained Worker already owns the enclosing module, so assembly removes "export " from each listed declaration.
+// Each name must be declared exactly once as "export function <name>(" or "export async function <name>(" at the start
+// of a line; afterwards no line of the fragment may start with an import or export statement. Anything else fails
+// closed. Fragments not listed are returned unchanged (byte-identical).
+export const ES_MODULE_FRAGMENTS = Object.freeze({
+  [PUBLISHED_PROJECTS_MODULE]: Object.freeze(["projectLandingItems"]),
+  [PUBLISHED_PROJECTS_SOURCE]: Object.freeze(["createKvProjectCatalog", "createKvLandingCuration", "buildPublishedProjects"]),
+});
+
 export function assembleFragment(file, bytes) {
-  if (file !== PUBLISHED_PROJECTS_MODULE) return bytes;
-  const source = bytes.toString("utf8");
-  const declaration = "\nexport function projectLandingItems(";
-  if (source.split(declaration).length !== 2) throw new Error(`Invalid projection export in ${file}`);
-  return Buffer.from(source.replace(declaration, "\nfunction projectLandingItems("));
+  if (!Object.hasOwn(ES_MODULE_FRAGMENTS, file)) return bytes;
+  let source = bytes.toString("utf8");
+  for (const name of ES_MODULE_FRAGMENTS[file]) {
+    const forms = [`\nexport function ${name}(`, `\nexport async function ${name}(`];
+    const found = forms.filter((form) => source.includes(form));
+    if (found.length !== 1 || source.split(found[0]).length !== 2) throw new Error(`Invalid export of ${name} in ${file}: exactly one "export [async] function ${name}(" declaration required`);
+    source = source.replace(found[0], found[0].replace("\nexport ", "\n"));
+  }
+  if (/(^|\n)[ \t]*(export|import)\b/.test(source)) throw new Error(`Unsupported import or export in ${file}`);
+  return Buffer.from(source);
 }
 
 // Authoritative ordered Worker inputs. Paths are repository-relative even for an isolated historical fragment directory.
