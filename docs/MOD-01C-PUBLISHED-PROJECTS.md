@@ -18,7 +18,7 @@ MOD-02 diusulkan untuk abstraksi repository terbatas setelah modul ini direview.
 
 `source` memuat digest manifest, jumlah fragmen, dan digest fragmen terurut. Rekaman meliputi modul baru dan fragmen yang mendefinisikan helper yang dipakai. Worker, esbuild, dan pemeriksaan freshness menggunakan discovery yang sama. Untuk menyusun Worker, kedua jalur build memanggil `assembleFragment(name, bytes)` setelah discovery. Digest provenance memakai byte sebelum transform. Esbuild menambahkan input toolchain dan lockfile pada inventarisnya setelah daftar input Worker.
 
-CI-03A.1 dapat memakai `[manifest, ...fragments]` sebagai daftar input Worker dan menambahkan input tooling yang sudah menjadi tanggung jawabnya. Integrasikan CI-03A.1 lebih dulu, lalu verifikasi MOD-01C pada development hasil integrasi. File workflow, tes kandidat, dan generator bukti CI-03A tidak diubah di MOD-01C.
+CI-03A.1 dapat memakai `[manifest, ...fragments]` sebagai daftar input Worker dan menambahkan input tooling yang sudah menjadi tanggung jawabnya. Urutan integrasi: CI-03A.1 (PR #117, sudah merge) → verifikasi kompatibilitas gabungan di branch `integration/mod-01c-candidate-evidence` → integrasi MOD-01C setelah review dan persetujuan pin. Di branch integrasi, `candidate-evidence.mjs` memakai `discoverBuildInputs()` ini sebagai satu-satunya sumber daftar input aplikasi dan menambahkan `scripts/verify-artifact.mjs` ke input tooling; commit MOD-01C asli (`784216c`) sendiri tidak mengubah file CI-03A. Modul tetap berada di `src/legacy/`; pemisahan ke `src/backend/` belum dilakukan.
 
 
 ## Hasil verifikasi lokal

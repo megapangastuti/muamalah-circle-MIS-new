@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { ROOT, FORMAT, TRUST, ROUNDS, EVIDENCE_FILE, MAX_EVIDENCE_BYTES, BUILD_TOOL_FILES, INVENTORY_PATHSPECS, TOOLING_PATHSPECS, compareRecords, validateRecord, integrationErrors, pinStatusOf, loadPlatformEvidence, comparison, renderSummary, digestFiles, buildInputPaths, inventoryPaths, plainText } from './candidate-evidence.mjs';
+import { ROOT, FORMAT, TRUST, ROUNDS, EVIDENCE_FILE, MAX_EVIDENCE_BYTES, BUILD_TOOL_FILES, INVENTORY_PATHSPECS, TOOLING_PATHSPECS, compareRecords, validateRecord, integrationErrors, pinStatusOf, loadPlatformEvidence, comparison, renderSummary, digestFiles, buildInputPaths, buildInputDigest, buildInputs, sourceInventory, LEGACY_DIR, inventoryPaths, plainText } from './candidate-evidence.mjs';
+import { discoverBuildInputs, sourceIdentity, provenanceRecord, validateProvenance, MANIFEST_FORMAT, PUBLISHED_PROJECTS_MODULE } from '../../source-policy.mjs';
 
 const pins = { production: { sha256: '1'.repeat(64), bytes: 1000 }, experimental: { sha256: '2'.repeat(64), bytes: 900 } };
 const ctx = { runId: '12345', runAttempt: 2, event: 'pull_request', kind: 'pull-request-merge', headSha: 'a'.repeat(40), baseSha: 'b'.repeat(40), integrationCommit: 'c'.repeat(40), integrationTree: 'd'.repeat(40), node: 'v24.14.0', esbuild: '0.28.2', buildInputs: { digest: 'e'.repeat(64), files: 48 }, sourceInventory: { digest: '8'.repeat(64), files: 120 }, source: { manifestSha256: 'f'.repeat(64), fragments: 38, fragmentsDigest: '0'.repeat(64) }, lockfileSha256: '9'.repeat(64) };
@@ -107,17 +108,74 @@ ok('digest is order-independent and path-normalized', () => {
   for (const bad of ['src\\a.js', '/src/a.js', 'C:/src/a.js', 'src/../a.js', 'src//a.js', './src/a.js', '']) assert.throws(() => digestFiles([bad], h), /unsafe input path/, bad);
   assert.throws(() => digestFiles(['src/a.js', 'src/a.js'], h), /duplicate/);
 });
-ok('build inputs follow the manifest; inventory covers every tracked module', () => {
-  const paths = buildInputPaths(['01-header.js', '02-body.js']);
+const lsFiles = (specs) => execFileSync('git', ['ls-files', '-z', '--', ...specs], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\0').filter(Boolean);
+// MOD-01C integration — build inputs come only from the authoritative discoverBuildInputs().
+const fakeDiscovery = (fragments) => ({ manifest: { path: 'src/legacy/manifest.json', bytes: Buffer.from('{}') }, fragments: fragments.map(([name, text]) => ({ name, path: 'src/legacy/' + name, bytes: Buffer.from(text) })) });
+const MODULE_PATH = 'src/legacy/' + PUBLISHED_PROJECTS_MODULE;
+ok('build inputs are the discovery result plus the build tools (no second manifest parser)', () => {
+  const paths = buildInputPaths(fakeDiscovery([['01-header.js', 'a'], ['02-body.js', 'b']]));
   assert.deepEqual(paths.slice(0, 3), ['src/legacy/manifest.json', 'src/legacy/01-header.js', 'src/legacy/02-body.js']);
   for (const t of BUILD_TOOL_FILES) assert(paths.includes(t), t);
-  assert.throws(() => buildInputPaths(['../x.js']), /unexpected legacy manifest/);
-  assert.throws(() => buildInputPaths([]), /unexpected legacy manifest/);
-  const tracked = [...paths, 'src/backend/modules/published-projects/projection.js', 'src/legacy/README.md'];
-  assert.deepEqual(inventoryPaths(tracked, paths), tracked);
-  assert.throws(() => inventoryPaths(tracked.filter((p) => p !== 'src/legacy/02-body.js'), paths), /build input not tracked: src\/legacy\/02-body.js/);
+  assert(BUILD_TOOL_FILES.includes('scripts/verify-artifact.mjs'), 'freshness verification is a build tool');
+  for (const bad of [null, {}, { manifest: { path: 'src/legacy/manifest.json' }, fragments: [] }, { manifest: {}, fragments: [{ path: 'x' }] }, { manifest: { path: 'm' }, fragments: [{}] }]) assert.throws(() => buildInputPaths(bad), /unexpected build input discovery result/);
+  const src = fs.readFileSync(path.join(ROOT, 'scripts/experiments/esbuild/candidate-evidence.mjs'), 'utf8');
+  assert(/import \{ discoverBuildInputs, sourceIdentity \} from '\.\.\/\.\.\/source-policy\.mjs';/.test(src), 'imports the authoritative discovery');
+  assert(!/build\?\.fragments|SAFE_FRAGMENT/.test(src), 'no competing manifest parsing or fragment validation');
 });
-const lsFiles = (specs) => execFileSync('git', ['ls-files', '-z', '--', ...specs], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\0').filter(Boolean);
+ok('build input digest hashes the exact bytes discovery handed to the build', () => {
+  const tools = (p) => Buffer.from('tool:' + p);
+  const a = buildInputDigest(fakeDiscovery([['01-a.js', 'one'], ['24-m.js', 'module v1']]), tools);
+  const b = buildInputDigest(fakeDiscovery([['01-a.js', 'one'], ['24-m.js', 'module v2']]), tools);
+  assert.equal(a.files, 2 + 1 + BUILD_TOOL_FILES.length);
+  assert.notEqual(a.digest, b.digest, 'a module-only change changes buildInputs');
+  assert.deepEqual(buildInputDigest(fakeDiscovery([['01-a.js', 'one'], ['24-m.js', 'module v1']]), tools), a, 'deterministic');
+  assert.throws(() => buildInputDigest(fakeDiscovery([['01-a.js', 'x'], ['01-a.js', 'x']]), tools), /duplicate input path/);
+});
+ok('this checkout: the extracted projection module is an actual build input and in the source inventory', () => {
+  const discovered = discoverBuildInputs(LEGACY_DIR);
+  const paths = buildInputPaths(discovered);
+  assert(discovered.fragments.some((f) => f.path === MODULE_PATH), 'discovery lists the module');
+  assert(paths.includes(MODULE_PATH), 'buildInputs includes the module');
+  assert(lsFiles(INVENTORY_PATHSPECS).includes(MODULE_PATH), 'sourceInventory includes the module');
+  assert(!MODULE_PATH.startsWith('src/backend/'), 'module stays in src/legacy/ in this milestone');
+  assert.equal(buildInputs().files, paths.length);
+  assert.deepEqual(sourceIdentity(LEGACY_DIR), discovered.source, 'source identity is the discovery identity');
+  assert(sourceInventory().files >= paths.length);
+});
+ok('both build paths and the freshness check consume the same discovery', () => {
+  for (const f of ['scripts/build.mjs', 'scripts/experiments/esbuild/build.mjs']) assert(/discoverBuildInputs\(/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), f);
+  assert(/sourceIdentity|discoverBuildInputs/.test(fs.readFileSync(path.join(ROOT, 'scripts/verify-artifact.mjs'), 'utf8')), 'verify-artifact.mjs');
+});
+ok('workflow trigger covers module-only changes', () => {
+  const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/esbuild-candidate-evidence.yml'), 'utf8');
+  assert(/^\s+- "src\/\*\*"$/m.test(wf), 'src/** trigger');
+  assert(MODULE_PATH.startsWith('src/'));
+});
+ok('module change, missing, invalid, duplicate and untracked inputs fail closed', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ci03a-mod01c-'));
+  try {
+    const write = (fragments) => fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ format: MANIFEST_FORMAT, build: { fragments } }));
+    fs.writeFileSync(path.join(dir, '01-a.js'), 'const a = 1;\n');
+    fs.writeFileSync(path.join(dir, '24-m.js'), 'export function m() { return 1; }\n');
+    write(['01-a.js', '24-m.js']);
+    const before = discoverBuildInputs(dir);
+    const record = provenanceRecord(Buffer.from('artifact'), before.source);
+    assert.deepEqual(validateProvenance(record, Buffer.from('artifact'), before.source), []);
+    fs.writeFileSync(path.join(dir, '24-m.js'), 'export function m() { return 2; }\n');
+    const after = discoverBuildInputs(dir);
+    assert.notEqual(after.source.fragmentsDigest, before.source.fragmentsDigest, 'module change changes source identity');
+    assert(validateProvenance(record, Buffer.from('artifact'), after.source).some((e) => /stale artifact/.test(e)), 'stale provenance is rejected');
+    const e = make('linux'); e.source = before.source;
+    assert(validateRecord(e, { ...ctx, source: after.source }, pins).includes('mismatched source identity'), 'stale source identity is rejected');
+    write(['01-a.js', '99-missing.js']); assert.throws(() => buildInputPaths(discoverBuildInputs(dir)), /missing/);
+    write(['01-a.js', '../x.js']); assert.throws(() => buildInputPaths(discoverBuildInputs(dir)), /unsafe or invalid path/);
+    write(['01-a.js', '01-A.js']); assert.throws(() => buildInputPaths(discoverBuildInputs(dir)), /duplicate entry/);
+    write([]); assert.throws(() => buildInputPaths(discoverBuildInputs(dir)), /non-empty array/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  const paths = buildInputPaths(fakeDiscovery([['01-a.js', 'a'], ['24-m.js', 'm']]));
+  assert.deepEqual(inventoryPaths([...paths, 'src/legacy/README.md'], paths), [...paths, 'src/legacy/README.md']);
+  assert.throws(() => inventoryPaths(paths.filter((p) => p !== 'src/legacy/24-m.js'), paths), /build input not tracked: src\/legacy\/24-m.js/);
+});
 ok('inventory pathspecs cover all of src/, nested scripts and dependency config (this checkout)', () => {
   const inventory = lsFiles(INVENTORY_PATHSPECS);
   for (const p of lsFiles(['src'])) assert(inventory.includes(p), p);
