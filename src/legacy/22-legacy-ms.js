@@ -2,8 +2,7 @@
    - mc43DayBefore(n): WIB date (YYYY-MM-DD) n days before today, same clock as Te().
    - mc43PendingOut(): newest own check-in of the previous 7 days, returned only when it has no check-out.
      Called only by GET checkin/today?pending=1 (the once-a-day popup check), never by the default call.
-   - mc43Remind(): in-app reminder in notif:<email> only (same item shape as Q()); deliberately no push and no
-     email/digest, so notification delivery policy is unchanged. A failed write never fails the check-in. */
+   - MCFITUR-65: the bell reminder written right after check-in was removed; the on-screen message stays. */
 const MC43_LOOKBACK_DAYS = 7;
 function mc43DayBefore(n) {
   return new Date(Date.now() + 7 * 36e5 - n * 864e5).toISOString().slice(0, 10);
@@ -15,25 +14,6 @@ async function mc43PendingOut(e, email) {
     if (mine) return mine.tout ? null : { date, entry: mine };
   }
   return null;
-}
-async function mc43Remind(e, email, title, body) {
-  if (!e.MC_KV || !email) return;
-  try {
-    let key = "notif:" + ye(email),
-      r = await mc35ReadList(e, key);
-    if (!r.ok) return;
-    let list = r.v;
-    list.unshift({
-      id: crypto.randomUUID().slice(0, 8),
-      t: new Date().toISOString(),
-      kind: "checkin",
-      title: String(title).slice(0, 200),
-      body: String(body).slice(0, 400),
-      link: "#/",
-      read: !1,
-    });
-    await mc35Put(e, key, list.slice(0, 60), 60 * 86400);
-  } catch {}
 }
 /* MCFITUR-43 popup settings (Pusat Kendali tab "Check-in harian"), KV key "mc43_popup".
    in/out: whether the check-in / check-out popups are mandatory; levels: role letters that get them
@@ -311,12 +291,6 @@ ${$.co.evaluasi}`
 Rencana: ${T.rencana}`.slice(0, 300),
           link: "#/laporan?tab=checkin",
         }),
-        await mc43Remind(
-          e,
-          t.email,
-          "⏰ Jangan lupa check-out",
-          `Check-out maksimal pukul ${ri.replace(":", ".")} WIB hari ini.`,
-        ),
         d({ ok: !0, id: G.id })
       );
     }
