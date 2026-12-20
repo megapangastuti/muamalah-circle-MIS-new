@@ -85,3 +85,8 @@ Revert empat fragmen, suite beserta pendaftarannya, dan dua batas A6. Tidak ada 
   - unit 35/35;
   - MCFITUR-58 40/40, MCFITUR-59 40/40, SEC-05 14/14, SEC-06 29/29.
 - Bukti red-green berupa mutasi pada salinan tes dari kandidat yang sama, bukan pembuatan ulang kode pra-koreksi.
+- **Hardening (persetujuan maintainer 20 Des 2026):**
+  - `alat-uji/sec06/test-authorization-layers.mjs` (21 skenario: dispatcher 401/503, handler 403, batas 29.999/30.000/30.001 ms, clock rollback, pemulihan sesi) didaftarkan sebagai suite wajib ke-30. Unit test registry ikut diperbarui.
+  - Runner mutan SEC-06 kini menolak deteksi bila ada assertion lain yang gagal, kecuali assertion sejenis di skenario yang sama yang terdaftar eksplisit per target sebagai akibat langsung mutasi yang sama.
+  - Daftar sejenis itu ada di 4 mutan lama. Contohnya: tulis yang tidak ditolak ikut mengubah halaman, dan `POST /api/usage` memakai baris pembacaan yang sama dengan GET biasa.
+  - Keempat mutan baru lolos tanpa kegagalan yang tidak terkait.

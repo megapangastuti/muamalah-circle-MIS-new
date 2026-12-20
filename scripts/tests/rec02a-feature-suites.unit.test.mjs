@@ -12,9 +12,9 @@ const quiet = () => {};
 const ok = () => ({ status: 0, signal: null });
 const run = (suites, o = {}) => runSuites(suites, { root: '/repo', exists: () => true, spawn: ok, log: quiet, ...o });
 
-test('inventory: the 29 approved suites, explicit, unique, present in the repository', () => {
-  assert.equal(SUITES.length, 29);
-  assert.equal(new Set(SUITES).size, 29);
+test('inventory: the 30 approved suites, explicit, unique, present in the repository', () => {
+  assert.equal(SUITES.length, 30);
+  assert.equal(new Set(SUITES).size, 30);
   assert.ok(SUITES.includes('alat-uji/sec05/test-access-list-fail-closed.mjs'));
   assert.ok(SUITES.includes('alat-uji/mcfitur61/test-format-notulensi.mjs'));
   assert.ok(SUITES.includes('alat-uji/mcfitur62/test-notulensi-web.mjs'));
@@ -30,6 +30,7 @@ const CI04B = ['alat-uji/mcfitur64/test-menu-konten.mjs', 'alat-uji/mcfitur65/te
 test('inventory: the 22 suites before CI-04B are kept, in order, and the six CI-04B suites follow', () => {
   assert.deepEqual(SUITES.slice(22, 28), CI04B);
   assert.equal(SUITES[28], 'alat-uji/sec06/test-access-list-freshness.mjs');
+  assert.equal(SUITES[29], 'alat-uji/sec06/test-authorization-layers.mjs');
   for (const s of ['alat-uji/rec02a/test-attendance-sessions.mjs', 'alat-uji/mcfitur44/test-feedback-ui.mjs', 'alat-uji/mcfitur45/test-struktur-per-proyek.mjs', 'alat-uji/mcfitur46/test-sppa-kalender.mjs', 'alat-uji/mcfitur47/test-lembar-kerja-relawan.mjs', 'alat-uji/mcfitur48/test-drive-proyek.mjs', 'alat-uji/mcfitur49/test-peserta-rapat-proyek.mjs', 'alat-uji/mcfitur50/test-rapat-proyek-relawan.mjs', 'alat-uji/mcfitur51/test-tab-event.mjs', 'alat-uji/rec01/test-sppa-submit.mjs', 'alat-uji/rec01/test-sppa-backend.mjs']) assert.ok(SUITES.slice(0, 22).includes(s), s);
   assert.equal(SUITES[21], 'alat-uji/mcfitur62/test-notulensi-web.mjs');
 });
@@ -44,7 +45,7 @@ test('suite arguments: MCFITUR-64 and MCFITUR-65 run with --mutants; only regist
   assert.deepEqual(seen, [[path.join('/repo', 'plain.mjs')], [path.join('/repo', 'mut.mjs'), '--mutants']]);
   const real = [];
   run(SUITES, { spawn: (cmd, a) => (real.push(a), ok()) });
-  assert.equal(real.length, 29, 'each suite runs exactly once');
+  assert.equal(real.length, 30, 'each suite runs exactly once');
   assert.deepEqual(real.filter((a) => a.length > 1).map((a) => a.slice(1)), [['--mutants'], ['--mutants']]);
 });
 

@@ -74,6 +74,9 @@ export const SUITES = Object.freeze([
   "alat-uji/published-projects/test-project-landing-items.mjs",
   // SEC-06A: authorization evidence freshness and fail-closed behavior.
   "alat-uji/sec06/test-access-list-freshness.mjs",
+  // SEC-06A (owner approval 20-12-2026): dispatcher 401/503 and handler 403 layers, freshness boundaries and session
+  // recovery on the intact Worker fetch interface.
+  "alat-uji/sec06/test-authorization-layers.mjs",
 ]);
 // Extra arguments for a registered suite. "--mutants" runs the suite's normal checks AND its mutation checks in the same
 // process, so each suite still runs exactly once. Keys must be registered suites.

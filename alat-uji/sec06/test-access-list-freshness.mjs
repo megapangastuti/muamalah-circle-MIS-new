@@ -320,11 +320,14 @@ for (const [id, [world, body]] of Object.entries(CASES)) { const r = await runCa
 
 // ---------------------------------------------------------------- mutants
 // [name, anchor, replacement, [[case, label]]]
+// Third target element: sibling assertions of the SAME scenario that fail as a direct consequence of the same mutation
+// (a write that is no longer refused also changes the page; every strict-read check fails when the strict path is gone;
+// POST /api/usage shares the plain-read line). Any other failing assertion makes the mutant NOT DETECTED.
 const MUTANTS = [
-  ["no-age-limit", "age <= maxAge * 1e3", "age <= 120 * 1e3", [["revoked-write-window", L.write], ["demoted-koordinator-window", L.koor], ["strict-read-fails", L.failWrite]]],
-  ["write-not-strict", "return Ei(m, e, () => read(MC_ACL_STRICT), t);", "return Ei(m, e, () => read(), t);", [["revoked-write-window", L.write]]],
-  ["koordinator-not-strict", "if (telemetry || !l || l.level", "return l; if (telemetry || !l || l.level", [["demoted-koordinator-window", L.koor], ["strict-read-fails", L.failKoor]]],
-  ["strict-for-all-reads", "let l = await Ei(m, e, () => read(), t);", "let l = await Ei(m, e, () => read(MC_ACL_STRICT), t);", [["plain-read-window", L.readCached]]],
+  ["no-age-limit", "age <= maxAge * 1e3", "age <= 120 * 1e3", [["revoked-write-window", L.write, [L.noWrite]], ["demoted-koordinator-window", L.koor], ["strict-read-fails", L.failWrite, [L.failKoor, L.failClaim, L.failAdmin]]]],
+  ["write-not-strict", "return Ei(m, e, () => read(MC_ACL_STRICT), t);", "return Ei(m, e, () => read(), t);", [["revoked-write-window", L.write, [L.noWrite]]]],
+  ["koordinator-not-strict", "if (telemetry || !l || l.level", "return l; if (telemetry || !l || l.level", [["demoted-koordinator-window", L.koor], ["strict-read-fails", L.failKoor, [L.failClaim, L.failAdmin]]]],
+  ["strict-for-all-reads", "let l = await Ei(m, e, () => read(), t);", "let l = await Ei(m, e, () => read(MC_ACL_STRICT), t);", [["plain-read-window", L.readCached, [L.telemetry]]]],
   ["telemetry-strict", "let telemetry = path === \"/api/usage\" && a.method === \"POST\";", "let telemetry = !1;", [["plain-read-window", L.telemetry]]],
   ["session-level-fallback", "mcAclVerified.has(k) ? k : { ...l };", "mcAclVerified.has(k) ? k : k;", [["strict-read-fails", L.failClaim]]],
   ["marker-left-over", "let k = await Ei({ ...m }, e,", "let k = await Ei(m, e,", [["strict-read-fails", L.failAdmin]]],
@@ -346,12 +349,16 @@ for (const [name, from, to, targets] of MUTANTS) {
     const p = path.join(tmpDir(), `worker-mut-sec06-${name}.mjs`);
     fs.writeFileSync(p, TEXT.replace(from, () => to));
     const mutIso = (n) => import(pathToFileURL(p).href + `?iso=${n}-${++isoN}`);
-    for (const [c, label] of targets) {
+    // [case, intended label, labels that may also fail as a direct consequence of the same mutation]
+    for (const [c, label, allowed = []] of targets) {
       const ctl = pick(control[c], label), ctlOk = ctl.length === 1 && ctl[0].ok && control[c].checks.every((x) => x.ok);
       checks.push({ ok: ctlOk, label: `control: ${c} passes on the exact artifact, including "${label}"` });
       const r = await runCase(mutIso, c, CASES[c][0], CASES[c][1]);
       const m = pick(r, label), fatal = r.checks.some((x) => !x.ok && x.label === EXC);
-      checks.push({ ok: m.length === 1 && !m[0].ok && !fatal, label: `mutant fails "${label}"`, info: m.length === 1 && !m[0].ok ? "" : "NOT DETECTED" });
+      // evidence quality: the mutant must fail the intended assertion, without an exception and without unrelated failures
+      const unrelated = r.checks.filter((x) => !x.ok && x.label !== label && x.label !== EXC && !allowed.includes(x.label)).map((x) => x.label);
+      const detected = m.length === 1 && !m[0].ok && !fatal && unrelated.length === 0;
+      checks.push({ ok: detected, label: `mutant fails "${label}"`, info: detected ? "" : `NOT DETECTED${fatal ? " (exception)" : ""}${unrelated.length ? " (unrelated failures: " + unrelated.join("; ") + ")" : ""}` });
     }
   }
   report({ id: "mutant-" + name, checks });
