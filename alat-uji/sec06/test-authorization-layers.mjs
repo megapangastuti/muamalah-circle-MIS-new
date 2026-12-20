@@ -30,8 +30,9 @@ async function scenario(name, people, { fault, delay } = {}, test) {
   };
   const worker = await artifact.reload(name);
   const env = F.newEnv(kv);
-  const request = async (user, method, route, body) => F.call(worker, env, method, route,
-    { cookie: user && await F.sessionCookie(user), body });
+  const requestWithCookie = (cookie, method, route, body) => F.call(worker, env, method, route, { cookie, body });
+  const request = async (user, method, route, body) =>
+    requestWithCookie(user && await F.sessionCookie(user), method, route, body);
   const resetInvite = (user) => request(user, "POST", path + "/invite", { reset: true });
   const unchanged = () => {
     assert.deepEqual(kv.json(key), seed()[key]);
@@ -40,7 +41,7 @@ async function scenario(name, people, { fault, delay } = {}, test) {
     assert.equal(Object.entries(net.n).filter(([operation]) => /^notion (PATCH |POST \/pages)/.test(operation))
       .reduce((count, [, attempts]) => count + attempts, 0), 0);
   };
-  await test({ request, resetInvite, unchanged, kv });
+  await test({ request, requestWithCookie, resetInvite, unchanged, kv });
   assert.deepEqual(net.unexpected, []);
   console.log(`PASS ${name}`);
 }
@@ -64,6 +65,45 @@ for (const [name, options] of [
     unchanged();
   });
 }
+
+for (const delay of [29_999, 30_000]) {
+  await scenario("dispatcher-fresh-direct-read-" + delay + "-200", [owner], { delay }, async ({ resetInvite, kv }) => {
+    const response = await resetInvite(owner);
+    assert.equal(response.status, 200);
+    assert.equal(response.json.ok, true);
+    assert.notEqual(kv.json(key).invite.token, token);
+  });
+}
+
+let accessUnavailable = true;
+await scenario("dispatcher-session-recovers-after-503", [owner], {
+  fault: (category) => accessUnavailable && category === "POST /data_sources/:id/query" ? { status: 503 } : null,
+}, async ({ requestWithCookie, unchanged, kv }) => {
+  const cookie = await F.sessionCookie(owner);
+  const reset = () => requestWithCookie(cookie, "POST", path + "/invite", { reset: true });
+  const denied = await reset();
+  assert.equal(denied.status, 503);
+  assert.equal(denied.headers.get("retry-after"), "30");
+  assert.equal(denied.headers.get("set-cookie"), null);
+  assert.equal(kv.stats.keyGets.has(key), false);
+  unchanged();
+
+  accessUnavailable = false;
+  const recovered = await reset();
+  assert.equal(recovered.status, 200);
+  assert.equal(recovered.json.ok, true);
+  assert.notEqual(kv.json(key).invite.token, token);
+});
+
+await scenario("dispatcher-verified-missing-identity-clears-session-401", [owner], {},
+  async ({ requestWithCookie, unchanged, kv }) => {
+    const cookie = await F.sessionCookie(outsider);
+    const rejected = await requestWithCookie(cookie, "POST", path + "/invite", { reset: true });
+    assert.equal(rejected.status, 401);
+    assert.match(rejected.headers.get("set-cookie") || "", /mc_session=;[^]*Max-Age=0/i);
+    assert.equal(kv.stats.keyGets.has(key), false);
+    unchanged();
+  });
 
 await scenario("handler-membership-and-permission-403", [owner, member, outsider], {}, async ({ request, resetInvite, unchanged }) => {
   assert.equal((await request(member, "GET", path)).status, 200);
