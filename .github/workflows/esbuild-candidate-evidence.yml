@@ -1,0 +1,99 @@
+# CI-03A — supplementary candidate artifact evidence (scripts/experiments/esbuild/CI-03A.md).
+# Computes candidate identities of dist/worker.js and the experimental esbuild bundle on Linux and Windows (two clean
+# builds each), then compares both platforms from the same run and attempt. Consistency evidence only: it never
+# approves, never changes the approved pins in evidence.mjs, never writes to the repository and never deploys.
+# regression.yml and esbuild-experimental.yml remain the authoritative checks; this workflow is not a required check.
+# Security: pull_request (never pull_request_target), read-only token, no secrets, credentials not persisted,
+# event values passed only through env (never interpolated into scripts), npm lifecycle scripts disabled.
+# Action references are the same full-SHA pins as esbuild-experimental.yml.
+name: esbuild candidate evidence
+
+on:
+  pull_request:
+    branches: [development, main]
+    # Every input that can change either artifact identity, plus this workflow and its tooling.
+    paths:
+      - "src/legacy/**"
+      - "scripts/build.mjs"
+      - "scripts/source-policy.mjs"
+      - "scripts/experiments/esbuild/**"
+      - "alat-uji/local-dev/package.json"
+      - "alat-uji/local-dev/package-lock.json"
+      - ".gitattributes"
+      - ".github/workflows/esbuild-candidate-evidence.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: esbuild-candidate-evidence-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI03A_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+  CI03A_BASE_SHA: ${{ github.event.pull_request.base.sha || '' }}
+
+jobs:
+  candidate:
+    name: candidate evidence (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            os: ubuntu-latest
+          - platform: windows
+            os: windows-latest
+    steps:
+      # fetch-depth 2: the merge commit and both parents, so the base/head parents can be verified.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.14.0
+      - name: Install locked local-dev dependencies (no lifecycle scripts)
+        run: npm ci --prefix alat-uji/local-dev --ignore-scripts --no-audit --no-fund
+      - name: Candidate evidence tests
+        run: node scripts/experiments/esbuild/candidate-evidence.test.mjs
+      - name: Two clean builds and candidate evidence
+        run: node scripts/experiments/esbuild/candidate-evidence.mjs generate
+      - name: Upload candidate metadata only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ci03a-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.platform }}
+          path: tmp/ci-03a/candidate-evidence.json
+          if-no-files-found: error
+          retention-days: 3
+
+  compare:
+    name: compare candidate evidence
+    needs: candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.14.0
+      - name: Download current-attempt metadata
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: ci03a-${{ github.run_id }}-${{ github.run_attempt }}-*
+          path: tmp/ci-03a/downloaded
+      - name: Validate and compare Linux and Windows evidence
+        run: node scripts/experiments/esbuild/candidate-evidence.mjs compare tmp/ci-03a/downloaded
+      - name: Upload comparison for maintainer review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ci03a-comparison-${{ github.run_id }}-${{ github.run_attempt }}
+          path: tmp/ci-03a/candidate-comparison.json
+          if-no-files-found: error
+          retention-days: 14
