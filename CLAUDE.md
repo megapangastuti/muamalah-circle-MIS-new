@@ -1678,7 +1678,7 @@ Never modify code directly on `development` or `main`. Continue using the same t
 - Integrate task changes through a pull request to `development`. Promote `development` to `main` through a separate pull request.
 - Never commit, push, merge, rebase, or deploy without explicit approval.
 - Never force push, discard changes, or automatically resolve merge conflicts.
-- Never merge with failing mandatory verification. Auto-merge is limited to the low-risk development path below.
+- Never merge with failing mandatory verification. GitHub auto-merge is disabled repository-wide; every merge is a deliberate manual action (see the transitional governance below).
 - Keep an existing pull request open while fixing CI failures; push corrections to the same feature branch.
 
 ### Mandatory Workflow
@@ -1695,7 +1695,11 @@ Two contributors work on this repository with Claude CLI: a developer and a cont
 - Check the working tree first. Never overwrite, discard, stash or reset another contributor's (or your own) uncommitted work; stop and report instead.
 - Every Git mutation (fetch, pull, switch, branch creation, add, commit, push, merge, PR creation) needs explicit human approval for that step.
 - Use merge commits through a pull request. The latest commit must pass the required hosted checks, be up to date with its base, and have all review conversations resolved. Follow the risk-based human review policy in `docs/MANDATORY_GIT_COLLABORATION_WORKFLOW.md`.
-- An authorized human may enable GitHub auto-merge on an explicitly classified low-risk `development` PR. This is a team policy. GitHub's auto-merge switch applies repository-wide. Promotions to `main` are always manual. Deployment requires separate owner approval.
+- **Transitional governance (since December 20, 2026).** Enforced by GitHub: repository auto-merge is disabled (`allow_auto_merge: false`); ruleset `protect-main` requires one approval from an eligible account other than the author and approval of the latest reviewable push, with stale approvals dismissed on push; `protect-development` and `protect-main` keep the four required status checks (strict), conversation resolution, merge commits only, no force push, no deletion and an empty bypass list. Procedural only (not enforced by GitHub): `protect-development` temporarily requires 0 approvals because a competent independent reviewer is not consistently available. This does not waive the risk-based review policy: high-risk changes still require competent independent human technical review before a manual merge, and the merge is held while no such reviewer is available.
+- A feature owner's approval is not automatically a technical approval. An AI cross-review is not an independent human approval.
+- Only the PR author or an explicitly authorized implementation identity pushes to a PR branch; reviewers comment instead of pushing (a reviewer's push would also block the latest-push approval on `main`).
+- AI never approves, merges, promotes or deploys changes and never enables auto-merge. Promotions to `main` are manual maintainer actions. Production deployment requires explicit owner authorization.
+- Deferred: mandatory `development` approval, CODEOWNERS and separate AI credentials. Configuration backup and rollback payloads: `E:/project/_backups/rulesets/2026-12-20-governance-transitional/` (outside the repository).
 - The governance PR that introduces this policy follows the previous independent approval requirement and needs explicit merge authorization. The new review policy applies after that PR is merged.
 - Never use administrative bypass (`--admin`, bypass lists, temporarily disabled rules) and never force push. If an emergency truly requires changing a protection rule, the repository owner does it deliberately, records it in the PR, and restores it immediately.
 - Never deploy automatically; production deployment follows `docs/RELEASE_CHECKLIST.md` §H with explicit owner approval.
