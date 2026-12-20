@@ -166,6 +166,10 @@ const L = {
   race: "a read that started before an access change is not stored after the change (next read 401)",
   newer: "an older read that finishes late does not replace a newer list (next read 401, no extra query)",
   age: "list age counts from the start of the Notion read (a 40 s read is not fresh for a write)",
+  expired: "expired direct evidence rejects the write before handler I/O, without another ACL attempt",
+  invalidated: "a same-isolate invalidation before the decision rejects the pending strict read without handler I/O or retry",
+  rewind: "after a clock rewind, one fresh read replaces future-dated evidence and is reused",
+  rewound: "a strict read that finishes before it started (clock rewind) is refused with 503 and is not cached for plain reads",
 };
 const CASES = {
   "revoked-write-window": [{}, async ({ ck, mine, patchTask }) => {
@@ -260,7 +264,7 @@ const CASES = {
   "expired-direct-write": [{}, async ({ ck, patchTask, kvMutations }) => {
     const result = await completeAclRead(30_001, () => patchTask(S1, 1));
     ck(refused(result) && W.log.length === 1 && accessQueries() === 1 && W.writes === 0 && kvMutations() === 0,
-      "expired direct evidence rejects the write before handler I/O, without another ACL attempt", st(result));
+      L.expired, st(result));
   }],
   "inactive-or-deleted-direct-write": [{}, async ({ ck, patchTask, kvMutations }) => {
     W.rows = [off(S1), KO];
@@ -291,7 +295,7 @@ const CASES = {
     hold.release();
     const result = await pending;
     ck(refreshResult.status === 200 && refused(result) && W.log.length === calls && W.writes === 0 && kvMutations() === mutations,
-      "a same-isolate invalidation before the decision rejects the pending strict read without handler I/O or retry", [st(refreshResult), st(result)]);
+      L.invalidated, [st(refreshResult), st(result)]);
   }],
   "clock-rewind-refresh": [{}, async ({ ck, mine, patchTask }) => {
     F.advance(60_000);
@@ -299,7 +303,13 @@ const CASES = {
     F.advance(-60_000);
     const first = await patchTask(S1, 1), second = await patchTask(S1, 1);
     ck(warmed.status === 200 && first.status === 200 && second.status === 200 && accessQueries() === 2,
-      "after a clock rewind, one fresh read replaces future-dated evidence and is reused", [st(first), st(second), accessQueries()]);
+      L.rewind, [st(first), st(second), accessQueries()]);
+  }],
+  "rewound-direct-read": [{}, async ({ ck, mine, patchTask, kvMutations }) => {
+    const result = await completeAclRead(-1, () => patchTask(S1, 1));
+    const q = accessQueries(), plain = await mine(S1);
+    ck(refused(result) && W.writes === 0 && kvMutations() === 0 && plain.status === 200 && accessQueries() === q + 1,
+      L.rewound, [st(result), st(plain), `q+${accessQueries() - q}`]);
   }],
 };
 
@@ -321,6 +331,12 @@ const MUTANTS = [
   ["epoch-ignored", "&& mcAclEpoch++;", "&& void 0;", [["in-flight-during-change", L.race]]],
   ["older-overwrites-newer", "!(cachedAt > at && cachedAt <= finishedAt) && ", "", [["older-read-finishes-late", L.newer]]],
   ["age-from-read-end", "mcAclEvidence.set(v, { startedAt: at, epoch });", "mcAclEvidence.set(v, { startedAt: Date.now(), epoch });", [["slow-read-age", L.age]]],
+  // remediation: the dispatcher freshness check, the negative-age bound, the epoch check of mcAclFresh and the
+  // rewound-read cache guard each have their own mutant
+  ["gate-freshness-ignored", "(!strictAcl || mcAclFresh(strictAcl, MC_ACL_STRICT)) &&", "", [["expired-direct-write", L.expired], ["rewound-direct-read", L.rewound]]],
+  ["negative-age-accepted", "return age >= 0 && age <= maxAge * 1e3;", "return age <= maxAge * 1e3;", [["clock-rewind-refresh", L.rewind], ["rewound-direct-read", L.rewound]]],
+  ["fresh-ignores-epoch", "if (!evidence || evidence.epoch !== mcAclEpoch) return false;", "if (!evidence) return false;", [["invalidated-direct-write", L.invalidated]]],
+  ["rewound-read-cached", "epoch === mcAclEpoch && finishedAt >= at && left > 0", "epoch === mcAclEpoch && left > 0", [["rewound-direct-read", L.rewound]]],
 ];
 const pick = (r, label) => r.checks.filter((c) => c.label === label);
 for (const [name, from, to, targets] of MUTANTS) {

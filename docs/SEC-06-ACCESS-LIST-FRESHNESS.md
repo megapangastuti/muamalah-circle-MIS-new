@@ -66,3 +66,22 @@ Artefak `2af2ef1906998a9f75ff22f5a5ca2c70ebfaf96407535e0a4791abcc32bebd01` / 1.5
 ## 8. Rollback
 
 Revert empat fragmen, suite beserta pendaftarannya, dan dua batas A6. Tidak ada perubahan data, skema, KV, atau konfigurasi.
+
+## 9. Remediasi regresi (20 Des 2026, kandidat tersinkron)
+
+- MCFITUR-58, MCFITUR-59, dan SEC-05 gagal karena anchor tes `let aclStop = mcAclGate(a, l);` tidak lagi ada. Anchor diganti dengan pernyataan gate yang baru, `let aclStop = mcAclGate(a, l, strictAcl);`, dengan pengganti tes yang sama (`let aclStop = null;`).
+  - Salinan tes "inner" tetap menetralkan seluruh gate dispatcher (SEC-05 dan freshness SEC-06), sehingga guard handler diuji terpisah.
+  - Kasus, assertion, dan mutan tidak berubah. Artefak produksi tidak disentuh.
+- Empat mutan SEC-06 ditambahkan untuk bagian yang sebelumnya tanpa sensitivitas mutasi:
+  - `gate-freshness-ignored`: cek freshness di dispatcher;
+  - `negative-age-accepted`: batas umur negatif;
+  - `fresh-ignores-epoch`: epoch di `mcAclFresh`;
+  - `rewound-read-cached`: guard `finishedAt >= at`.
+- Satu skenario baru, `rewound-direct-read`: jam mundur selama pembacaan strict. Hasilnya 503, tanpa tulis dan tanpa mutasi KV, dan pembacaan biasa sesudahnya kembali query ke Notion.
+- Runtime tidak berubah. Worker tetap `85aa7b56…` / 1.534.758 byte.
+- Hasil di Windows lokal, Node v24.14.0:
+  - verify-all 15 PASS / 0 FAIL / 0 NOT RUN / 1 N/A;
+  - suite fitur 29/29;
+  - unit 35/35;
+  - MCFITUR-58 40/40, MCFITUR-59 40/40, SEC-05 14/14, SEC-06 29/29.
+- Bukti red-green berupa mutasi pada salinan tes dari kandidat yang sama, bukan pembuatan ulang kode pra-koreksi.
