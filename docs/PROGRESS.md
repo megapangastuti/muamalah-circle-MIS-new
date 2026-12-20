@@ -2566,3 +2566,7 @@ D1 dipilih sebagai target relasional bertahap pada Cloudflare Workers Free. Noti
 - Workflow pelengkap `esbuild-candidate-evidence.yml` (Linux dan Windows, dua build bersih per platform, job compare run+attempt yang sama) dengan `candidate-evidence.mjs` dan 53 tes. Hanya menghitung identitas kandidat. Pin `EXPECTED`, gate wajib, A4/A6, dan runtime tidak berubah.
 - Lokal Windows pada baseline `889a8ef`: tes 53/53, tes unit 16/16, `evidence.test.mjs` PASS, `verify-all` 15 PASS / 0 FAIL / 1 NOT APPLICABLE, feature suites 22/22, `run-ci.mjs` PASS 6/6. Identitas Worker `4655e982…` (1.530.733 byte) dan esbuild `a9710514…` (1.456.171 byte) sama dengan pin. Revalidasi pada `51cb419` dan hasil hosted Linux/Windows dicatat di draft PR.
 - Rincian, batas kepercayaan, dan rollback: `scripts/experiments/esbuild/CI-03A.md`.
+
+## MOD-01C — Modul proyeksi Published Projects
+
+Implementasi lokal memindahkan proyeksi ke modul ES dengan input eksplisit. Worker dan esbuild memakai discovery input terurut yang sama. Baseline development: ee7651a. Rincian build, verifikasi, dan rollback tersedia dalam [catatan MOD-01C](MOD-01C-PUBLISHED-PROJECTS.md). Integrasi menunggu CI-03A.1, peninjauan, dan persetujuan pin. MOD-02 diusulkan sebagai milestone berikutnya.
