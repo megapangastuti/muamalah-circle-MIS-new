@@ -1207,7 +1207,7 @@ const mc58Allow = Object.freeze({
 });
 // MCFITUR-59 (owner decisions 16-12-2026, PR #83 correction batch): assign a Content row to active PIC/Staff of the
 // MEDIA division only (cross-division assignment not approved; never volunteers, Pembina or Koordinator rows) and notify
-// only the newly assigned people (in-app + push, through Q()) after the Assignee write succeeded. Only Koordinator and PIC
+// only the newly assigned (or re-ticked, MCFITUR-65) people (in-app + push, through Q()) after the Assignee write succeeded. Only Koordinator and PIC
 // Media may assign (REC-02D: Media Staff cannot change Assignee). Cost per save: 1 getPage, the cached access list, at most
 // 1 listUsers (only when a chosen member has no "Akun Notion"), 1 updatePage; KV only for the notifications of new assignees.
 // PF-3: the assigner's level must come from the access list verified in THIS request (mcAclOk, fragment 26). A stale
@@ -1266,7 +1266,10 @@ async function mc59Assign(a, e, t, n, m) {
   }
   miss.length &&
     se("Akun Notion belum terhubung untuk: " + miss.join(", ") + ". Isi kolom Akun Notion di Database Akses Website.");
-  let added = pick.filter((p) => !prev.has(x(p.id)));
+  // MCFITUR-65: "again" = people unticked and ticked again in the same form. Their Assignee entry does not change, but the
+  // assigner assigned them anew, so they are notified like new assignees. Only people in this assignment count.
+  let again = new Set((Array.isArray(body.again) ? body.again : []).map(le)),
+    added = pick.filter((p) => !prev.has(x(p.id)) || again.has(p.em));
   let f = await n.updatePage(m, { Assignee: { people: pick.map((p) => ({ id: p.id })) } }),
     row = J(f),
     sum = null;
