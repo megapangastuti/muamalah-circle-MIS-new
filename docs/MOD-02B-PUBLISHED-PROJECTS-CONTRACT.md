@@ -2,6 +2,8 @@
 
 Status: kontrak dan tes karakterisasi saja. **Belum ada adapter produksi** dan belum ada perubahan source aplikasi; bytes artefak tidak berubah. Implementasi adapter = MOD-02C (perlu persetujuan terpisah).
 
+> Pembaruan 20 Des 2026: adapter sudah diimplementasikan di MOD-02C (PR #124, merge `24d2627`), dan MOD-02 selesai secara teknis. Status, penerimaan MOD-02D, tata kelola, backlog, dan rollback: `docs/MOD-02C-PUBLISHED-PROJECTS-REPOSITORY.md`. Isi dokumen ini tetap sebagai catatan kondisi saat MOD-02B.
+
 Baseline: `development` `39f0997767c0fa0e9a6b2cd01423cd0344dcef82` (tree `3e0420a6…`). Temuan arsitektur: penilaian MOD-02A.
 
 ## Alur baca hari ini (terverifikasi dari kode)
