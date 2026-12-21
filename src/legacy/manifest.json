@@ -15,7 +15,7 @@
       "07-legacy-W.js",
       "08-legacy-fn-object.js",
       "src/frontend/index.html",
-      "10-asset-zn-css.js",
+      "src/frontend/styles/app.css",
       "11-asset-Fn-app-js.js",
       "12-asset-gi-png.js",
       "13-asset-Hn-knowledge.js",
