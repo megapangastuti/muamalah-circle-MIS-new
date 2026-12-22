@@ -51,12 +51,14 @@ const USERS = {
 const VOLS = Array.from({ length: 40 }, (_, i) => USERS[`v${i}`]);
 const row = (u, i) => ({ object: "page", id: `00000000-0000-0000-0000-${String(i).padStart(12, "0")}`, url: "", created_time: "2026-01-01T00:00:00Z", last_edited_time: "2026-01-01T00:00:00Z", properties: { Nama: { type: "title", title: [{ plain_text: u.name }] }, Email: { type: "email", email: u.email }, Level: { type: "select", select: { name: u.level } }, Divisi: { type: "select", select: { name: u.divisi } }, Aktif: { type: "checkbox", checkbox: true }, "Peran Khusus": { type: "multi_select", multi_select: [] }, WhatsApp: { type: "phone_number", phone_number: "081200000000" } } });
 const ROWS = Object.values(USERS).map(row);
-const net = { notion: 0, blocked: 0 };
+const net = { notion: 0, acl: 0, blocked: 0 };
 const J = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
 globalThis.fetch = async (input) => {
   const url = String((input && input.url) || input);
   if (/^https:\/\/api\.notion\.com\//.test(url)) {
     net.notion++;
+    const endpoint = new URL(url).pathname.replaceAll("-", "");
+    if (endpoint === "/v1/data_sources/42a66c0568f881bb9ace000b18e88535/query") net.acl++;
     if (/\/v1\/data_sources\/[^/]+\/query$/.test(url)) return J({ object: "list", results: ROWS, has_more: false, next_cursor: null });
     return J({ object: "error", status: 404, code: "object_not_found", message: "offline mock" }, 404);
   }
@@ -534,19 +536,26 @@ try {
     partialWriteFail: [false, { failPut: IDXRE }, async (W, kv) => { await projectOps(W, kv); await forms5(W, kv); }],
   };
   const WL = {};
+  const builds = { T5: o("t5"), T2b: o("b"), T2c: o("c1") };
   for (const [name, [members, opt, run]] of Object.entries(workloads)) {
     WL[name] = {};
     for (const ver of VERS) {
-      for (const W of I[ver]) W.__Ea.clear();
+      if (!B.__mc34Provider) for (const W of I[ver]) W.__Ea.clear();
       NOW = T0 + 864e5;
-      const seed = onSeed(members), kv = mockKV(seed, opt || {}), n0 = calls.n, notion0 = net.notion, blocked0 = net.blocked;
+      let worker = I[ver][0];
+      if (B.__mc34Provider) {
+        // Reset both caches before each active comparison. Requests inside a workload share one isolate.
+        cacheMem.clear();
+        worker = await load(builds[ver], `workload-${name}-${ver}`);
+      }
+      const seed = onSeed(members), kv = mockKV(seed, opt || {}), n0 = calls.n, notion0 = net.notion, acl0 = net.acl, blocked0 = net.blocked;
       calls.status = {};
-      await run(I[ver][0], kv);
+      await run(worker, kv);
       const t = kv.totals();
       const idxLost = ["projidx", "projtrash", "daftaridx", "accreqidx", "aksesreqidx", "vrepidx"].reduce((a, k) => a + (seed[k] || []).filter((x) => !(kv.json(k) || []).includes(x)).length, 0);
       WL[name][ver] = {
         workerRequests: calls.n - n0, readAttempts: t.gets + t.failed.get, readsOk: t.gets, readsFailed: t.failed.get, writeAttempts: t.puts + t.failed.put, writesOk: t.puts, writesFailed: t.failed.put,
-        deleteAttempts: t.deletes + t.failed.delete, deletesOk: t.deletes, deletesFailed: t.failed.delete, strict: t.strict, nonStrict: t.other, notion: net.notion - notion0, external: net.blocked - blocked0,
+        deleteAttempts: t.deletes + t.failed.delete, deletesOk: t.deletes, deletesFailed: t.failed.delete, strict: t.strict, nonStrict: t.other, notion: net.notion - notion0, acl: net.acl - acl0, external: net.blocked - blocked0,
         errorLogWrites: kv.putKeys.errors || 0, notifWrites: kv.notifPuts(), status: { ...calls.status }, okCount: Object.entries(calls.status).filter(([k]) => / 200$| 303$/.test(k)).reduce((a, [, n]) => a + n, 0), existingIndexEntriesLost: idxLost,
       };
     }
@@ -557,10 +566,33 @@ try {
     OUT(`  ${name}\n     T5  ${f(r.T5)}\n     T2b ${f(r.T2b)}\n     T2c ${f(r.T2c)}  (reads vs T2b ${pct(r.T2b.readAttempts, r.T2c.readAttempts)}, writes vs T2b ${pct(r.T2b.writeAttempts, r.T2c.writeAttempts)})`);
   }
   const healthy = ["normal28", "onboarding28", "projectOps", "forms"];
-  ok(healthy.every((n) => ["readAttempts", "writeAttempts", "deleteAttempts", "workerRequests", "notion", "external", "errorLogWrites", "notifWrites"].every((k) => WL[n].T2c[k] === WL[n].T2b[k]) && JSON.stringify(WL[n].T2c.status) === JSON.stringify(WL[n].T2b.status)), "healthy workloads: T2c = T2b exactly (Worker requests, KV reads/writes/deletes, Notion, external, logging, HTTP statuses) — no extra request or verification read");
+  // Exact [ACL, non-ACL] differences against the same-run T2b build.
+  const activeNotionDeltas = {
+    normal28: [4, 0],
+    onboarding28: [10, 0],
+    projectOps: [3, 0],
+    forms: [2, 0],
+    criticalReadFail: [4, -18],
+    partialWriteFail: [4, 0],
+  };
+  const notionMatches = (name) => {
+    const { T2b, T2c } = WL[name];
+    if (!B.__mc34Provider) return T2c.notion === T2b.notion;
+    const [acl, nonAcl] = activeNotionDeltas[name];
+    return T2c.acl - T2b.acl === acl && T2c.notion - T2b.notion === acl + nonAcl;
+  };
+  ok(healthy.every((n) => notionMatches(n) &&
+    ["readAttempts", "writeAttempts", "deleteAttempts", "workerRequests", "external", "errorLogWrites", "notifWrites"]
+      .every((k) => WL[n].T2c[k] === WL[n].T2b[k]) &&
+    JSON.stringify(WL[n].T2c.status) === JSON.stringify(WL[n].T2b.status)),
+    B.__mc34Provider
+      ? "healthy workloads: exact ACL and non-ACL counts; all other T2c/T2b expectations unchanged"
+      : "healthy workloads: T2c = T2b exactly (Worker requests, KV reads/writes/deletes, Notion, external, logging, HTTP statuses) — no extra request or verification read");
   ok(WL.criticalReadFail.T2c.existingIndexEntriesLost === 0 && WL.criticalReadFail.T2b.existingIndexEntriesLost > 0 && WL.criticalReadFail.T5.existingIndexEntriesLost > 0, "critical read failure workload: T5 / T2b lose existing index entries, T2c loses none", `T5 ${WL.criticalReadFail.T5.existingIndexEntriesLost} · T2b ${WL.criticalReadFail.T2b.existingIndexEntriesLost} · T2c 0`);
-  ok(WL.criticalReadFail.T2c.writeAttempts <= WL.criticalReadFail.T2b.writeAttempts && WL.criticalReadFail.T2c.readAttempts <= WL.criticalReadFail.T2b.readAttempts && WL.criticalReadFail.T2c.errorLogWrites === 0 && WL.criticalReadFail.T2c.workerRequests === WL.criticalReadFail.T2b.workerRequests, "critical read failure workload: T2c makes no more KV reads/writes than T2b, no error-log writes, no retry storm", `reads ${WL.criticalReadFail.T2b.readAttempts}→${WL.criticalReadFail.T2c.readAttempts}, writes ${WL.criticalReadFail.T2b.writeAttempts}→${WL.criticalReadFail.T2c.writeAttempts}`);
-  ok(["writeAttempts", "deleteAttempts", "errorLogWrites", "notifWrites", "workerRequests"].every((k) => WL.partialWriteFail.T2c[k] === WL.partialWriteFail.T2b[k]) && JSON.stringify(WL.partialWriteFail.T2c.status) === JSON.stringify(WL.partialWriteFail.T2b.status) && WL.partialWriteFail.T2c.readAttempts - WL.partialWriteFail.T2b.readAttempts <= 5, "multi-key partial (index write) failure workload: same answers (incl. partial:true), writes, deletes and logging as T2b; reads differ only by the index list read up-front in delete/restore requests that then fail on their first write (≤ 1 per such request)", `reads ${WL.partialWriteFail.T2b.readAttempts} → ${WL.partialWriteFail.T2c.readAttempts}`);
+  ok((!B.__mc34Provider || notionMatches("criticalReadFail")) &&
+    WL.criticalReadFail.T2c.writeAttempts <= WL.criticalReadFail.T2b.writeAttempts && WL.criticalReadFail.T2c.readAttempts <= WL.criticalReadFail.T2b.readAttempts && WL.criticalReadFail.T2c.errorLogWrites === 0 && WL.criticalReadFail.T2c.workerRequests === WL.criticalReadFail.T2b.workerRequests, "critical read failure workload: T2c makes no more KV reads/writes than T2b, no error-log writes, no retry storm", `reads ${WL.criticalReadFail.T2b.readAttempts}→${WL.criticalReadFail.T2c.readAttempts}, writes ${WL.criticalReadFail.T2b.writeAttempts}→${WL.criticalReadFail.T2c.writeAttempts}`);
+  ok((!B.__mc34Provider || notionMatches("partialWriteFail")) &&
+    ["writeAttempts", "deleteAttempts", "errorLogWrites", "notifWrites", "workerRequests"].every((k) => WL.partialWriteFail.T2c[k] === WL.partialWriteFail.T2b[k]) && JSON.stringify(WL.partialWriteFail.T2c.status) === JSON.stringify(WL.partialWriteFail.T2b.status) && WL.partialWriteFail.T2c.readAttempts - WL.partialWriteFail.T2b.readAttempts <= 5, "multi-key partial (index write) failure workload: same answers (incl. partial:true), writes, deletes and logging as T2b; reads differ only by the index list read up-front in delete/restore requests that then fail on their first write (≤ 1 per such request)", `reads ${WL.partialWriteFail.T2b.readAttempts} → ${WL.partialWriteFail.T2c.readAttempts}`);
 } catch (e) {
   ok(false, "test run completed without crashing", (e && e.stack) || String(e));
 } finally {

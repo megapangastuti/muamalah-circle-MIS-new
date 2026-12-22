@@ -406,7 +406,8 @@ const exactIso = (name) => artifact.reload(`${name}-${++isoN}`);
 // ONLY that gate call is neutralized; their assertions are unchanged. The production artifact and source are never
 // modified. The gate itself is covered on the exact artifact ("stale-session-sec05", alat-uji/sec05).
 // Fail closed: if the gate anchor does not occur exactly once, no inner copy is written and inner cases throw.
-const GATE_FROM = "let aclStop = mcAclGate(a, l);", GATE_TO = "let aclStop = null;";
+// SEC-06A: the gate call also receives the strict access-list evidence; neutralizing it removes both dispatcher checks.
+const GATE_FROM = "let aclStop = mcAclGate(a, l, strictAcl);", GATE_TO = "let aclStop = null;";
 const INNER_CASES = new Set(["stale-session"]);
 const gateOcc = TEXT.split(GATE_FROM).length - 1, gateToOcc = TEXT.split(GATE_TO).length - 1;
 const INNER_TEXT = gateOcc === 1 ? TEXT.replace(GATE_FROM, () => GATE_TO) : null;

@@ -200,7 +200,7 @@ for (const [id, [world, body]] of Object.entries(CASES)) { const r = await runCa
 // ---------------------------------------------------------------- mutants
 // [name, anchor, replacement, [[case, label]]]
 const MUTANTS = [
-  ["gate-removed", "let aclStop = mcAclGate(a, l);", "let aclStop = null;", [["fault-staff-write", L.write], ["fault-koordinator-read", L.koorRead], ["fault-claimed-marker", L.claimed]]],
+  ["gate-removed", "let aclStop = mcAclGate(a, l, strictAcl);", "let aclStop = null;", [["fault-staff-write", L.write], ["fault-koordinator-read", L.koorRead], ["fault-claimed-marker", L.claimed]]],
   ["marker-on-fallback", "  } catch {\n    return a;\n  }", "  } catch {\n    return (mcAclVerified.add(a), a);\n  }", [["fault-staff-write", L.write], ["fault-koordinator-read", L.koorRead]]],
   ["koordinator-read-exempt", "(a.method === \"GET\" && l.level !== \"Koordinator\")", "a.method === \"GET\"", [["fault-koordinator-read", L.koorRead]]],
   ["reads-fail-closed-too", "(a.method === \"GET\" && l.level !== \"Koordinator\")", "!1", [["fault-staff-read", L.staffRead]]],

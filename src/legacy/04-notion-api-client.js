@@ -4,7 +4,10 @@ var mr = "https://api.notion.com/v1",
       (super(i?.message || `Notion error ${e}`), (this.status = e), (this.body = i));
     }
   },
-  Pa = new Map();
+  Pa = new Map(),
+  // SEC-06: increases whenever clearCache() covers "access-list", so ke() (fragment 28) never stores a list whose read
+  // started before an access change made through this isolate.
+  mcAclEpoch = 0;
 function fr(a) {
   let e = Pa.get(a);
   if (e) {
@@ -75,6 +78,7 @@ function Dt(a) {
     call: i,
     cached: t,
     clearCache: (s) => {
+      (!s || "access-list".startsWith(s)) && mcAclEpoch++;
       for (let u of Pa.keys()) (!s || u.startsWith(s) || (s === "dash:" && u === "vol-notion")) && Pa.delete(u);
     },
     getDataSource: (s) => t("ds:" + x(s), 300, () => i("GET", `/data_sources/${x(s)}`)),

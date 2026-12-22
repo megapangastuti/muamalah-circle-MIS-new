@@ -1108,26 +1108,49 @@ async function mc57GuestId(e, a, rows, i, em) {
   if (!Array.isArray(us) || us.some((u) => u && x(u.id) === v)) return null; // guests only; unverifiable -> no match
   return v;
 }
-async function ke(a) {
-  return a.cached("access-list", 120, async () => {
-    let { results: e } = await a.query(Pe, { all: !0 });
-    return e
-      .map(J)
-      .map((i) => ({
-        name: i.props.Nama || "",
-        email: le(i.props.Email),
-        notionEmail: le(i.props["Email Notion"]),
-        notionId: (i.props["Akun Notion"] || [])[0]?.id || "",
-        level: i.props.Level || "Staff",
-        divisi: i.props.Divisi || "",
-        roles: i.props["Peran Khusus"] || [],
-        jabatan: i.props.Jabatan || "",
-        active: !!i.props.Aktif,
-        id: i.id,
-        jobdesk: i.props.Jobdesk || "",
-        wa: i.props.WhatsApp || "",
-      }));
-  });
+// SEC-06 (decision 19-12-2026): the isolate cache keeps the access list for 120 s, measured from the START of the Notion
+// read. Refresh older cache entries; the dispatcher checks strict evidence again before authorizing the request.
+// A failed refresh leaves the cached entry in place for plain reads.
+var mcAclEvidence = new WeakMap();
+function mcAclFresh(list, maxAge) {
+  let evidence = mcAclEvidence.get(list);
+  if (!evidence || evidence.epoch !== mcAclEpoch) return false;
+  let age = Date.now() - evidence.startedAt;
+  return age >= 0 && age <= maxAge * 1e3;
+}
+async function ke(a, maxAge = 120) {
+  let c = fr("access-list");
+  if (c && (maxAge === 120 ? Date.now() - mcAclEvidence.get(c).startedAt <= 120_000 : mcAclFresh(c, maxAge))) return c;
+  let at = Date.now(),
+    epoch = mcAclEpoch,
+    v = await mcAclRead(a),
+    finishedAt = Date.now(),
+    left = 120 - (finishedAt - at) / 1e3,
+    cur = fr("access-list"),
+    cachedAt = cur && mcAclEvidence.get(cur).startedAt;
+  mcAclEvidence.set(v, { startedAt: at, epoch });
+  // Keep newer evidence only if its timestamp is usable. A clock rewind must not pin a future-dated cache entry.
+  epoch === mcAclEpoch && finishedAt >= at && left > 0 && !(cachedAt > at && cachedAt <= finishedAt) && gr("access-list", v, left);
+  return v;
+}
+async function mcAclRead(a) {
+  let { results: e } = await a.query(Pe, { all: !0 });
+  return e
+    .map(J)
+    .map((i) => ({
+      name: i.props.Nama || "",
+      email: le(i.props.Email),
+      notionEmail: le(i.props["Email Notion"]),
+      notionId: (i.props["Akun Notion"] || [])[0]?.id || "",
+      level: i.props.Level || "Staff",
+      divisi: i.props.Divisi || "",
+      roles: i.props["Peran Khusus"] || [],
+      jabatan: i.props.Jabatan || "",
+      active: !!i.props.Aktif,
+      id: i.id,
+      jobdesk: i.props.Jobdesk || "",
+      wa: i.props.WhatsApp || "",
+    }));
 }
 async function No(a, e, i, t) {
   let n = String(a.ADMIN_EMAILS || "")

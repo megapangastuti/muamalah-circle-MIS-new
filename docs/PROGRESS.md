@@ -2538,6 +2538,16 @@ PR #101 mengintegrasikan ringkasan publik asesmen ke `development` pada `9998640
 
 D1 dipilih sebagai target relasional bertahap pada Cloudflare Workers Free. Notion dan KV tetap memiliki data produksinya hingga cutover per kelompok disetujui. Roadmap Phase 0–10, model kuota dan rancangan migrasi tersedia dalam [paket modernisasi](assessments/codebase-modernization/08-IMPLEMENTATION-ROADMAP.md). Keputusan ini tidak mencakup perubahan source, pembuatan database, migrasi data, atau deployment. ARCH-03A dan MCFITUR-42B masih ditunda.
 
+## 19 Desember 2026 — SEC-06: batas usia daftar akses 30 detik untuk simpan dan Koordinator
+
+- Status teknis: **Waiting for Approval**. Branch `fix/sec-06-access-list-freshness` dari `development` `80a62c8`. Belum commit/push/PR. **Deployment HOLD.**
+- Keputusan 19 Des 2026 ("Sekitar 30 detik"): penulisan dan permintaan level Koordinator memakai daftar akses berumur maksimal 30 detik; pembacaan biasa dan telemetri tetap 120 detik.
+- Berubah: fragmen 04, 26, 28, 29 dan suite baru `alat-uji/sec06/`. Fn, KV, skema, registri dan pin tidak berubah.
+- Artefak `2af2ef19…` / 1.521.761 byte.
+- Tes (macOS, mock): SEC-06 18/18, 22 suite wajib PASS (satu per satu), unit PASS, call site 44/0. verify-all 8 PASS / 7 FAIL / 1 N/A dengan kegagalan yang sama seperti `development` murni di mesin yang sama.
+- Batas A6 panggilan Notion dinaikkan dengan persetujuan 19 Des 2026 ("Setujui"): `forum10/28` 16 → 22 dan `burst10/28` 12 → 13, akibat langsung batas 30 detik.
+- Suite SEC-06 didaftarkan sebagai suite wajib ke-23 (persetujuan 19 Des 2026, "Ya, daftarkan").
+- Belum: pin esbuild (sesudah PR #108), CI hosted, review teknis, UAT. Rincian: `docs/SEC-06-ACCESS-LIST-FRESHNESS.md`.
 ## 20 Desember 2026 — MCFITUR-63, notulensi proyek, kategori, dan filter
 
 - Branch `feature/mcfitur-63-notulensi-proyek` dari `80a62c8`. Belum di-commit, belum di-deploy.

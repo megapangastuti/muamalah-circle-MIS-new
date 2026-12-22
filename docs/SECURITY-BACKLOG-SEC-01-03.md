@@ -107,7 +107,7 @@ menghapus penyalinan whitelist antar-proyek.
 | SEC-03 | Penyaringan respons per peran | Tinggi | Penelusuran kode (REC-02B); REC-02C juga mencatat email co-assignee di `tasks[].assignees` | Terbuka |
 | SEC-04 | Identitas session yang usang | Tinggi (sementara) | Penelusuran kode (REC-02C); dikonfirmasi tes offline SEC-04 (16-12-2026) | Diperbaiki di `development` lewat PR #81 (`docs/SEC-04-STALE-SESSION-IDENTITY.md`); belum dirilis resmi |
 | SEC-05 | Daftar akses fail-open | Tinggi (sementara) | Penelusuran kode (REC-02C); REC-02D: mitigasi terbatas Staff Media; 16-12-2026 dikonfirmasi tes offline (mutan `gate-removed`) | Perbaikan opsi B di branch `fix/sec-05-access-list-fail-closed` — belum di-PR (`docs/SEC-05-ACCESS-LIST-FAIL-CLOSED.md`) |
-| SEC-06 | Cache otorisasi yang usang | Sedang (sementara) | Penelusuran kode; jendela 120 detik dimodelkan di tes offline REC-02C; REC-02D: jendela yang sama berlaku untuk izin baru Staff Media | Terbuka |
+| SEC-06 | Cache otorisasi yang usang | Sedang (sementara) | Penelusuran kode; jendela 120 detik dimodelkan di tes offline REC-02C; REC-02D: jendela yang sama berlaku untuk izin baru Staff Media | Perbaikan 30 detik (simpan/Koordinator) di branch `fix/sec-06-access-list-freshness`, menunggu persetujuan dan review (`docs/SEC-06-ACCESS-LIST-FRESHNESS.md`) |
 
 **SEC-01 s.d. SEC-06 semuanya perlu direview sebelum deployment produksi berikutnya.** Tidak ada yang ditandai selesai.
 

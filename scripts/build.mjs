@@ -5,8 +5,8 @@
 //   node scripts/build.mjs --out FILE    -> FILE (e.g. a temp path for determinism checks)
 //
 // The build:
-// - reads ONLY src/legacy/manifest.json ("build" section) and the fragment files it lists, in that order;
-// - concatenates fragment bytes, removing the standalone projection's export for Worker assembly;
+// - reads src/legacy/manifest.json ("build" section) and its ordered source list;
+// - packs the HTML source and assembles the fragments into one self-contained Worker;
 // - writes the result through a temporary file + rename, so a failed build never leaves a partial artifact;
 // - never reads the historical release artifact, never uses Git, never runs extraction, never writes to src/;
 // - writes a deterministic provenance record next to the artifact (<out>.provenance.json, e.g.
@@ -18,7 +18,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { assembleFragment, discoverBuildInputs, provenancePath, provenanceRecord } from "./source-policy.mjs";
+import { assembleBuildFragment, discoverBuildInputs, provenancePath, provenanceRecord } from "./source-policy.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FRAGMENT_DIR = path.join(ROOT, "src", "legacy");
@@ -46,7 +46,7 @@ function resolveOut(argv) {
 export function build(argv = []) {
   const out = resolveOut(argv);
   const { fragments, source } = discoverBuildInputs(FRAGMENT_DIR);
-  const bytes = Buffer.concat(fragments.map(({ name, bytes }) => assembleFragment(name, bytes)));
+  const bytes = Buffer.concat(fragments.map(assembleBuildFragment));
   const record = provenanceRecord(bytes, source);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   const prov = provenancePath(out);
