@@ -2595,3 +2595,31 @@ Implementasi lokal memindahkan proyeksi ke modul ES dengan input eksplisit. Work
 - Kompatibilitas: `candidate-evidence.mjs` memakai `discoverBuildInputs()` dari `scripts/source-policy.mjs` sebagai satu-satunya sumber daftar input aplikasi (parser manifest dan validasi fragmen lokal dihapus) dan menambahkan `scripts/verify-artifact.mjs` ke input tooling. `sourceInventory` tetap inventori pelengkap. Modul tetap di `src/legacy/24-published-projects-projection.js`.
 - Urutan integrasi yang benar (mengoreksi entri CI-03A.1 di atas): CI-03A.1 → verifikasi kompatibilitas gabungan (branch ini) → integrasi MOD-01C setelah review dan persetujuan pin.
 - Identitas artefak berubah karena MOD-01C; pin `EXPECTED` tidak diubah di sini dan memerlukan persetujuan manusia terpisah. Hasil verifikasi lokal dan hosted dicatat di draft PR.
+
+## 25 Desember 2026 — MCFITUR-66, pagination tabel dan daftar panjang
+
+- Branch `feature/mcfitur-66-pagination` dari `83d7fe5`. Belum di-commit, belum di-deploy.
+- Satu pager tampilan untuk semua tabel dan daftar panjang (10/25/50 baris; papan 6 kartu per kolom). Tanpa request, KV, atau Notion tambahan.
+- Tes baru 18/18 dan 8/8 mutan; 30/30 suite fitur dan tes unit lulus. `verify-all`: 8 PASS, 7 FAIL, tahap gagal sama dengan `83d7fe5` di Mac ini; digest `Fn` dan pin esbuild menunggu persetujuan pemilik.
+- Rincian: `docs/MCFITUR-66-PAGINATION.md`.
+
+## 25 Desember 2026 — MCFITUR-67, merapikan menu samping
+
+- Branch `feature/mcfitur-67-rapikan-menu` dari `83d7fe5`, di atas salinan MCFITUR-66. Belum di-commit, belum di-deploy.
+- Kategori, urutan, dan nama menu untuk semua peran; link dan hak akses tetap.
+- 32/32 suite fitur dan tes unit lulus. `verify-all`: 8 PASS, 7 FAIL, sama dengan MCFITUR-66 di Mac ini.
+- Rincian: `docs/MCFITUR-67-RAPIKAN-MENU.md`.
+
+## 25 Desember 2026 — MCFITUR-68, Beranda interaktif
+
+- Branch `feature/mcfitur-68-beranda-interaktif` dari `83d7fe5`, di atas salinan MCFITUR-66 dan 67. Belum di-commit, belum di-deploy.
+- Kartu Beranda membuka daftar yang dihitungnya (semua peran), sambutan bergerak tanpa timer, nama profil lengkap di sapaan.
+- 33/33 suite fitur dan tes unit lulus. `verify-all`: 8 PASS, 7 FAIL, tahap sama dengan MCFITUR-67; dua titik baca baru menunggu tinjauan.
+- Rincian: `docs/MCFITUR-68-BERANDA-INTERAKTIF.md`.
+
+## 30 Desember 2026 — MCFITUR-69, Relasi Donatur & Sponsor
+
+- Di atas salinan MCFITUR-66, 67, dan 68 (basis `83d7fe5`), digabung dengan MCFITUR-70 (gabung rapat, `docs/MCFITUR-70-GABUNG-RAPAT.md`). Branch `feature/mcfitur-69-relasi-donatur-sponsor` memuat MCFITUR-66 sampai 70; deploy dilakukan pemilik.
+- Menu baru untuk Koordinator dan Finance: tabel Donatur dan Sponsor, tombol WhatsApp, impor, dan ekspor dengan izin Koordinator untuk setiap kali unduh.
+- Tes baru 86/86 dan 17/17 mutan; 35/35 suite (termasuk mcfitur70) dan tes unit 37/37 lulus. `verify-all`: 8 PASS, 7 FAIL, tahap sama dengan MCFITUR-68; digest `Fn`, titik panggilan, dan pin esbuild menunggu persetujuan pemilik.
+- Rincian: `docs/MCFITUR-69-RELASI-DONATUR-SPONSOR.md`.

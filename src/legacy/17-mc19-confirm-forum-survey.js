@@ -340,7 +340,7 @@ async function mc19Api(a, e, url, u, real, notion, google, origin, w) {
       [online, badges, scfg, zp] = await Promise.all([mc19Online(e, real, route, !u.viewAs), mc19Badges(e, u), mc19SCfg(e), mc19ZoomPlan(e, !1).catch(() => ({}))]),
       plan = zp.plan || "unknown",
       me = mc19Low(u.email),
-      zn = (await mc19ZoomNow(e, google, plan)).filter((m) => isK || m.by === me || m.att.includes(me) || !m.att.length);
+      zn = (await mc19ZoomNow(e, google, plan)).filter((m) => isK || m.by === me || mc70Invited(m.att, u) || !m.att.length);
     isK || online.forEach((o) => delete o.route);
     return V({ online, badges, survey: await mc19SDue(e, u, scfg), zoom: { plan, now: zn }, isK, isOp, ...(MC31_PRESENCE ? {} : { presenceOff: !0 }) });
   }
@@ -461,7 +461,7 @@ async function mc19Api(a, e, url, u, real, notion, google, origin, w) {
       let ev = (await mc19ZoomNow(e, google, "basic")).find((m) => m.id === body.id),
         me = mc19Low(u.email);
       ev || se("Rapat tidak ditemukan / sudah lewat");
-      isK || ev.by === me || ev.att.includes(me) || ae("Khusus peserta rapat");
+      isK || ev.by === me || mc70Invited(ev.att, u) || ae("Khusus peserta rapat");
       let key = "mc19_zl:" + ev.id,
         had = await M(e, key, null);
       if (had) return V({ ok: !0, meeting: had, reused: !0 });
