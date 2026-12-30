@@ -32,7 +32,7 @@ const ROLES = {
 
 function render(app, user, hash, collapsed = {}) {
   const el = { innerHTML: "" }; // the app root written by Bs
-  const ctx = { $: { me: user, prefs: { pins: [], collapsed } }, location: { hash }, r: String, k: String, Ua: el, c: () => ({}), mcLBFull: () => false, mcLBOn: () => false, mcMenuApply: (x) => x, Wo: (x) => x, Mr: () => [], se: () => [], xt: () => false };
+  const ctx = { $: { me: user, prefs: { pins: [], collapsed } }, location: { hash }, r: String, k: String, Ua: el, c: () => ({}), mcLBFull: () => false, mcLBOn: () => false, mcMenuApply: (x) => x, mc67Menu: (x) => x, mc67Shut: (g, items, saved) => !!saved[g], Wo: (x) => x, Mr: () => [], se: () => [], xt: () => false };
   vm.createContext(ctx);
   vm.runInContext(["Dt", "Qi", "Cl", "Bs", "mc58Nav", "mc64InDiv"].map((n) => fn(app, n)).join("\n"), ctx);
   const html = vm.runInContext("Cl(Dt())", ctx);

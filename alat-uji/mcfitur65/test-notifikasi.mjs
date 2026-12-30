@@ -82,7 +82,7 @@ async function run(text, app, load) {
   ck("'Mati' text matches the behaviour", app.includes("Semua email notifikasi dari website berhenti, termasuk penugasan, pengajuan, dan undangan rapat.") && !app.includes("undangan rapat tetap terkirim"));
   ck("bell check-out reminder removed, on-screen message kept", !text.includes("Jangan lupa check-out\"") && app.includes("Jangan lupa check-out maksimal pukul"));
   ck("kajian duty reminder removed from the daily e-mail", !text.includes("Piket ${_}"));
-  ck("what's-new v65 and version label", app.includes('{v:"65",') && text.includes('version: "MCFITUR-65"'));
+  ck("what's-new v65 and version label", app.includes('{v:"65",') && Number(/version: "MCFITUR-(\d+)"/.exec(text)?.[1]) >= 65);
   return out;
 }
 

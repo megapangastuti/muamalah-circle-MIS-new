@@ -61,6 +61,11 @@ async function Zo(a, e, i, t, n, s, u, o) {
     let d = await mc62Api(a, e, t, n, o, y);
     if (d) return d;
   }
+  if (r === "relasi") {
+    // MCFITUR-69: donor and sponsor databases
+    let d = await mc69Api(a, e, i, t, n, o);
+    if (d) return d;
+  }
   if (r === "breakout" || (r === "meetings" && l === "notulensi")) {
     let d = await Rs(a, e, i, t, n, s, u, o, y);
     if (d) return d;
@@ -205,6 +210,7 @@ async function Zo(a, e, i, t, n, s, u, o) {
   }
   if (r === "db" && m && !l && a.method === "GET") {
     let d = await Xt(n, m);
+    await mc69NoBypass(e, t, d.id); // MCFITUR-69: donor and sponsor data leave only through an approved export
     // MCFITUR-63: PIC/Staff get the column options of Notulensi Rapat (meeting form), never its rows
     if (x(d.id) === x(Ee) && !mc62IsAll(t) && "PS".includes(Wa(t)))
       return V({ id: d.id, title: Oe(d.title), schema: He(d), rows: [], next_cursor: null, canWrite: !1, canEdit: !1, note: "Notulensi dibaca di menu Notulensi." });
@@ -1110,10 +1116,7 @@ Dibuat oleh: ${t.name}`,
     if (!(await s.connected().catch(() => !1))) return V({ connected: !1, events: [] });
     try {
       let d = await s.listEvents({ days: 45, max: 25 });
-      return V({
-        connected: !0,
-        events: Rt(
-          (d.items || []).map((g) => ({
+      let mc70Ev = (d.items || []).map((g) => ({
             id: g.id,
             title: g.summary || "(tanpa judul)",
             start: g.start?.dateTime || g.start?.date,
@@ -1129,10 +1132,11 @@ Dibuat oleh: ${t.name}`,
             htmlLink: g.htmlLink,
             calendarId: s.calendarId(),
             fromWebsite: /Website MIS Muamalah Circle/.test(g.description || ""),
-          })),
-          t,
-          te,
-        ),
+          }));
+      await mc70Allow(e, mc70Ev, t, te);
+      return V({
+        connected: !0,
+        events: Rt(mc70Ev, t, te),
         canDelete: te(t) || t.level === "PIC" || Mo(t) || (t.level === "Staff" && (await mc20Grant(e, t).catch(() => !1))),
       });
     } catch (d) {

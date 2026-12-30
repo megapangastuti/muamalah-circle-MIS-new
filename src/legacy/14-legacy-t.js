@@ -732,6 +732,33 @@ var re = (a) =>
       .toLowerCase(),
   Ra = () => new Date().toISOString(),
   nt = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+// MCFITUR-70: one mailbox may be written in several ways. Gmail ignores dots and "+tag", and googlemail.com = gmail.com.
+function mc70Mail(x) {
+  let [n, d = ""] = re(x).split("@");
+  return /^(gmail|googlemail)\.com$/.test(d) ? n.split("+")[0].replace(/\./g, "") + "@gmail.com" : re(x);
+}
+// true when one of the user's own addresses (website login or Notion account) is in the invitation list
+function mc70Invited(list, u) {
+  let mine = [u.email, u.notionEmail].filter(Boolean).map(mc70Mail);
+  return (list || []).some((x) => mine.includes(mc70Mail(x)));
+}
+// Website meetings: the creator and the people invited on the form keep the link when Google returns another address for
+// them. The saved list is ignored once Google has fewer guests (someone was removed there). KV is read only for events
+// whose link would otherwise be hidden.
+async function mc70Allow(env, events, u, isK) {
+  if (isK(u)) return;
+  await Promise.all(
+    events
+      .filter((t) => t.fromWebsite && t.link && !t.canManage && (t.attendees || []).length && !mc70Invited(t.attendees, u))
+      .map(async (t) => {
+        let rec = await M(env, "meet:" + t.id, null).catch(() => null),
+          saved = rec?.attendees || [];
+        rec &&
+          (re(rec.by) === re(u.email) || (t.attendees.length >= saved.length && mc70Invited(saved, u))) &&
+          (t.invited = !0);
+      }),
+  );
+}
 function Rt(a, e, i) {
   for (let t of a) {
     let n = (t.attendees || []).map(re);
@@ -739,8 +766,8 @@ function Rt(a, e, i) {
       !n.length ||
       i(e) ||
       t.canManage ||
-      n.includes(re(e.email)) ||
-      (e.notionEmail && n.includes(re(e.notionEmail))) ||
+      t.invited ||
+      mc70Invited(n, e) ||
       ((t.link = null),
       /^https?:/.test(t.location || "") && (t.location = ""),
       (t.description = String(t.description || "")
