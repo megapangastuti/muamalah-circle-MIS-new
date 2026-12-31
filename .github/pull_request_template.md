@@ -34,8 +34,9 @@ Isi hanya dengan hasil yang **benar-benar dijalankan**. Tes yang tidak dijalanka
 
 ## Klasifikasi risiko dan kesiapan merge
 
-- **Risiko dan alasan** (rendah / tinggi)
-- **Konfirmasi manusia berwenang** (nama dan SHA yang diperiksa)
+- **Risiko dan alasan** (rendah / sedang / tinggi)
+- **Self-review** (ringkas: temuan dan SHA yang diperiksa)
+- **Persetujuan manual** (untuk risiko tinggi: nama, SHA, dan cakupan; atau tulis tidak berlaku)
 - **Review teknis** (tautan approval untuk risiko tinggi, atau tulis tidak berlaku)
 - [ ] Base `development`, atau promosi manual dari `development` ke `main`.
 - [ ] CI `verify-all (generated artifact)` hijau pada commit terakhir.
