@@ -2600,7 +2600,7 @@ Implementasi lokal memindahkan proyeksi ke modul ES dengan input eksplisit. Work
 
 - PR #109 dan #130 di-merge ke `development` (`55dfa43`). Kandidat `d5d1b7c`, pin esbuild diperbarui di `202c354`. Isi: batas umur daftar akses, pemulihan sesi, dan suite wajib `alat-uji/sec06/`.
 - Seluruh check hosted pada `202c354` lulus (regresi, esbuild Linux/Windows, bukti kandidat). Worker 1.534.758 byte `85aa7b56…`, esbuild 1.457.634 byte `49b3bb2d…`.
-- GitHub tidak mencatat review manusia independen pada kedua PR.
+- PR #109 disetujui `megapangastuti` pada `fa3933a`. GitHub tidak mencatat review pada kandidat akhir (`d5d1b7c`, `202c354`).
 
 ## 20 Desember 2026 — ARCH-01B.1, sumber HTML frontend (selesai, di `development`)
 
