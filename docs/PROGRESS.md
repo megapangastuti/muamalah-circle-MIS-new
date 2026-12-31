@@ -2595,3 +2595,27 @@ Implementasi lokal memindahkan proyeksi ke modul ES dengan input eksplisit. Work
 - Kompatibilitas: `candidate-evidence.mjs` memakai `discoverBuildInputs()` dari `scripts/source-policy.mjs` sebagai satu-satunya sumber daftar input aplikasi (parser manifest dan validasi fragmen lokal dihapus) dan menambahkan `scripts/verify-artifact.mjs` ke input tooling. `sourceInventory` tetap inventori pelengkap. Modul tetap di `src/legacy/24-published-projects-projection.js`.
 - Urutan integrasi yang benar (mengoreksi entri CI-03A.1 di atas): CI-03A.1 → verifikasi kompatibilitas gabungan (branch ini) → integrasi MOD-01C setelah review dan persetujuan pin.
 - Identitas artefak berubah karena MOD-01C; pin `EXPECTED` tidak diubah di sini dan memerlukan persetujuan manusia terpisah. Hasil verifikasi lokal dan hosted dicatat di draft PR.
+
+## 20 Desember 2026 — SEC-06A, pemulihan lapisan otorisasi dan sesi (selesai, di `development`)
+
+- PR #109 dan #130 di-merge ke `development` (`55dfa43`). Kandidat `d5d1b7c`, pin esbuild diperbarui di `202c354`. Isi: batas umur daftar akses, pemulihan sesi, dan suite wajib `alat-uji/sec06/`.
+- Seluruh check hosted pada `202c354` lulus (regresi, esbuild Linux/Windows, bukti kandidat). Worker 1.534.758 byte `85aa7b56…`, esbuild 1.457.634 byte `49b3bb2d…`.
+- GitHub tidak mencatat review manusia independen pada kedua PR.
+
+## 20 Desember 2026 — ARCH-01B.1, sumber HTML frontend (selesai, di `development`)
+
+- PR #128 di-merge (`3742bed`), kandidat `fb55d46`. `src/frontend/index.html` menjadi sumber `Jn` yang bisa diedit; kedua builder memakai perakitan yang sama.
+- Seluruh check hosted lulus. Artefak tidak berubah: Worker 1.532.077 byte `8bf85b5a…`, esbuild 1.456.100 byte `53cb9bb7…`.
+- Smoke browser nyata tercatat NOT RUN; GitHub tidak mencatat review manusia independen. Rincian: `docs/ARCH-01B1-FRONTEND-HTML-SOURCE.md`.
+
+## 21 Desember 2026 — ARCH-01B.2, sumber CSS frontend (selesai, di `development`)
+
+- PR #133 di-merge (`83d7fe5`), kandidat `2e9b503` berisi pin artefak baru. `src/frontend/styles/app.css` menjadi sumber `zn`; 118.748 byte CSS terdekode identik.
+- Seluruh check hosted lulus; browser Edge headless lokal 83/83. Worker 1.534.754 byte `4f354bc5…`, esbuild 1.457.630 byte `e1c8770e…`.
+- GitHub tidak mencatat review manusia independen. Rincian: `docs/ARCH-01B2-FRONTEND-CSS-SOURCE.md`.
+
+## 1 Januari 2027 — Penyederhanaan alur kerja (menunggu persetujuan maintainer)
+
+- Branch `docs/fast-safe-workflow` dari `83d7fe5`. `CLAUDE.md`, panduan kolaborasi, dan template PR: satu AI (Claude), izin tetap untuk sesi maintainer, risiko rendah/sedang/tinggi, tes terarah lokal dengan regresi penuh di GitHub Actions.
+- Hanya dokumentasi; sumber aplikasi, workflow CI, ruleset, dan registri tidak berubah. Aturan baru berlaku setelah PR ini di-merge.
+- Berikutnya: perbaikan PR #135, lalu ARCH-01B.3. Promosi `main` dan deploy produksi tetap HOLD.
