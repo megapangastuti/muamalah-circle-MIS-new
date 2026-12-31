@@ -725,7 +725,7 @@ Include:
 - Rollback strategy.
 - Acceptance criteria.
 
-Wait for approval before implementing a new phase or expanding the approved scope.
+For LOW and MEDIUM risk work inside the requested scope, a short plan in the PR is enough. Wait for approval before expanding the scope, and for the items under "Manual approval" in §33.
 
 If the developer has already explicitly approved a specific implementation, proceed within that scope.
 
@@ -762,7 +762,7 @@ Do not overwrite the developer's existing work.
 - Verify relevant integrations using mocks.
 - Verify caching behavior.
 - Verify error handling.
-- Run `node scripts/verify-all.mjs` (= `--track all`, full mode). A change is not complete until the run satisfies the current mandatory-stage policy (`MANDATORY_STEPS` and `evaluateGateSteps()` in `scripts/source-policy.mjs`, shared with `scripts/release.mjs`): every mandatory Track H and Track A stage PASS exactly once, 0 FAIL, 0 NOT RUN, and P1 reported NOT APPLICABLE after the Engineering Gate G5 activation (P1 PASS before it); NOT APPLICABLE is allowed for P1 only. Take the expected PASS count from that policy, not from a fixed number (since MCFITUR-36-P0A: H1–H4 and A1–A11 = 15 PASS + P1 NOT APPLICABLE; MCFITUR-35A: H1–H4 and A1–A10 = 14 PASS; before MCFITUR-35A: 13 PASS). Adding or removing a mandatory stage is a reviewed change to that policy. Historical-assertion divergences are accepted only through a reviewed `declaredDivergences` entry (see §33).
+- Run targeted tests locally; the full `node scripts/verify-all.mjs` (= `--track all`, full mode) runs in GitHub Actions by default (§33 "Testing"). A change is not complete until a full run on its latest commit satisfies the current mandatory-stage policy (`MANDATORY_STEPS` and `evaluateGateSteps()` in `scripts/source-policy.mjs`, shared with `scripts/release.mjs`): every mandatory Track H and Track A stage PASS exactly once, 0 FAIL, 0 NOT RUN, and P1 reported NOT APPLICABLE after the Engineering Gate G5 activation (P1 PASS before it); NOT APPLICABLE is allowed for P1 only. Take the expected PASS count from that policy, not from a fixed number (since MCFITUR-36-P0A: H1–H4 and A1–A11 = 15 PASS + P1 NOT APPLICABLE; MCFITUR-35A: H1–H4 and A1–A10 = 14 PASS; before MCFITUR-35A: 13 PASS). Adding or removing a mandatory stage is a reviewed change to that policy. Historical-assertion divergences are accepted only through a reviewed `declaredDivergences` entry (see §33).
 
 Do not claim that tests passed unless they were actually executed.
 
@@ -803,9 +803,7 @@ After completing the approved phase:
 - Present the implementation report.
 - Explain verified results.
 - Explain remaining risks.
-- Wait for approval before continuing to the next phase.
-
-Do not automatically implement all remaining phases.
+- Continue only with work that the current request already covers; ask before starting a phase outside it.
 
 Do not deploy to production without explicit approval.
 
@@ -1367,7 +1365,7 @@ Do not:
 - Force-push changes.
 - Rewrite Git history.
 - Switch branches unexpectedly.
-- Automatically commit or push changes without approval.
+- Commit or push outside the standing authorization in §33.
 
 If Git is unavailable, preserve appropriate local backups before modifying important files.
 
@@ -1584,12 +1582,12 @@ For every feature, bug fix, optimization, or refactoring request:
 5. Assess functional and security risks.
 6. Assess the impact on Worker requests, KV reads, KV writes, and Notion API requests.
 7. Prepare a scoped implementation plan.
-8. Obtain owner approval where required.
+8. Obtain approval where "Manual approval" below requires it.
 9. Implement the smallest appropriate change.
 10. Build the generated artifact.
-11. Run mandatory verification.
+11. Run targeted tests; the mandatory full verification runs in GitHub Actions.
 12. Report changed files, test results, limitations, and deployment impact.
-13. Wait for approval before any Git operation or deployment.
+13. Commit, push and open the PR under the standing authorization below. Deployment always needs separate approval.
 
 ### Declared Divergences
 
@@ -1623,90 +1621,71 @@ Claude must never approve its own divergence. Never use wildcard, blanket, fabri
 
 ## Git Collaboration Rules
 
-This repository is maintained by multiple developers. Always follow these rules to prevent conflicts and outdated implementations.
+Several contributors work in this repository. Claude is the only AI used for development, refactoring, testing, review and CI fixes; no handoff to, or cross-review by, another AI is needed. The Indonesian guide for contributors is `docs/MANDATORY_GIT_COLLABORATION_WORKFLOW.md`.
 
-### Before Starting Any New Task
+### Workflow for every task
 
-1. Check the current branch and working tree status.
-2. If there are uncommitted changes, stop and ask for approval before proceeding.
-3. Synchronize with the latest `development`. The fetch, switch and pull commands below change repository state: Claude runs them only with explicit approval for the current task; otherwise the developer or project owner runs them (see "Read-only and state-changing Git commands" below):
+1. Fetch and synchronize with the latest `origin/development`.
+2. Create a dedicated branch (`feature/`, `fix/`, `refactor/`, `perf/`, `docs/`, `test/`, `chore/`), in its own worktree when another task is open. One task per branch.
+3. Implement the scoped change.
+4. Run targeted tests.
+5. Review the diff, commit, push, and open a PR to `development` with `.github/pull_request_template.md`.
+6. Let GitHub Actions run the mandatory CI.
+7. Fix confirmed CI failures on the same branch; keep the PR open.
+8. Write a concise self-review in the PR.
+9. Merge an eligible PR into `development`, or ask for the manual approval it needs.
 
-```bash
-git status
-git fetch origin --prune
-git switch development
-git pull --ff-only origin development
-```
+### Standing authorization (maintainer, January 1, 2027)
 
-4. Verify that local `development` matches `origin/development` (without approval, compare against `git ls-remote origin` read-only). Stop if synchronization fails or unexpected local commits exist.
-5. Review the latest codebase, recent commits, and project documentation before making changes.
-6. Create a new branch from the updated `development` branch (branch creation requires explicit approval).
+In sessions run by the maintainer, Claude does the following within the requested task without asking for each step: fetch, pull and branch synchronization (merge `development` into the task branch); create task branches and worktrees; change files in scope; run targeted tests; commit and push to its own task branches; open PRs; fix CI within the task's scope; update progress documentation; and merge LOW and MEDIUM risk PRs into `development` with a merge commit after all required checks and the self-review pass on the latest commit.
 
-Use branch naming conventions:
+Sessions run by other contributors follow the same workflow, with their own approval for Git steps and with merges left to the maintainer, until the maintainer extends this authorization to them.
 
-- `feature/<task-name>`
-- `fix/<task-name>`
-- `refactor/<task-name>`
-- `perf/<task-name>`
-- `chore/<task-name>`
+### Risk levels
 
-Never modify code directly on `development` or `main`. Continue using the same task branch for related changes.
+- **LOW:** documentation, cosmetic UI, other non-functional changes. A change to this policy, security policy, CI or rulesets is never LOW.
+- **MEDIUM:** normal features and scoped refactoring without security, data-integrity or build-integrity impact.
+- **HIGH:** authentication, authorization, personal data, database migration, destructive operations, build tooling, artifact integrity, security policy. Changes to persistent business data, KV or database behaviour, runtime infrastructure and deployment configuration are HIGH too.
 
-### During Development
+A mixed PR takes its highest level. When unsure, use the higher level.
 
-- Follow the latest architecture and coding conventions.
-- Preserve existing functionality and other developers' changes.
-- Keep modifications within the requested scope.
-- Do not rely on outdated code or previous session assumptions.
+### Manual approval
 
-### Before Finalizing
+Required for:
 
-- Review all changes using `git diff`.
-- Run relevant tests and build validation.
-- Check the latest `origin/development` again for potential conflicts (read-only `git ls-remote`, or `git fetch` with approval).
-- Report implementation changes and testing results.
+- merging a HIGH risk PR;
+- artifact pins, approved digests, call-site or divergence approvals, and baseline transitions;
+- changes to security policy, CI gates or rulesets;
+- promotion to `main` and production deployment;
+- destructive operations;
+- changes outside the task's scope.
 
-### Read-only and state-changing Git commands
+Combine related decisions in one request that names the exact commit, digests and rollback target. HIGH risk changes also need review by a competent human other than the author on the latest commit, unless the maintainer grants an explicit exception for that candidate. Claude's self-review is not an independent human review, and a feature owner's approval is not automatically a technical approval.
 
-- Read-only inspection is always allowed: `git status`, `git log`, `git diff`, `git branch` (listing only), `git show`, `git ls-remote`.
-- Commands that change local repository state or remote state require explicit approval for the current task: `git fetch`, `git pull`, `git switch` or any branch creation, `git add`, `git commit`, `git push`, `git merge`, `git rebase`. Approval for one operation does not extend to the next.
-- Never perform destructive Git operations (`reset --hard`, `checkout --`/`restore` of others' changes, `clean`, force push, history rewriting) as part of normal development.
+### Testing
 
-### Git Restrictions
+- Run targeted tests chosen from the changed files, using existing tests and fixtures. Do not run the full local regression by default; GitHub Actions runs it.
+- Do not repeat a test or build that passed while its relevant inputs are unchanged. Find the root cause before a rerun.
+- Limit browser tests to affected flows. Run mutation tests only for changes to critical behaviour.
+- Never weaken, remove or skip a test to make CI green. Never write PASS for a test that was not run.
 
-- Never commit or push directly to `development` or `main`.
-- Integrate task changes through a pull request to `development`. Promote `development` to `main` through a separate pull request.
-- Never commit, push, merge, rebase, or deploy without explicit approval.
-- Never force push, discard changes, or automatically resolve merge conflicts.
-- Never merge with failing mandatory verification. GitHub auto-merge is disabled repository-wide; every merge is a deliberate manual action (see the transitional governance below).
-- Keep an existing pull request open while fixing CI failures; push corrections to the same feature branch.
+### Documentation
 
-### Mandatory Workflow
+- `docs/PROGRESS.md` is the main status source: append a short dated entry; never rewrite or reorder older ones.
+- Ordinary tasks need no separate assessment, implementation package or handoff. Keep extra evidence only for material risk or artifact integrity.
+- Reports are short: status, changes, tests and CI, PR link, blockers, decisions needed, next action.
 
-Check Status → Fetch → Pull Development → Review Latest Code → Create Branch → Implement → Test → Review → Commit → Push → Pull Request.
+### Always in force
 
-Always follow this workflow for every new independent task, without exception. Every state-changing step in it (Fetch, Pull, Create Branch, Commit, Push, Pull Request) is performed only with explicit approval or by the developer/project owner.
-
-### Two-Contributor Collaboration (added December 7, 2026)
-
-Two contributors work on this repository with Claude CLI: a developer and a contributor who mainly uses Claude CLI. Both follow exactly the same workflow; there are no shortcuts for either role. The Indonesian quick-start guide is at the top of `docs/MANDATORY_GIT_COLLABORATION_WORKFLOW.md`; the PR checklist is `.github/pull_request_template.md`.
-
-- Start every task from the latest `development` (synchronized with explicit approval), on its own branch: one task per branch, never directly on `main` or `development`, never a direct push to them.
-- Check the working tree first. Never overwrite, discard, stash or reset another contributor's (or your own) uncommitted work; stop and report instead.
-- Every Git mutation (fetch, pull, switch, branch creation, add, commit, push, merge, PR creation) needs explicit human approval for that step.
-- Use merge commits through a pull request. The latest commit must pass the required hosted checks, be up to date with its base, and have all review conversations resolved. Follow the risk-based human review policy in `docs/MANDATORY_GIT_COLLABORATION_WORKFLOW.md`.
-- **Transitional governance (since December 20, 2026).** Enforced by GitHub: repository auto-merge is disabled (`allow_auto_merge: false`); ruleset `protect-main` requires one approval from an eligible account other than the author and approval of the latest reviewable push, with stale approvals dismissed on push; `protect-development` and `protect-main` keep the four required status checks (strict), conversation resolution, merge commits only, no force push, no deletion and an empty bypass list. Procedural only (not enforced by GitHub): `protect-development` temporarily requires 0 approvals because a competent independent reviewer is not consistently available. This does not waive the risk-based review policy: high-risk changes still require competent independent human technical review before a manual merge, and the merge is held while no such reviewer is available.
-- A feature owner's approval is not automatically a technical approval. An AI cross-review is not an independent human approval.
-- Only the PR author or an explicitly authorized implementation identity pushes to a PR branch; reviewers comment instead of pushing (a reviewer's push would also block the latest-push approval on `main`).
-- AI never approves, merges, promotes or deploys changes and never enables auto-merge. Promotions to `main` are manual maintainer actions. Production deployment requires explicit owner authorization.
-- Deferred: mandatory `development` approval, CODEOWNERS and separate AI credentials. Configuration backup and rollback payloads: `E:/project/_backups/rulesets/2026-12-20-governance-transitional/` (outside the repository).
-- The governance PR that introduces this policy follows the previous independent approval requirement and needs explicit merge authorization. The new review policy applies after that PR is merged.
-- Never use administrative bypass (`--admin`, bypass lists, temporarily disabled rules) and never force push. If an emergency truly requires changing a protection rule, the repository owner does it deliberately, records it in the PR, and restores it immediately.
-- Never deploy automatically; production deployment follows `docs/RELEASE_CHECKLIST.md` §H with explicit owner approval.
-- Preserve historical Git references: never delete, rewrite or force-push history that contains the pinned Track H commits (`3e86fa3`, `d8b5970`) or any release snapshot commit.
-- Source-of-truth rules (§33) are unchanged: application changes go only into `src/legacy/`; approved documentation and tooling changes go into their own files.
-- Do not assume branch protection is enabled. Verify it read-only (for example the public GitHub API `branches/<name>` and `rules/branches/<name>`) and report anything not visible as NOT VERIFIED.
-- Privacy and security restrictions stay in force for everyone. When a privacy control blocks a command, do not repeat it through another tool; report it. A contributor or the owner may run a command manually only when the applicable privacy policy permits it — manual owner actions must comply with that policy too.
+- Never commit or push directly to `development` or `main`, force push, rewrite shared history, use administrative bypass, or enable auto-merge.
+- Never change another contributor's branch without permission. Use a separate remediation branch.
+- Never discard, overwrite, stash or reset uncommitted work that the task did not create. Work in a separate worktree instead.
+- Never merge with a failing or missing required check, an outdated base, or an open review conversation. Merge commits only.
+- GitHub enforces: auto-merge disabled; four required checks (strict), resolved conversations, no force push, no deletion and an empty bypass list on `development` and `main`; one approval from another eligible account, including the latest push, on `main`. `development` requires 0 approvals, so the approvals above are procedural there. Verify this read-only when it matters, and report what is not visible as NOT VERIFIED.
+- Production deployment follows `docs/RELEASE_CHECKLIST.md` §H with explicit owner approval.
+- Preserve history that contains the pinned Track H commits (`3e86fa3`, `d8b5970`) or any release snapshot commit.
+- When a privacy control blocks a command, do not repeat it through another tool; report it.
+- Ruleset backup and rollback payloads: `E:/project/_backups/rulesets/2026-12-20-governance-transitional/` (outside the repository).
 
 **Shared files that conflict easily** — coordinate before editing, and never resolve their conflicts silently:
 
@@ -1714,7 +1693,7 @@ Two contributors work on this repository with Claude CLI: a developer and a cont
 - Divergence registries (`alat-uji/mcfitur34/historical-only.json` and similar), resource baselines and known-issue registries: changed only with explicit human approval; a conflict there is always reported, never merged automatically.
 - `src/legacy/manifest.json` (fragment order) and large legacy fragments (`src/legacy/NN-*.js`): only one open task may change the same fragment or the manifest ordering at a time; announce the files before starting.
 - Conflicts touching business logic, manifest ordering, historical baselines or divergence approvals: stop and ask the developer.
-- Bring a task branch up to date by merging `development` into it (with explicit approval); never rebase or rewrite shared history.
+- Bring a task branch up to date by merging `development` into it; never rebase or rewrite shared history.
 
 **Approval boundaries remain:** MCFITUR-35B stays DEFERRED — PENDING OWNER APPROVAL; MCFITUR-37 business-rule changes need separate owner approval (see §33).
 
@@ -1750,7 +1729,7 @@ This schedule is a coordination preference, not a restriction on urgent fixes.
 - Prefer explicit dependencies and clear module boundaries.
 - Use domain, application, infrastructure, and presentation separation where appropriate.
 - Avoid unnecessary abstractions for simple features.
-- Run focused tests during implementation and the mandatory full engineering gate before integration.
+- Run focused tests during implementation; the mandatory full engineering gate runs in GitHub Actions before integration.
 - Do not weaken validators, historical assertions, resource budgets, or mutation coverage.
 
 ### Parallel Workstream Coordination
@@ -1770,7 +1749,7 @@ When architecture refactoring must be paused:
 3. Record completed, failed, pending, and unexecuted tests.
 4. Record artifact identities and applicable approvals.
 5. Document remaining blockers and exact resume instructions.
-6. Commit and push a checkpoint only with explicit human approval.
+6. Commit and push the checkpoint to the task branch.
 7. Never merge incomplete or failing work into development.
 
 A checkpoint is not a completed milestone or a release candidate.
