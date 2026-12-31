@@ -39,3 +39,16 @@ Tanggal: 30 Desember 2026. Status: selesai diuji lokal; branch `feature/mcfitur-
 ## Rollback
 
 Kembalikan deployment sebelumnya di Cloudflare. Database Notion dan dua kunci KV tidak dipakai fitur lain, jadi boleh dibiarkan.
+
+## Remediasi PR #135 (1 Januari 2027)
+
+Branch `fix/pr135-remediation` dari `772c900`; branch asli tidak diubah.
+
+- **Izin ekspor terpakai ulang:** status "dipakai" hanya ada di satu daftar KV bersama. Penulisan lain pada saat yang sama bisa mengembalikannya menjadi "disetujui". Kini pemakaian juga dicatat di kunci sendiri, `mc69_pakai:<id izin>`, dan daftar yang tertimpa diperbaiki otomatis.
+- **Dua ekspor bersamaan:** ditolak bila ditangani proses Worker yang sama. KV tidak punya tulis atomik, jadi dua proses berbeda dalam sekitar 60 detik secara teori masih bisa lolos. Penutupan penuh menunggu D1.
+- **Tampilan database umum** kini ditolak untuk semua peran, bukan hanya Koordinator. Sebelumnya peran lain bisa membukanya bila halaman induknya di Notion terbuka untuk mereka.
+- **Tes:** `--mutants` tidak pernah memuat mutan di Windows (path `C:\`), jadi hasilnya tidak berarti di sana. Sudah diperbaiki: 95/95 pemeriksaan, 21/21 mutan.
+- **Dampak kuota:** +1 baca dan +1 tulis KV per ekspor; +1 baca KV per tampilan database umum untuk selain Koordinator.
+- **Batas impor:** mendekati 3.000 baris, satu permintaan impor bisa mencapai batas 50 subrequest Workers Free (30 baca + 20 tulis).
+
+Usulan 15 titik panggilan: `docs/mcfitur69-approvals/AP-B-callsite-proposal.json` (belum disetujui, belum diterapkan). Digest `Fn` tetap `654db311…`; Worker berubah menjadi 1.576.968 byte `aef7c875adb33056f8acf6904b3213f1cb1027774fa2ca53574028ce21e21431`.

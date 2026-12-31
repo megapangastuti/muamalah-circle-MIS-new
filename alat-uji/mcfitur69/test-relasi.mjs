@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
 import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { DEFAULT_FRAGMENT, parseFragment } from "../../scripts/asset-fn.mjs";
 import { createNotion } from "./notion-relasi.mjs";
 
@@ -22,8 +22,12 @@ const MUTANTS = {
   "phone-unchecked": ['|| se("Nomor HP tidak valid', '|| 1 || se("Nomor HP tidak valid'],
   "class-kept-for-external": ['((v.sumber = "Eksternal"), (v.kelas = ""))', '(v.sumber = "Eksternal")'],
   "import-duplicates": ["if (have.has(mc69Key(row))) {", "if (0) {"],
-  "export-without-approval": ['(await mc69Requests(e)).some(mine) || ae(denied);', "", 'req = list.find(mine) || ae(denied);', "req = list.find(mine) || {};"],
-  "export-reusable": ['{ status: "dipakai", usedAt', "{ usedAt"],
+  "export-without-approval": ['(await mc69Requests(e)).some(mine) || ae(denied);', "", 'req = list.find(mine) || ae(denied),', "req = list.find(mine) || {},"],
+  "export-list-not-marked": ['{ status: "dipakai", usedAt', "{ usedAt"],
+  "export-used-mark-ignored": ["let [used] = mark.v,", "let [used] = [],"],
+  "export-used-mark-not-written": ['if (!used && !(await mc35Put(e, "mc69_pakai:" + id, [use])))', "if (0)"],
+  "export-simultaneous": ["mc69Claimed.has(id) && ae(denied);", ""],
+  "generic-view-open-by-parent": ["if (!e.MC_KV) return;\n  let dbs = await mc69Dbs(e);", "if (!te(t) || !e.MC_KV) return;\n  let dbs = await mc69Dbs(e);"],
   "export-other-table": ["&& r.kind === kind && r.status", "&& r.status"],
   "export-other-person": ['r.email === ye(t.email) && r.kind === kind', "r.kind === kind"],
   "staff-approves": ['mc69Approver(t) || ae("Hanya Koordinator yang bisa memberi izin', '1 || ae("Hanya Koordinator yang bisa memberi izin'],
@@ -54,13 +58,14 @@ const ck = (ok, label, info = "") => { total++; ok || failures++; console.log(`$
 
 // ------------------------------------------------------------------ Part 1: server
 const { F, loadArtifact, scenario, warmup } = await import("../mcfitur34/lib.mjs");
-const mod = process.env.MC69_ARTIFACT ? await import(process.env.MC69_ARTIFACT) : (await loadArtifact()).mod;
+const mod = process.env.MC69_ARTIFACT ? await import(pathToFileURL(process.env.MC69_ARTIFACT).href) : (await loadArtifact()).mod;
 await warmup(mod);
 const baseFetch = globalThis.fetch;
 let N = createNotion();
 globalThis.fetch = async (input, init = {}) => {
   const url = new URL(String(input?.url || input));
   if (url.host === "api.notion.com") {
+    if (N.st.gate && url.pathname.endsWith("/query")) await N.st.gate();
     const body = typeof init.body === "string" ? JSON.parse(init.body) : {}, hit = N.handle((init.method || "GET").toUpperCase(), url.pathname, body);
     if (hit) return new Response(JSON.stringify(hit[0]), { status: hit[1], headers: { "content-type": "application/json" } });
   }
@@ -165,11 +170,37 @@ await run("export-permission", {}, async (call, k, sc) => {
   const ok = await exp(staff, id);
   k(ok.status === 200 && ok.json.rows.length === 1 && ok.json.rows[0].hp === ROW.hp, "export works once, also after a failed try", ok.text.slice(0, 200));
   k((await exp(staff, id)).status === 403, "the second export needs a new approval");
+  k(sc.kv.json("mc69_izin").find((r) => r.id === id).status === "dipakai" && sc.kv.json("mc69_pakai:" + id)?.[0]?.count === 1, "the use is recorded in the list and in its own key");
+  const twin = (await call(staff, "POST", "/izin", { kind: "donatur", alasan: "Bersamaan" })).json.request.id;
+  await call(koor, "POST", "/izin/" + twin, { setuju: true });
+  // both requests leave the Notion read at the same moment (or after 200 ms when only one of them gets that far)
+  const waiting = [], open = () => waiting.splice(0).forEach((go) => go());
+  N.st.gate = () => new Promise((go) => { waiting.push(go); waiting.length === 2 ? open() : setTimeout(open, 200); });
+  const both = (await Promise.all([exp(staff, twin), exp(staff, twin)])).map((r) => r.status).sort();
+  N.st.gate = null;
+  k(both.join() === "200,403", "two simultaneous exports with one approval: only one passes", both.join());
   const no = (await call(staff, "POST", "/izin", { kind: "donatur", alasan: "Kedua" })).json.request.id;
   await call(koor, "POST", "/izin/" + no, { setuju: false });
   k((await exp(staff, no)).status === 403, "a rejected request cannot export");
   const g = await sc.call("GET", "/api/db/" + sc.kv.json("mc69_db")[0].donatur, { cookie: await sc.as(koor) });
   k(g.status === 403, "the generic database view (with its own export button) is closed", g.status);
+});
+
+// A simultaneous write of the shared list put a used approval back to "disetujui"; the request's own key still refuses it.
+const LOST = "a".repeat(32);
+await run("export-lost-update", { mc69_izin: [{ id: LOST, kind: "donatur", email: staff.email, name: "Staff", why: "Uji", at: "2026-12-30T00:00:00.000Z", status: "disetujui" }], ["mc69_pakai:" + LOST]: [{ usedAt: "2026-12-30T01:00:00.000Z", count: 7 }] }, async (call, k, sc) => {
+  const res = await call(staff, "POST", "/donatur/ekspor", { izin: LOST });
+  k(res.status === 403 && !res.json?.rows, "a used approval stays used after a lost list update", res.text.slice(0, 200));
+  const rec = sc.kv.json("mc69_izin").find((r) => r.id === LOST);
+  k(rec.status === "dipakai" && rec.count === 7, "the list is repaired", JSON.stringify(rec));
+});
+
+// The databases sit under a page that a Media PIC may open: the generic view must still refuse them.
+await run("generic-view-by-parent", {}, async (call, k, sc) => {
+  const ds = sc.kv.json("mc69_db")[0].donatur;
+  N.st.parent = "42a66c0568f881a29f98d6c4490ac1ab"; // page of Divisi Media
+  const g = await sc.call("GET", "/api/db/" + ds, { cookie: await sc.as(media) });
+  k(g.status === 403 && /Relasi Donatur/.test(g.text), "the generic view refuses every level, also through an open parent page", g.status + " " + g.text.slice(0, 200));
 });
 
 // ------------------------------------------------------------------ Part 2: frontend functions

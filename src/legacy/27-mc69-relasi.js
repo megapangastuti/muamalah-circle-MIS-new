@@ -13,6 +13,8 @@
 //   POST   /api/relasi/:kind/ekspor     { izin } all rows, once per approved request
 // KV "mc69_db": { donatur, sponsor } = data source ids. It only points to the databases; Notion holds all the data.
 // KV "mc69_izin": the last 100 export requests (who asked, who decided, when it was used).
+// KV "mc69_pakai:<request id>": written once when an approval is used. Its own key, so a simultaneous write of the shared
+// mc69_izin list (last write wins) cannot make a used approval valid again.
 var MC69_PARENT = "42a66c05-68f8-81a6-a66a-f55651fa9123", // Notion page "Pengajuan & Keuangan"
   MC69_KINDS = { donatur: { title: "Database Donatur", icon: "\u{1F49D}" }, sponsor: { title: "Database Sponsor", icon: "\u{1F91D}" } },
   MC69_STATUS = ["Belum dihubungi", "Sudah dihubungi", "Tertarik", "Sudah memberi", "Menolak"],
@@ -237,22 +239,42 @@ async function mc69Izin(a, e, t, n, id) {
   }).catch(() => {});
   return { ok: !0, request: req };
 }
+// Approvals being exported, or already exported, by this isolate: two simultaneous requests cannot share one approval here.
+// KV has no atomic write, so two isolates within the KV propagation time (about 60 s) can still both pass.
+var mc69Claimed = new Set();
 // The approval is marked as used before the rows leave the server; a failed Notion read does not use it up.
 async function mc69Export(e, t, n, kind, ds, body) {
   t.viewAs && ae("Matikan Lihat sebagai dulu. Izin ekspor hanya untuk akun Anda sendiri.");
-  let mine = (r) => r.id === String(body.izin || "") && r.email === ye(t.email) && r.kind === kind && r.status === "disetujui",
+  let id = String(body.izin || ""),
+    mine = (r) => r.id === id && r.email === ye(t.email) && r.kind === kind && r.status === "disetujui",
     denied = "Ekspor perlu izin Koordinator. Satu izin hanya untuk satu kali ekspor.";
   (await mc69Requests(e)).some(mine) || ae(denied);
-  let data = await mc69All(n, ds),
-    list = await mc69Requests(e),
-    req = list.find(mine) || ae(denied);
-  Object.assign(req, { status: "dipakai", usedAt: new Date().toISOString(), count: data.rows.length });
-  await mc69SaveRequests(e, list);
-  return { ok: !0, ...data };
+  mc69Claimed.has(id) && ae(denied);
+  mc69Claimed.add(id);
+  let done = !1;
+  try {
+    let mark = await mc35ReadList(e, "mc69_pakai:" + id);
+    if (!mark.ok) throw new ze(503, "Izin ekspor belum bisa diperiksa. Coba lagi sebentar.");
+    let [used] = mark.v,
+      data = used ? null : await mc69All(n, ds),
+      list = await mc69Requests(e),
+      req = list.find(mine) || ae(denied),
+      use = used || { usedAt: new Date().toISOString(), count: data.rows.length };
+    if (!used && !(await mc35Put(e, "mc69_pakai:" + id, [use]))) throw new ze(503, "Izin ekspor belum tersimpan. Coba lagi sebentar.");
+    // Also repairs a list in which a simultaneous write brought the approval back.
+    Object.assign(req, { status: "dipakai", usedAt: use.usedAt, count: use.count });
+    await mc69SaveRequests(e, list);
+    used && ae(denied);
+    done = !0;
+    return { ok: !0, ...data };
+  } finally {
+    done || mc69Claimed.delete(id);
+  }
 }
-// The generic database view (#/db/<id>) has its own export button, so these two databases are not opened there.
+// The generic database view (#/db/<id>) has its own export button, so these two databases are not opened there. This holds
+// for every level: an() also accepts a database whose parent page in Notion is open to the user.
 async function mc69NoBypass(e, t, id) {
-  if (!te(t) || !e.MC_KV) return;
+  if (!e.MC_KV) return;
   let dbs = await mc69Dbs(e);
   Object.values(dbs).some((v) => mc69Id(v) === mc69Id(id)) && ae("Buka data ini lewat menu Relasi Donatur & Sponsor");
 }

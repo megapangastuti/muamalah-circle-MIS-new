@@ -14,7 +14,7 @@ export function createNotion() {
   };
   const byDs = (id) => [...st.dbs.values()].find((d) => d.ds === hex(id));
   const dsJson = (d) => ({ object: "data_source", id: d.ds, parent: { type: "database_id", database_id: d.id }, title: [{ plain_text: d.title }], properties: Object.fromEntries(Object.entries(d.props).map(([n, v]) => [n, { id: n, name: n, type: Object.keys(v)[0], ...v }])) });
-  const dbJson = (d) => ({ object: "database", id: d.id, parent: { type: "page_id", page_id: PARENT }, data_sources: [{ id: d.ds, name: d.title }] });
+  const dbJson = (d) => ({ object: "database", id: d.id, parent: { type: "page_id", page_id: st.parent || PARENT }, data_sources: [{ id: d.ds, name: d.title }] });
   const apply = (p, props) => {
     const d = byDs(p.ds);
     for (const [name, val] of Object.entries(props || {})) {
