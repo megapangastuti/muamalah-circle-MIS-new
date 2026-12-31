@@ -301,8 +301,10 @@ async function mc19ZoomNow(e, google, plan) {
           en = new Date(fx(s.end?.dateTime) || s.end?.date).getTime(),
           mins = (now - st) / 6e4;
         if (!(mins >= 0 && mins <= 45 && en - st > 40 * 6e4)) continue;
-        let m = await M(e, "meet:" + s.id, null);
-        out.push({ id: s.id, title: s.summary || m?.title || "Rapat", start: new Date(st).toISOString(), end: new Date(en).toISOString(), link: zl.replace(/[)>\]"',.]+$/, ""), by: mc19Low(m?.by || s.creator?.email || ""), att: (s.attendees || []).map((x) => mc19Low(x.email)) });
+        let m = await M(e, "meet:" + s.id, null),
+          // MCFITUR-70: an unknown guest list is not "no guests"
+          unk = mc70Partial(s) || (!(s.attendees || []).length && /Website MIS Muamalah Circle/.test(s.description || "") && (await mc70Unknown(e, s.id, m)));
+        out.push({ ...(unk ? { unk } : {}), id: s.id, title: s.summary || m?.title || "Rapat", start: new Date(st).toISOString(), end: new Date(en).toISOString(), link: zl.replace(/[)>\]"',.]+$/, ""), by: mc19Low(m?.by || s.creator?.email || ""), att: (s.attendees || []).map((x) => mc19Low(x.email)) });
       }
     }
   } catch {}
@@ -340,7 +342,7 @@ async function mc19Api(a, e, url, u, real, notion, google, origin, w) {
       [online, badges, scfg, zp] = await Promise.all([mc19Online(e, real, route, !u.viewAs), mc19Badges(e, u), mc19SCfg(e), mc19ZoomPlan(e, !1).catch(() => ({}))]),
       plan = zp.plan || "unknown",
       me = mc19Low(u.email),
-      zn = (await mc19ZoomNow(e, google, plan)).filter((m) => isK || m.by === me || m.att.includes(me) || !m.att.length);
+      zn = (await mc19ZoomNow(e, google, plan)).filter((m) => isK || m.by === me || mc70Invited(m.att, u) || (!m.att.length && !m.unk));
     isK || online.forEach((o) => delete o.route);
     return V({ online, badges, survey: await mc19SDue(e, u, scfg), zoom: { plan, now: zn }, isK, isOp, ...(MC31_PRESENCE ? {} : { presenceOff: !0 }) });
   }
@@ -461,7 +463,7 @@ async function mc19Api(a, e, url, u, real, notion, google, origin, w) {
       let ev = (await mc19ZoomNow(e, google, "basic")).find((m) => m.id === body.id),
         me = mc19Low(u.email);
       ev || se("Rapat tidak ditemukan / sudah lewat");
-      isK || ev.by === me || ev.att.includes(me) || ae("Khusus peserta rapat");
+      isK || ev.by === me || mc70Invited(ev.att, u) || ae("Khusus peserta rapat");
       let key = "mc19_zl:" + ev.id,
         had = await M(e, key, null);
       if (had) return V({ ok: !0, meeting: had, reused: !0 });

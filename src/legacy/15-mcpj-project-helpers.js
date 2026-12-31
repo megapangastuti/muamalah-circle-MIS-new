@@ -217,7 +217,7 @@ async function mcPjRapatSave(e, p, t, o) {
 function mcPjRapatView(c, t, r) {
   let full = mcPjCan(c, t, r, "rapat");
   return (c.rapat || []).map((x) =>
-    full || re(x.byEmail || "") === re(t.email) || (x.attendees || []).map(re).includes(re(t.email))
+    full || re(x.byEmail || "") === re(t.email) || mc70Invited(x.attendees, t)
       ? x
       : { ...x, link: "", password: "", hidden: !0 },
   );

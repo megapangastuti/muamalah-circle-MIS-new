@@ -838,6 +838,7 @@ var As = {
     settings: "Pengaturan",
     drive: "Google Drive",
     upload: "Google Drive",
+    relasi: "Relasi Donatur & Sponsor",
   },
   lo = new Set(["notif", "prefs", "me", "dashboard"]),
   co = (a) => /^[0-9a-f]{32}$|^[0-9a-f-]{36}$/i.test(String(a || ""));

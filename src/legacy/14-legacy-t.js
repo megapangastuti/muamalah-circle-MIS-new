@@ -732,15 +732,47 @@ var re = (a) =>
       .toLowerCase(),
   Ra = () => new Date().toISOString(),
   nt = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+// MCFITUR-70: one mailbox may be written in several ways. Gmail ignores dots and "+tag", and googlemail.com = gmail.com.
+function mc70Mail(x) {
+  let [n, d = ""] = re(x).split("@");
+  return /^(gmail|googlemail)\.com$/.test(d) ? n.split("+")[0].replace(/\./g, "") + "@gmail.com" : re(x);
+}
+// true when one of the user's own addresses (website login or Notion account) is in the invitation list
+function mc70Invited(list, u) {
+  let mine = [u.email, u.notionEmail].filter(Boolean).map(mc70Mail);
+  return (list || []).some((x) => mine.includes(mc70Mail(x)));
+}
+// true when Google did not return the whole guest list (hidden, shortened, or a guest without an address)
+var mc70Partial = (ev) => !!ev.attendeesOmitted || (ev.attendees || []).some((x) => !x.email);
+// A website meeting without guests in Google: true when guests were saved for it, or when the saved record cannot be read.
+// Only a meeting that really has no guest list is open to everyone.
+async function mc70Unknown(env, id, rec) {
+  return rec ? (rec.attendees || []).length > 0 : !(await mc35ReadList(env, "meet:" + id)).ok;
+}
+// Website meetings: the creator keeps the link. For everyone else only the current guest list in Google Calendar counts;
+// the list saved by the form cannot show that a guest was replaced there. KV is read only for events whose link is not
+// already allowed by the guest list.
+async function mc70Allow(env, events, u, isK) {
+  if (isK(u)) return;
+  await Promise.all(
+    events
+      .filter((t) => t.fromWebsite && t.link && !t.canManage && !mc70Invited(t.attendees, u))
+      .map(async (t) => {
+        let rec = await M(env, "meet:" + t.id, null);
+        if (rec && re(rec.by) === re(u.email)) t.invited = !0;
+        else if (!(t.attendees || []).length && (await mc70Unknown(env, t.id, rec))) t.guestsUnknown = !0;
+      }),
+  );
+}
 function Rt(a, e, i) {
   for (let t of a) {
     let n = (t.attendees || []).map(re);
     !t.link ||
-      !n.length ||
+      (!n.length && !t.guestsUnknown) ||
       i(e) ||
       t.canManage ||
-      n.includes(re(e.email)) ||
-      (e.notionEmail && n.includes(re(e.notionEmail))) ||
+      t.invited ||
+      mc70Invited(n, e) ||
       ((t.link = null),
       /^https?:/.test(t.location || "") && (t.location = ""),
       (t.description = String(t.description || "")

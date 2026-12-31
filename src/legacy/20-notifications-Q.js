@@ -116,6 +116,7 @@ function Ti(a, e, i) {
     description: a.description || "",
     htmlLink: a.htmlLink,
     attendees: (a.attendees || []).map((t) => t.email).filter(Boolean),
+    ...(mc70Partial(a) ? { guestsUnknown: !0 } : {}),
     fromWebsite: !!i || /Website MIS Muamalah Circle/.test(a.description || ""),
   };
 }
