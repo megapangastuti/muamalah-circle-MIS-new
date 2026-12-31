@@ -742,20 +742,25 @@ function mc70Invited(list, u) {
   let mine = [u.email, u.notionEmail].filter(Boolean).map(mc70Mail);
   return (list || []).some((x) => mine.includes(mc70Mail(x)));
 }
-// Website meetings: the creator and the people invited on the form keep the link when Google returns another address for
-// them. The saved list is ignored once Google has fewer guests (someone was removed there). KV is read only for events
-// whose link would otherwise be hidden.
+// true when Google did not return the whole guest list (hidden, shortened, or a guest without an address)
+var mc70Partial = (ev) => !!ev.attendeesOmitted || (ev.attendees || []).some((x) => !x.email);
+// A website meeting without guests in Google: true when guests were saved for it, or when the saved record cannot be read.
+// Only a meeting that really has no guest list is open to everyone.
+async function mc70Unknown(env, id, rec) {
+  return rec ? (rec.attendees || []).length > 0 : !(await mc35ReadList(env, "meet:" + id)).ok;
+}
+// Website meetings: the creator keeps the link. For everyone else only the current guest list in Google Calendar counts;
+// the list saved by the form cannot show that a guest was replaced there. KV is read only for events whose link is not
+// already allowed by the guest list.
 async function mc70Allow(env, events, u, isK) {
   if (isK(u)) return;
   await Promise.all(
     events
-      .filter((t) => t.fromWebsite && t.link && !t.canManage && (t.attendees || []).length && !mc70Invited(t.attendees, u))
+      .filter((t) => t.fromWebsite && t.link && !t.canManage && !mc70Invited(t.attendees, u))
       .map(async (t) => {
-        let rec = await M(env, "meet:" + t.id, null).catch(() => null),
-          saved = rec?.attendees || [];
-        rec &&
-          (re(rec.by) === re(u.email) || (t.attendees.length >= saved.length && mc70Invited(saved, u))) &&
-          (t.invited = !0);
+        let rec = await M(env, "meet:" + t.id, null);
+        if (rec && re(rec.by) === re(u.email)) t.invited = !0;
+        else if (!(t.attendees || []).length && (await mc70Unknown(env, t.id, rec))) t.guestsUnknown = !0;
       }),
   );
 }
@@ -763,7 +768,7 @@ function Rt(a, e, i) {
   for (let t of a) {
     let n = (t.attendees || []).map(re);
     !t.link ||
-      !n.length ||
+      (!n.length && !t.guestsUnknown) ||
       i(e) ||
       t.canManage ||
       t.invited ||

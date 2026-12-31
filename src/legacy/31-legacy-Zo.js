@@ -1128,6 +1128,7 @@ Dibuat oleh: ${t.name}`,
               (String(g.description || "").match(/https:\/\/[^\s]*zoom\.us\/[^\s]+/) || [])[0] ||
               null,
             attendees: (g.attendees || []).map((c) => c.email).filter(Boolean),
+            ...(mc70Partial(g) ? { guestsUnknown: !0 } : {}),
             location: g.location || "",
             htmlLink: g.htmlLink,
             calendarId: s.calendarId(),

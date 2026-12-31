@@ -239,6 +239,10 @@ async function mc69Izin(a, e, t, n, id) {
   }).catch(() => {});
   return { ok: !0, request: req };
 }
+// Export is switched off on the server (maintainer decision 01-01-2027): KV has no atomic write, so it cannot guarantee that
+// an approval is used only once. Switch on only when the claim in mc69Export is an atomic D1 write.
+var MC69_EXPORT = !1;
+var mc69ExportOn = () => MC69_EXPORT || ae("Ekspor dinonaktifkan sementara sampai izin sekali pakai bisa dijamin aman. Data tetap bisa dilihat di tabel.");
 // Approvals being exported, or already exported, by this isolate: two simultaneous requests cannot share one approval here.
 // KV has no atomic write, so two isolates within the KV propagation time (about 60 s) can still both pass.
 var mc69Claimed = new Set();
@@ -312,6 +316,7 @@ async function mc69Api(a, e, i, t, n, o) {
   mt(t) || ae("Relasi Donatur & Sponsor khusus Koordinator, Bendahara, dan divisi Finance & Business Development");
   if (kind === "setup" && !idRaw && m === "POST") return (te(t) || ae("Hanya Koordinator yang bisa menyiapkan database"), V(await mc69Setup(e, n)));
   if (kind === "izin") {
+    mc69ExportOn();
     let d = sub ? null : await mc69Izin(a, e, t, n, id);
     return d && V(d);
   }
@@ -324,7 +329,7 @@ async function mc69Api(a, e, i, t, n, o) {
     return b && typeof b == "object" && !Array.isArray(b) ? b : se("Data tidak terbaca");
   };
   if (idRaw === "impor" && !sub && m === "POST") return V(await mc69Import(n, ds, await body()));
-  if (idRaw === "ekspor" && !sub && m === "POST") return V(await mc69Export(e, t, n, kind, ds, await body()));
+  if (idRaw === "ekspor" && !sub && m === "POST") return (mc69ExportOn(), V(await mc69Export(e, t, n, kind, ds, await body())));
   if (!idRaw && m === "POST") {
     let row = mc69Row(await n.createPage(ds, mc69Props(await body()), null, { retryAmbiguousWrites: !1 }));
     return (mc69Clear(n, ds), V({ ok: !0, row }));
